@@ -1,6 +1,6 @@
 // Windows desktop shell for PowerBeat X. Loads the same index.html as the web version
 // and gives it native file/folder access through preload.js.
-const { app, BrowserWindow, ipcMain, dialog, globalShortcut, Menu, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, globalShortcut, Menu, shell, nativeTheme } = require("electron");
 const path = require("path");
 const fs = require("fs/promises");
 const { pathToFileURL } = require("url");
@@ -92,6 +92,12 @@ ipcMain.handle("trash-playlist", async (_e, p) => {
   try { await fs.access(p); } catch (e) { if (e.code === "ENOENT") return "missing"; throw e; }
   await shell.trashItem(path.normalize(p));
   return "deleted";
+});
+
+// Matches the title bar and window color to the theme picked in the app.
+ipcMain.on("set-look", (_e, light, bg) => {
+  nativeTheme.themeSource = light ? "light" : "dark";
+  if (win && /^#[0-9a-f]{6}$/i.test(bg)) win.setBackgroundColor(bg);
 });
 
 app.whenReady().then(() => {
