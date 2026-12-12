@@ -7,6 +7,7 @@ const { readFileSync, writeFileSync } = require("fs");
 const { pathToFileURL } = require("url");
 const { createEdge, cleanEdge } = require("./edge");
 const library = require("./library");
+const online = require("./online");
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
 let win, edge;
@@ -138,6 +139,7 @@ ipcMain.handle("pick-folder", async () => {
   return { folder: r.filePaths[0] }; // the page scans it next, so it can show a message first
 });
 ipcMain.handle("scan-folder", (_e, dir) => scan(dir));
+online.register(ipcMain);
 ipcMain.handle("load-library", () => library.load());
 ipcMain.handle("save-library", (_e, tracks) => library.save(tracks));
 ipcMain.handle("save-cover", (_e, bytes, type) => library.saveCover(bytes, type));

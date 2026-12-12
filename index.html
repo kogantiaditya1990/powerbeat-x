@@ -253,6 +253,19 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radiu
 .vs:active .th{filter:brightness(1.15)}
 .vs.off .fill{background:#555;box-shadow:none}
 #curve{display:block;width:100%;height:124px;border-radius:30px;background:var(--ctl);margin-top:8px}
+#peqC{display:block;width:100%;height:clamp(200px,38vh,340px);border-radius:30px;background:var(--ctl);touch-action:none;cursor:crosshair}
+.peqbar{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}.peqbar .opill{height:48px;min-width:0;padding:0 20px;font-size:calc(15px*var(--ts))}
+.peqpre{display:flex;align-items:center;gap:14px;margin:0 4px 12px;font-weight:600}.peqpre input{flex:1}.peqpre b{min-width:64px;text-align:right;font-variant-numeric:tabular-nums}
+.peqrow{display:grid;grid-template-columns:30px minmax(110px,1.3fr) repeat(3,minmax(0,1fr)) 40px;gap:8px;align-items:center;padding:8px 10px;border-radius:16px}
+.peqrow.on{background:rgb(var(--fg)/9%)}.peqrow .no{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:calc(13px*var(--ts))}
+.peqrow label{display:flex;align-items:center;gap:6px;min-width:0;font-size:calc(13px*var(--ts));color:var(--dim)}
+.peqrow input{width:100%;min-width:0;background:var(--ctl);color:var(--text);border:0;border-radius:12px;padding:10px;font:inherit;font-size:calc(15px*var(--ts));font-variant-numeric:tabular-nums}
+.peqrow select{width:100%;min-width:0}
+.covers{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px;overflow:auto;flex:1;min-height:0;align-content:start}
+.covers button{text-align:left;min-width:0;border-radius:14px;padding:6px}.covers button:hover{background:rgb(var(--fg)/8%)}
+.covers img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;background:var(--ctl);display:block;margin-bottom:6px}
+.covers :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:calc(14px*var(--ts))}.covers small{color:var(--dim);font-size:calc(13px*var(--ts))}.covers .empty{grid-column:1/-1}
+.fmform{display:grid;gap:10px;width:100%}.fmform input{background:var(--ctl);color:var(--text);border:0;border-radius:12px;padding:12px 14px;font:inherit;font-size:calc(15px*var(--ts));min-width:0}
 .status{display:block;width:max-content;margin:16px auto;padding:7px 18px;border-radius:var(--pill);background:var(--tile);font-weight:600;font-size:calc(15px*var(--ts));letter-spacing:.4px}
 .eqctl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px 26px;align-items:start}
 .eqctl .togs{display:flex;flex-direction:column;gap:14px}
@@ -475,6 +488,10 @@ body.compact .blabel span{font-size:calc(10.5px*min(var(--ts),1.05))}
 body.compact .precol .blabel b{font-size:calc(10.5px*min(var(--ts),1.05))}
 body.compact #curve{height:64px;border-radius:min(18px,var(--pill));margin-top:6px}
 body.compact .status{display:none}
+body.compact #peqC{height:190px;border-radius:min(20px,var(--pill))}
+body.compact .peqbar{gap:7px;margin:10px 0}body.compact .peqbar :is(.opill,.tog){height:40px;padding:0 13px;font-size:calc(13.5px*min(var(--ts),1.1));border-width:1.5px;width:auto}
+body.compact .peqrow{grid-template-columns:24px minmax(0,1.25fr) minmax(0,1fr) minmax(0,.8fr) minmax(0,.75fr) 28px;gap:5px;padding:5px 2px}
+body.compact .peqrow label{gap:0}body.compact .peqrow label span{display:none}body.compact .peqrow :is(input,select){padding:9px 6px;font-size:calc(13px*min(var(--ts),1.1))}body.compact .peqrow .ib{width:28px;height:36px}
 body.compact .eqctl{display:block;margin-top:12px}
 body.compact .eqctl .togs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
 body.compact .tog{height:40px;min-width:0;padding:0 16px;font-size:calc(14.5px*var(--ts));border-width:1.5px}
@@ -634,6 +651,7 @@ const P={
  navQueue:"M3 5.75A2.25 2.25 0 0 1 5.25 3.5h13.5a2.25 2.25 0 0 1 0 4.5H5.25A2.25 2.25 0 0 1 3 5.75zm0 6.25a2.25 2.25 0 0 1 2.25-2.25h13.5a2.25 2.25 0 0 1 0 4.5H5.25A2.25 2.25 0 0 1 3 12zm0 6.25A2.25 2.25 0 0 1 5.25 16h13.5a2.25 2.25 0 0 1 0 4.5H5.25A2.25 2.25 0 0 1 3 18.25z",
  tabEq:"M5 2.5h2v19H5zM3 12.5h6v5a1.5 1.5 0 0 1-1.5 1.5h-3A1.5 1.5 0 0 1 3 17.5zM11 2.5h2v19h-2zM9 6.5A1.5 1.5 0 0 1 10.5 5h3A1.5 1.5 0 0 1 15 6.5v4h-6zM17 2.5h2v19h-2zM15 10.5A1.5 1.5 0 0 1 16.5 9h3a1.5 1.5 0 0 1 1.5 1.5v4h-6z",
  tabKnob:"M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zM7.2 6.4a1.3 1.3 0 0 0-1.1 2.1l2.8 3a1.3 1.3 0 1 0 1.9-1.8l-2.8-3a1.3 1.3 0 0 0-.8-.3z",
+ tabPeq:"M2 16.4c3.4 0 4.3-2.3 5.4-5.2C8.500 8.200 9.800 5 13 5c2.700 0 3.900 2.200 4.900 4.300.9 1.900 1.700 3.500 4.100 3.500v2.400c-3.900 0-5.200-2.700-6.300-4.900C14.800 8.500 14.200 7.400 13 7.400c-1.500 0-2.300 1.900-3.300 4.600-1.200 3.100-2.700 6.800-7.700 6.800zM13 3.600a2.600 2.600 0 1 0 0 5.200 2.600 2.600 0 0 0 0-5.200z",
  tabRev:"M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM7.76 16.24l-1.41 1.41C4.78 16.1 4 14.05 4 12s.78-4.1 2.34-5.66l1.41 1.41C6.59 8.93 6 10.46 6 12s.59 3.07 1.76 4.24zM12 16c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm5.66 1.66-1.41-1.41C17.41 15.07 18 13.54 18 12s-.59-3.07-1.76-4.24l1.41-1.41C19.22 7.9 20 9.95 20 12s-.78 4.1-2.34 5.66zM12 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"
 };
 const EO=new Set(["phone","edgeR","edgeL","edgeT","album","info","tabKnob","mic2","navSearch"]);
@@ -655,6 +673,7 @@ const desktop=window.pulseDesktop||null; // provided by the Windows (Electron) s
 const DEFAULTS={v:2,accent:"#35e35f",crossfade:0,volume:80,eqOn:true,toneOn:true,limitOn:false,preset:"Flat",userPresets:{},gains:Array(10).fill(0),preamp:0,bass:50,treble:50,balance:0,expand:0,mono:false,tempoOn:false,tempo:1,
   reverbOn:false,rv:{damp:.35,filter:.1,fade:.45,preDelay:.08,preDelayMix:.25,size:.4,mix:.25},rvPreset:"Medium Room",rvUserPresets:{},vizMode:"bars",bgStyle:"art",bgIntensity:.8,theme:"classic",accents:{},assign:{song:{},album:{},folder:{}},auto:null,
   themeAuto:false,themeLight:"daylight",themeDark:"classic",bgBlur:1,bgColor:1,bgBright:1,textSize:1,eqViz:true,
+  peqOn:false,peq:[],peqPre:0,peqName:"",
   level:"off",output:null,pauseUnplug:true,resumeLong:20,skipShort:0};
 const saved=store.get("settings",{});
 if(saved&&saved.v!==2&&Object.keys(saved).length){ // migrate v1 (bass/treble in dB, balance -100..100)
@@ -685,6 +704,7 @@ const PRESETS={Flat:[0,0,0,0,0,0,0,0,0,0],"Bass Boost":[6,5.5,4,2,0,0,0,0,0,0],"
 // Preamp, bass and treble knob for built-in presets that do more than move the bands. The preamp leaves room for the boost.
 const PRESET_EXTRA={"Bass & Treble":{preamp:-3,bass:60,treble:60},"Bass & Vocal":{preamp:-3,bass:58},"Vocal & Treble":{preamp:-2,treble:56},"Late Night":{bass:45},Car:{preamp:-3,bass:56,treble:54},Headphones:{preamp:-2},"Laptop Speakers":{preamp:-2},Warm:{preamp:-1.5},Bright:{preamp:-2.5,treble:57},Party:{preamp:-4,bass:62,treble:56},Live:{preamp:-2},"R&B":{preamp:-3},Metal:{preamp:-3},Piano:{preamp:-2},"Folk Beats":{preamp:-3,bass:56},Melody:{preamp:-2}};
 const RV_PRESETS={"Small Room":{damp:.5,filter:.15,fade:.7,preDelay:.02,preDelayMix:.3,size:.12,mix:.18},"Medium Room":{damp:.35,filter:.1,fade:.45,preDelay:.08,preDelayMix:.25,size:.4,mix:.25},"Large Hall":{damp:.25,filter:.08,fade:.3,preDelay:.2,preDelayMix:.2,size:.7,mix:.3},Plate:{damp:.1,filter:.25,fade:.5,preDelay:.04,preDelayMix:.1,size:.35,mix:.3},Cathedral:{damp:.3,filter:.05,fade:.15,preDelay:.35,preDelayMix:.25,size:1,mix:.35},Vocal:{damp:.45,filter:.3,fade:.55,preDelay:.12,preDelayMix:.2,size:.28,mix:.2},Ambience:{damp:.6,filter:.2,fade:.6,preDelay:.05,preDelayMix:.4,size:.2,mix:.15}};
+const PEQ_MAX=10,PEQ_TYPES={pk:["peaking","Bell"],ls:["lowshelf","Low shelf"],hs:["highshelf","High shelf"]};
 const A={ctx:null,decks:[],cur:0,fading:false,preloaded:-1,irKey:""};
 function makeDeck(){const el=new Audio();el.preload="auto";el.crossOrigin="anonymous";el.preservesPitch=true;return {el,src:null,gain:null,track:null}}
 A.decks=[makeDeck(),makeDeck()];
@@ -697,6 +717,8 @@ function ensureCtx(){
   A.filters=FREQS.map((f,i)=>{const b=ctx.createBiquadFilter();b.type=i===0?"lowshelf":i===9?"highshelf":"peaking";b.frequency.value=f;b.Q.value=1.1;return b});
   A.bass=ctx.createBiquadFilter();A.bass.type="lowshelf";A.bass.frequency.value=110;
   A.treble=ctx.createBiquadFilter();A.treble.type="highshelf";A.treble.frequency.value=7000;
+  // parametric equalizer: a fixed row of filters, unused ones do nothing
+  A.peqPre=g();A.peq=Array.from({length:PEQ_MAX},()=>{const b=ctx.createBiquadFilter();b.type="peaking";b.gain.value=0;return b});
   // stereo width / mono matrix
   A.split=ctx.createChannelSplitter(2);A.merge=ctx.createChannelMerger(2);
   A.mLL=g();A.mRL=g();A.mLR=g();A.mRR=g();
@@ -706,7 +728,7 @@ function ensureCtx(){
   A.conv=ctx.createConvolver();A.wet=g();A.early=g();A.sum=g();
   A.limiter=ctx.createDynamicsCompressor();A.master=g();A.analyser=ctx.createAnalyser();A.analyser.fftSize=2048;A.analyser.smoothingTimeConstant=.78;
   let n=A.pre;for(const f of A.filters){n.connect(f);n=f}
-  n.connect(A.bass);A.bass.connect(A.treble);A.treble.connect(A.split);
+  n.connect(A.bass);A.bass.connect(A.treble);A.treble.connect(A.peqPre);n=A.peqPre;for(const f of A.peq){n.connect(f);n=f}n.connect(A.split);
   A.split.connect(A.mLL,0);A.mLL.connect(A.merge,0,0);A.split.connect(A.mRL,1);A.mRL.connect(A.merge,0,0);
   A.split.connect(A.mLR,0);A.mLR.connect(A.merge,0,1);A.split.connect(A.mRR,1);A.mRR.connect(A.merge,0,1);
   A.merge.connect(A.pan);A.pan.connect(A.dry);A.dry.connect(A.sum);
@@ -730,6 +752,8 @@ function applyDsp(){
   A.filters.forEach((f,i)=>set(f.gain,s.eqOn?s.gains[i]:0));
   set(A.pre.gain,s.eqOn?Math.pow(10,s.preamp/20):1);
   set(A.bass.gain,s.toneOn?toneDb(s.bass):0);set(A.treble.gain,s.toneOn?toneDb(s.treble):0);
+  set(A.peqPre.gain,s.peqOn?Math.pow(10,s.peqPre/20):1);
+  A.peq.forEach((b,i)=>{const f=s.peqOn&&s.peq[i];if(f){const ty=PEQ_TYPES[f.type][0];if(b.type!==ty)b.type=ty;set(b.frequency,f.f);set(b.Q,f.q)}set(b.gain,f?f.g:0)});
   const k=s.mono?0:1+s.expand*1.5,a=(1+k)/2,b=(1-k)/2;set(A.mLL.gain,a);set(A.mRR.gain,a);set(A.mRL.gain,b);set(A.mLR.gain,b);
   if(A.pan.pan)set(A.pan.pan,s.balance);
   const r=s.rv,on=s.reverbOn;
@@ -819,12 +843,12 @@ function tickPlayback(){
   }else d.lastAt=null;
 }
 // A play counts once half the song (at most 4 minutes) was heard. Skipping ahead doesn't count as heard.
-function newPlay(d,heard=0){d.heard=heard;d.counted=false;d.lastAt=null}
+function newPlay(d,heard=0){d.started=Date.now()-heard*1000;if(!heard)fmSay("now",d.track);d.heard=heard;d.counted=false;d.lastAt=null}
 function listened(d){
   const el=d.el,now=performance.now(),at=el.currentTime;
   if(d.lastAt!=null){const step=at-d.lastAt,most=(now-d.lastWall)/1000*(el.playbackRate||1)+.5;if(step>0&&step<=most)d.heard=(d.heard||0)+step}
   d.lastAt=at;d.lastWall=now;
-  if(!d.counted&&d.heard>=Math.min(240,el.duration/2)){d.counted=true;const st=S.stats[d.track.key]||(S.stats[d.track.key]={added:Date.now(),plays:0});st.plays=(st.plays||0)+1;saveStats()}
+  if(!d.counted&&d.heard>=Math.min(240,el.duration/2)){d.counted=true;fmSay("play",d.track,d.started||Date.now());const st=S.stats[d.track.key]||(S.stats[d.track.key]={added:Date.now(),plays:0});st.plays=(st.plays||0)+1;saveStats()}
 }
 // Long tracks (audiobooks, mixes) continue where they were left. The place is kept in the play counts.
 const isLong=t=>S.settings.resumeLong>0&&t?.duration>=S.settings.resumeLong*60;
@@ -966,12 +990,14 @@ async function fillTags(t){
 }
 // Reads a song again whose file was changed.
 async function refreshTrack(t,it){
+  const own=t.ownCover&&t.cover?{art:t.art,cover:t.cover}:null; // a cover picked in the app stays
   delete t.loud;Object.assign(t,{size:it.size,mtime:it.mtime,title:baseName(it.name),artist:"Unknown artist",albumArtist:"",album:"Unknown album",genre:"Unknown genre",composer:"Unknown composer",year:"Unknown year",track:0,duration:0,probed:false,art:null,cover:null,lyrics:""});
   await fillTags(t);
+  if(own)Object.assign(t,own);
 }
 
 /* Saved library (desktop): songs show right after the start, then the folders are checked for changes. */
-const SAVED=["key","root","path","dir","size","mtime","cover","title","artist","albumArtist","album","genre","composer","year","track","duration","lyrics","unreadable","probed","loud"];
+const SAVED=["key","root","path","dir","size","mtime","cover","title","artist","albumArtist","album","genre","composer","year","track","duration","lyrics","unreadable","probed","loud","ownCover"];
 const libraryText=()=>JSON.stringify(S.tracks.filter(t=>!t.file&&!t.pending),[...SAVED]);
 let libTimer=0,libChanged=false;
 function libraryChanged(){if(!desktop)return;libChanged=true;if(!libTimer)libTimer=setTimeout(()=>{libTimer=0;if(libChanged){libChanged=false;desktop.saveLibrary(libraryText()).catch(()=>{libChanged=true})}},15000)}
@@ -1280,7 +1306,7 @@ function groupGrid(L,groups,open){
     c.onclick=()=>open(g);c.onkeydown=e=>{if(e.key==="Enter")open(g)};c.oncontextmenu=e=>{e.preventDefault();groupMenu(c,g)};grid.appendChild(c)}
   L.appendChild(grid);
 }
-function groupMenu(anchor,g){const list=trackOrder(g.tracks);showMenu(anchor,[["play","Play",()=>setQueue(list,0,g.name)],["shuffle","Shuffle",()=>{S.shuffle=true;store.set("shuffle",true);updateModes();setQueue(list,Math.floor(Math.random()*list.length),g.name)}],["queueAdd","Add to queue",()=>enqueue(list)],["playlist","Add to playlist…",()=>playlistMenu(anchor,list)],...(g.pl?playlistItems(g.pl,render):[])])}
+function groupMenu(anchor,g){const list=trackOrder(g.tracks);showMenu(anchor,[["play","Play",()=>setQueue(list,0,g.name)],["shuffle","Shuffle",()=>{S.shuffle=true;store.set("shuffle",true);updateModes();setQueue(list,Math.floor(Math.random()*list.length),g.name)}],["queueAdd","Add to queue",()=>enqueue(list)],["playlist","Add to playlist…",()=>playlistMenu(anchor,list)],...(desktop&&!g.pl&&list[0]&&known(list[0].album)&&list.every(t=>t.album===list[0].album)?[["album","Find cover…",()=>coverPicker(list)]]:[]),...(g.pl?playlistItems(g.pl,render):[])])}
 // Menu entries that manage one playlist. after: where to go once it is hidden or removed.
 function playlistItems(pl,after){return [
   ["edit","Rename playlist",()=>ask("Rename playlist",pl.name,n=>{pl.name=n;savePlaylists();render()})],
@@ -1395,6 +1421,7 @@ function trackMenu(anchor,t,opt={}){
     ["queueAdd","Add to queue",()=>enqueue([t])],
     ["playlist","Add to playlist…",()=>playlistMenu(anchor,[t])],
     ["album","Go to album",()=>go({page:"cat",cat:"albums",key:t.album})],["mic","Go to artist",()=>go({page:"cat",cat:"artists",key:t.artist})],["folder","Go to folder",()=>go({page:"cat",cat:"tree",key:t.dir})],...assignItem("song",t.key)];
+  if(desktop&&t.path&&!t.file)items.push(["album","Find cover…",()=>coverPicker(albumMates(t))]);
   if(desktop&&t.root===null)items.push(["del","Remove from library",()=>{removeTracks([t]);render();toast("Removed from the library. The file is still on your PC.")}]);
   if(opt.playlist)items.push(["del","Remove from playlist",()=>{const k=opt.playlist.keys.indexOf(t.key);if(k>=0)opt.playlist.keys.splice(k,1);savePlaylists();render()}]);
   if(opt.queue)items.push(["del","Remove from queue",()=>{const i=opt.index;S.queue.splice(i,1);if(i<S.qi)S.qi--;else if(i===S.qi){if(S.queue.length)playIndex(Math.min(i,S.queue.length-1));else clearQueue()}render()}]);
@@ -1463,13 +1490,13 @@ function bindSlider(el,get,set){
 }
 
 /* ---------- Audio screen (EQ / Tone / Reverb) ---------- */
-function statusText(){const s=S.settings,p=[];p.push(s.eqOn?"EQ 10":"EQ OFF");if(s.toneOn)p.push("TON");if(s.limitOn)p.push("LMT");if(s.reverbOn)p.push("RVB");if(s.mono)p.push("MONO");else if(s.expand>0)p.push("WIDE");if(s.tempoOn&&s.tempo!==1)p.push(s.tempo.toFixed(2)+"x");return p.join(" ")}
+function statusText(){const s=S.settings,p=[];p.push(s.eqOn?"EQ 10":"EQ OFF");if(s.peqOn)p.push("PEQ");if(s.toneOn)p.push("TON");if(s.limitOn)p.push("LMT");if(s.reverbOn)p.push("RVB");if(s.mono)p.push("MONO");else if(s.expand>0)p.push("WIDE");if(s.tempoOn&&s.tempo!==1)p.push(s.tempo.toFixed(2)+"x");return p.join(" ")}
 function renderAudio(P,tab){
   store.set("eqTab",tab);
-  P.innerHTML=`<div class="wrap" style="max-width:1100px"><div class="tabs" role="tablist">${[["eq","tabEq","Equalizer"],["tone","tabKnob","Tone and stereo"],["reverb","tabRev","Reverb"]].map(([k,ic,l])=>`<button role="tab" aria-selected="${tab===k}" aria-label="${l}" data-tab="${k}">${icon(ic)}</button>`).join("")}</div><div id="ap"></div></div>`;
+  P.innerHTML=`<div class="wrap" style="max-width:1100px"><div class="tabs" role="tablist">${[["eq","tabEq","Equalizer"],["peq","tabPeq","Parametric equalizer"],["tone","tabKnob","Tone and stereo"],["reverb","tabRev","Reverb"]].map(([k,ic,l])=>`<button role="tab" aria-selected="${tab===k}" aria-label="${l}" data-tab="${k}">${icon(ic)}</button>`).join("")}</div><div id="ap"></div></div>`;
   P.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.route={page:"eq",tab:b.dataset.tab};render()});
   const AP=$("ap");
-  AP.dataset.tab=tab;if(tab==="eq")renderEq(AP);else if(tab==="tone")renderTone(AP);else renderReverb(AP);
+  AP.dataset.tab=tab;if(tab==="eq")renderEq(AP);else if(tab==="peq")renderPeq(AP);else if(tab==="tone")renderTone(AP);else renderReverb(AP);
 }
 function renderEq(AP){
   const s=S.settings;
@@ -1496,6 +1523,152 @@ function renderEq(AP){
       ["history","Reset to Flat",()=>useEq("Flat")]])};
   syncEqDim();drawCurve();
 }
+/* Parametric equalizer: up to ten filters after the ten bands, also used for headphone corrections (AutoEq). */
+const PEQ_DB=20,peqX=(f,w)=>Math.log(f/20)/Math.log(1000)*w,peqY=(db,h)=>h/2-db/PEQ_DB*(h/2-14);
+let peqSel=-1;
+const peqFix=f=>({type:PEQ_TYPES[f.type]?f.type:"pk",f:clamp(Math.round(+f.f)||1000,20,20000),g:clamp(Math.round((+f.g||0)*10)/10,-PEQ_DB,PEQ_DB),q:clamp(Math.round((+f.q||1)*100)/100,.1,12)});
+// Settings can come from an import or an older version, so odd values are put right first.
+function cleanPeq(){const s=S.settings;s.peq=(Array.isArray(s.peq)?s.peq:[]).filter(f=>f&&typeof f==="object").slice(0,PEQ_MAX).map(peqFix);s.peqPre=clamp(+s.peqPre||0,-PEQ_DB,6);s.peqName=String(s.peqName||"")}
+function peqChanged(own=true){if(own)S.settings.peqName=S.settings.peqName.replace(/( \(changed\))?$/,m=>S.settings.peqName?" (changed)":"");const n=$("peqName");if(n)n.textContent=peqLabel();dspChanged();drawPeq()}
+const peqLabel=()=>S.settings.peqName||(S.settings.peq.length?`${S.settings.peq.length} of ${PEQ_MAX} filters`:"No filters yet. Double-click the graph to add one.");
+// Reads the "ParametricEQ.txt" format of AutoEq and Equalizer APO. Returns null if there is no filter in it.
+function parsePeq(text){
+  let pre=0;const list=[];
+  for(const l of String(text).split(/\r?\n/)){
+    let m=/^\s*Preamp:\s*(-?[\d.]+)/i.exec(l);if(m){pre=clamp(+m[1]||0,-PEQ_DB,PEQ_DB);continue}
+    m=/^\s*Filter\s*\d*:\s*ON\s+(PK|PEQ|LSC?|LSQ|HSC?|HSQ)\s+Fc\s+([\d.]+)\s*Hz\s+Gain\s+(-?[\d.]+)\s*dB(?:\s+Q\s+([\d.]+))?/i.exec(l);
+    if(m&&list.length<PEQ_MAX)list.push(peqFix({type:/^P/i.test(m[1])?"pk":/^L/i.test(m[1])?"ls":"hs",f:m[2],g:m[3],q:m[4]||1}));
+  }
+  return list.length?{pre,list}:null;
+}
+function usePeq(p,name){Object.assign(S.settings,{peq:p.list,peqPre:p.pre,peqName:name,peqOn:true});peqSel=-1;dspChanged();if(S.route.page==="eq"&&S.route.tab==="peq")render()}
+function renderPeq(AP){
+  const s=S.settings;
+  AP.innerHTML=`<canvas id="peqC" role="img" aria-label="Parametric equalizer curve"></canvas>
+  <div class="peqbar"><button class="tog" id="peqTog" aria-pressed="${s.peqOn}">Parametric</button><button class="opill" id="peqAdd">Add filter</button>${desktop?`<button class="opill" id="peqPhones">Headphones…</button>`:""}<button class="opill" id="peqPaste">Paste…</button><button class="opill" id="peqReset">Clear</button></div>
+  <p id="peqName" style="margin:0 4px 12px;color:var(--dim)">${esc(peqLabel())}</p>
+  <div class="peqpre"><span>Preamp</span><input type="range" id="peqPre" min="-20" max="6" step="0.1" value="${s.peqPre}" aria-label="Parametric preamp"><b id="peqPreV">${s.peqPre.toFixed(1)} dB</b></div>
+  <div id="peqRows"></div>`;
+  const rows=()=>{
+    $("peqRows").innerHTML=s.peq.map((f,i)=>`<div class="peqrow${i===peqSel?" on":""}" data-i="${i}"><span class="no">${i+1}</span><select data-k="type" aria-label="Type of filter ${i+1}">${Object.entries(PEQ_TYPES).map(([k,[,n]])=>`<option value="${k}"${k===f.type?" selected":""}>${n}</option>`).join("")}</select><label><input data-k="f" type="number" min="20" max="20000" step="1" value="${f.f}" aria-label="Frequency in hertz"><span>Hz</span></label><label><input data-k="g" type="number" min="${-PEQ_DB}" max="${PEQ_DB}" step="0.1" value="${f.g}" aria-label="Gain in decibels"><span>dB</span></label><label${f.type==="pk"?"":' style="visibility:hidden"'}><input data-k="q" type="number" min="0.1" max="12" step="0.1" value="${f.q}" aria-label="Width, Q"><span>Q</span></label><button class="ib" data-del aria-label="Delete filter ${i+1}">${icon("del")}</button></div>`).join("");
+    $("peqAdd").disabled=s.peq.length>=PEQ_MAX;
+  };
+  const mark=i=>{peqSel=i;document.querySelectorAll(".peqrow").forEach((r,k)=>r.classList.toggle("on",k===i))};
+  const add=(f=1000,g=0)=>{if(s.peq.length>=PEQ_MAX){toast(`${PEQ_MAX} filters are the most`);return}s.peq=[...s.peq,peqFix({type:"pk",f,g,q:1})];peqSel=s.peq.length-1;if(!s.peqOn){s.peqOn=true;$("peqTog").setAttribute("aria-pressed",true)}rows();peqChanged()};
+  const box=$("peqRows");
+  box.onfocusin=e=>{const r=e.target.closest("[data-i]");if(r){mark(+r.dataset.i);drawPeq()}};
+  box.onchange=e=>{const r=e.target.closest("[data-i]"),k=e.target.dataset.k;if(!r||!k)return;const i=+r.dataset.i;s.peq=s.peq.map((f,j)=>j===i?peqFix({...f,[k]:e.target.value===""?f[k]:e.target.value}):f);if(k==="type"){rows();$("peqRows").children[i].querySelector("select").focus()}else e.target.value=s.peq[i][k];peqChanged()};
+  box.onclick=e=>{const b=e.target.closest("[data-del]");if(!b)return;const i=+b.closest("[data-i]").dataset.i;s.peq=s.peq.filter((_,j)=>j!==i);peqSel=-1;if(!s.peq.length)s.peqName="";rows();peqChanged()};
+  $("peqTog").onclick=e=>{s.peqOn=!s.peqOn;e.currentTarget.setAttribute("aria-pressed",s.peqOn);peqChanged(false)};
+  $("peqAdd").onclick=()=>add();
+  if($("peqPhones"))$("peqPhones").onclick=phonePicker;
+  $("peqPaste").onclick=()=>ask("Paste a correction","",v=>{const p=parsePeq(v);if(!p){toast("No filters found in that text");return false}usePeq(p,"Pasted correction")},{multiline:true,ok:"Use"});
+  $("peqReset").onclick=()=>{Object.assign(s,{peq:[],peqPre:0,peqName:""});peqSel=-1;peqChanged(false);renderPeq(AP)};
+  $("peqPre").oninput=e=>{s.peqPre=+e.target.value;$("peqPreV").textContent=s.peqPre.toFixed(1)+" dB";paintRange(e.target);peqChanged()};
+  // the graph: drag a point, scroll on it for its width, double-click to add
+  const c=$("peqC"),at=e=>{const r=c.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top,r.width,r.height]};
+  const near=e=>{const [x,y,w,h]=at(e);let best=-1,d=24;s.peq.forEach((f,i)=>{const k=Math.hypot(peqX(f.f,w)-x,peqY(f.g,h)-y);if(k<d){d=k;best=i}});return best};
+  const put=(x,y,w,h)=>({f:20*Math.pow(1000,clamp(x/w,0,1)),g:(h/2-y)/(h/2-14)*PEQ_DB});
+  const show=i=>{const r=$("peqRows").children[i];if(r)for(const k of ["f","g","q"])r.querySelector(`[data-k="${k}"]`).value=s.peq[i][k]};
+  let drag=-1;
+  c.onpointerdown=e=>{drag=near(e);mark(drag);drawPeq();if(drag>=0){try{c.setPointerCapture(e.pointerId)}catch{}}};
+  c.onpointermove=e=>{if(drag<0){c.style.cursor=near(e)>=0?"grab":"crosshair";return}const i=drag,p=put(...at(e));s.peq=s.peq.map((f,j)=>j===i?peqFix({...f,...p}):f);show(i);peqChanged()};
+  c.onpointerup=c.onpointercancel=()=>{drag=-1};
+  c.ondblclick=e=>{if(near(e)>=0)return;const p=put(...at(e));add(p.f,p.g)};
+  c.addEventListener("wheel",e=>{const i=near(e);if(i<0||s.peq[i].type!=="pk")return;e.preventDefault();mark(i);s.peq=s.peq.map((f,j)=>j===i?peqFix({...f,q:f.q*(e.deltaY<0?1.1:1/1.1)}):f);show(i);peqChanged()},{passive:false});
+  rows();paintRange($("peqPre"));drawPeq();
+}
+function drawPeq(){
+  const c=$("peqC");if(!c)return;const s=S.settings,dpr=devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;if(!w)return;c.width=w*dpr;c.height=h*dpr;const g=c.getContext("2d");g.scale(dpr,dpr);
+  g.font=`500 11px ${getComputedStyle(document.body).fontFamily}`;g.textAlign="center";
+  for(const f of [50,100,200,500,1000,2000,5000,10000]){const x=peqX(f,w);g.fillStyle=`rgb(${LOOK.fg}/9%)`;g.fillRect(x,0,1,h);g.fillStyle=`rgb(${LOOK.fg}/50%)`;g.fillText(f>=1000?f/1000+"K":f,x,h-7)}
+  for(const d of [-10,0,10]){const y=peqY(d,h);g.fillStyle=`rgb(${LOOK.fg}/${d?8:18}%)`;g.fillRect(0,y,w,1)}
+  const N=Math.max(160,Math.round(w/3)),fr=new Float32Array(N),sum=new Float32Array(N).fill(s.peqPre);for(let i=0;i<N;i++)fr[i]=20*Math.pow(1000,i/(N-1));
+  const oc=new OfflineAudioContext(1,1,44100),mag=new Float32Array(N),ph=new Float32Array(N);
+  for(const f of s.peq){const b=oc.createBiquadFilter();b.type=PEQ_TYPES[f.type][0];b.frequency.value=f.f;b.gain.value=f.g;b.Q.value=f.q;b.getFrequencyResponse(fr,mag,ph);for(let k=0;k<N;k++)sum[k]+=20*Math.log10(mag[k])}
+  const col=s.peqOn?LOOK.accent:`rgb(${LOOK.fg}/45%)`,y0=peqY(0,h);
+  g.beginPath();for(let k=0;k<N;k++){const x=k/(N-1)*w,y=clamp(peqY(sum[k],h),3,h-3);k?g.lineTo(x,y):g.moveTo(x,y)}g.strokeStyle=col;g.lineWidth=3;g.lineJoin="round";g.stroke();g.lineTo(w,y0);g.lineTo(0,y0);g.closePath();g.globalAlpha=.14;g.fillStyle=col;g.fill();g.globalAlpha=1;
+  g.font=`700 11px ${getComputedStyle(document.body).fontFamily}`;g.textBaseline="middle";
+  s.peq.forEach((f,i)=>{const x=peqX(f.f,w),y=peqY(f.g,h);g.beginPath();g.arc(x,y,i===peqSel?12:9.5,0,7);g.fillStyle=col;g.fill();if(i===peqSel){g.strokeStyle=`rgb(${LOOK.fg})`;g.lineWidth=2;g.stroke()}g.fillStyle=s.peqOn?getComputedStyle(document.documentElement).getPropertyValue("--accent-ink"):"#000";g.fillText(i+1,x,y+.5)});
+}
+// Headphone corrections from the AutoEq project. The list is loaded when this opens.
+async function phonePicker(){
+  const box=$("picker"),backTo=document.activeElement;let all=null,q="";
+  box.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Headphones"><div class="pfor">Correct your <b>headphones</b><small>Makes them sound neutral. From the free AutoEq project on GitHub.</small></div><div class="searchbar">${icon("navSearch")}<input id="pkQ" placeholder="Your headphones, for example “WH-1000XM4”" autocomplete="off" spellcheck="false" aria-label="Search headphones"><button class="ib" id="pkX" aria-label="Close">${icon("close")}</button></div><div class="plist" id="pkL"><div class="empty">Loading the list…</div></div></div>`;
+  closePicker=()=>{box.classList.add("hidden");box.innerHTML="";closePicker=()=>{};if(backTo&&backTo.isConnected)backTo.focus({preventScroll:true})};
+  box.onkeydown=null;const L=$("pkL"),rank=h=>/^oratory1990/.test(h.by)?0:/^crinacle/.test(h.by)?1:/^Rtings/i.test(h.by)?2:3;let hits=[];
+  const draw=()=>{if(!all)return;const words=q.toLowerCase().split(/[\s-]+/).filter(Boolean),flat=h=>h.low||(h.low=h.name.toLowerCase().replace(/[\s-]+/g,"")); // “hd600” finds “HD 600”
+  const starts=(h,words)=>{const p=h.name.toLowerCase().split(/[\s-]+/).map((_,i,a)=>a.slice(i).join(""));return words.every(w=>p.some(x=>x.startsWith(w)))?0:1}; // but not “AH-D600” first
+    hits=words.length?all.filter(h=>words.every(w=>flat(h).includes(w))).map(h=>[starts(h,words),h]).sort(([x,a],[y,b])=>x-y||a.name.length-b.name.length||byName(a.name,b.name)||rank(a)-rank(b)).slice(0,80).map(x=>x[1]):[];
+    L.innerHTML=hits.length?hits.map((h,i)=>`<div class="prow"><button class="pmain" data-h="${i}"><span><b>${esc(h.name)}</b><small>Measured by ${esc(h.by)}</small></span></button></div>`).join(""):`<div class="empty">${words.length?"Not found. Try only the model, without the brand.":`${all.length.toLocaleString()} measurements. Type the name of your headphones.`}</div>`};
+  box.onclick=async e=>{
+    if(e.target===box||e.target.closest("#pkX")){closePicker();return}const b=e.target.closest("[data-h]");if(!b)return;
+    const h=hits[+b.dataset.h];b.disabled=true;const r=await desktop.headphoneEq(h.path),p=r.ok&&parsePeq(r.ok);if(b.isConnected)b.disabled=false;
+    if(!p){toast(r.error||"This correction could not be read");return}closePicker();usePeq(p,`Correction for ${h.name}`);toast(`Correction for ${h.name} is on`);
+  };
+  $("pkQ").oninput=e=>{q=e.target.value;draw();L.scrollTop=0};box.classList.remove("hidden");$("pkQ").focus();
+  const r=await desktop.headphones();if(!L.isConnected)return;if(r.error){L.innerHTML=`<div class="empty">${esc(r.error)}. The list comes from the internet the first time.</div>`;return}all=r.ok;draw();
+}
+
+/* ---------- Covers from the internet (desktop) ---------- */
+// The picture is kept with the library. The music file itself is not changed.
+const plainName=s=>String(s||"").replace(/[([{][^)\]}]*\b(?:www|https?|[\w-]+\.(?:com|in|net|org|co|info|me|cc|io|dev|fm|pw|la|biz))\b[^)\]}]*[)\]}]/gi," ").replace(/(?:https?:\/\/)?(?:www\.)?[\w-]+\.(?:com|in|net|org|co|info|me|cc|io|dev|fm|pw|la|biz)\b/gi," ").replace(/\s*[-–~|:]+\s*$/,"").replace(/^\s*[-–~|:]+\s*/,"").replace(/\s+/g," ").trim();
+const albumCore=s=>plainName(s).toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[([{][^)\]}]*[)\]}]/g," ").replace(/\b(original motion picture soundtrack|original soundtrack|soundtrack|ost|single|ep|deluxe edition|songs)\b/g," ").replace(/[^\p{L}\p{M}\p{N}]+/gu," ").trim();
+const known=v=>v&&!/^Unknown /.test(v);
+const albumMates=t=>known(t.album)?S.tracks.filter(x=>x.album===t.album&&x.dir===t.dir):[t];
+function coverWords(list){const t=list[0],al=known(t.album)?plainName(t.album):plainName(t.title),ar=known(t.albumArtist)?t.albumArtist:t.artist;return (al+" "+(known(ar)?plainName(ar).split(/[,;&/]/)[0]:"")).trim()}
+async function setCover(list,url){
+  const r=await desktop.getCover(url);if(r.error)throw Error(r.error);const c=await keepCover({format:r.ok.type,data:r.ok.data});if(!c.name)throw Error("The cover could not be saved");
+  for(const t of list){t.art=c.url;t.cover=c.name;t.ownCover=true}libraryChanged();coversShown(list);
+}
+function coversShown(list){const t=S.queue[S.qi];if(t&&list.includes(t)){setArt($("art"),t,t.album);setArt($("mArt"),t,t.album);const bg=t.art?`url("${t.art}")`:meshBg(t.album);$("bgArt").style.backgroundImage=$("pBg").style.backgroundImage=bg;updateTint(t);showMediaInfo(t)}}
+async function fileCover(list){for(const t of list){delete t.ownCover;t.art=null;t.cover=null;await fillTags(t)}coversShown(list);render()}
+function coverPicker(list){
+  const box=$("picker"),backTo=document.activeElement,t=list[0];let run=0,hits=[];
+  box.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Find a cover"><div class="pfor">Cover for <b>${esc(list.length>1||known(t.album)?t.album:t.title)}</b><small>${list.length===1?"1 song":list.length+" songs"}. Searches Apple's iTunes. Your music files are not changed.</small></div><div class="searchbar">${icon("navSearch")}<input id="pkQ" autocomplete="off" spellcheck="false" aria-label="Search words" value="${esc(coverWords(list))}"><button class="ib" id="pkX" aria-label="Close">${icon("close")}</button></div>${list.some(x=>x.ownCover)?`<div class="chiprow"><button class="chip" id="pkFile">Back to the cover in the file</button></div>`:""}<div class="covers" id="pkL"></div></div>`;
+  closePicker=()=>{run++;box.classList.add("hidden");box.innerHTML="";closePicker=()=>{};if(backTo&&backTo.isConnected)backTo.focus({preventScroll:true})};
+  const L=$("pkL"),say=m=>{L.innerHTML=`<div class="empty">${esc(m)}</div>`};
+  const search=async()=>{const me=++run,q=$("pkQ").value.trim();if(!q)return;say("Searching…");const r=await desktop.findCovers(q);if(me!==run)return;if(r.error){say(r.error+". Try again in a minute.");return}
+    hits=r.ok;if(!hits.length){say("Nothing found. Try fewer words, for example only the album.");return}
+    L.innerHTML=hits.map((h,i)=>`<button data-h="${i}"><img src="${esc(h.thumb)}" alt="" loading="lazy"><b>${esc(h.title)}</b><small>${esc([h.artist,h.year].filter(Boolean).join(" · "))}</small></button>`).join("")};
+  box.onkeydown=e=>{if(e.key==="Enter"&&e.target===$("pkQ")){e.preventDefault();search()}};
+  box.onclick=async e=>{if(e.target===box||e.target.closest("#pkX")){closePicker();return}
+    if(e.target.closest("#pkFile")){closePicker();await fileCover(list);toast("Using the cover in the file");return}
+    const b=e.target.closest("[data-h]");if(!b||b.disabled)return;b.disabled=true;try{await setCover(list,hits[+b.dataset.h].full);closePicker();render();toast("Cover saved")}catch(x){b.disabled=false;toast(x.message)}};
+  box.classList.remove("hidden");$("pkQ").focus();search();
+}
+// All albums without a cover. Only takes a cover when the album name is the same and the artist or the year fits too.
+const FIND={on:false,done:0,total:0,found:0};
+function coverless(){const m=new Map();for(const t of S.tracks)if(!t.art&&!t.pending&&known(t.album)&&albumCore(t.album)){const k=albumCore(t.album);m.has(k)?m.get(k).push(t):m.set(k,[t])}return m}
+function sureCover(list,hits){
+  const core=albumCore(list[0].album),names=new Set(list.flatMap(t=>[t.artist,t.albumArtist,t.composer]).filter(known).flatMap(a=>plainName(a).toLowerCase().split(/\s*[,;&/]\s*|\s+(?:feat\.?|ft\.?|and)\s+/)).map(a=>a.replace(/[^\p{L}\p{M}\p{N}]/gu,"")).filter(a=>a.length>3)),years=new Set(list.map(t=>t.year).filter(y=>/^\d{4}$/.test(y)));
+  return hits.find(h=>{if(albumCore(h.title)!==core)return false;const by=h.artist.toLowerCase().split(/\s*[,;&/]\s*|\s+and\s+/).map(a=>a.replace(/[^\p{L}\p{M}\p{N}]/gu,""));return by.some(a=>names.has(a))||[...years].some(y=>Math.abs(y-h.year)<=1)});
+}
+async function findAllCovers(){
+  if(FIND.on){FIND.on=false;return}
+  const tried=new Set(store.get("coverTried",[])),todo=[...coverless()].filter(([k])=>!tried.has(k));
+  if(!todo.length){store.set("coverTried",[]);toast("Nothing new to look up. Press again to retry the ones not found");return}
+  Object.assign(FIND,{on:true,done:0,total:todo.length,found:0});let problem="";showFind();
+  for(const [k,list] of todo){
+    if(!FIND.on)break;let r=await desktop.findCovers(plainName(list[0].album));
+    if(r.error==="Too many searches"){await new Promise(x=>setTimeout(x,60000));if(!FIND.on)break;r=await desktop.findCovers(plainName(list[0].album))}
+    if(r.error){problem=r.error;break}
+    const h=sureCover(list,r.ok);if(h)try{await setCover(list,h.full);FIND.found++}catch(e){console.warn(e)}else tried.add(k);
+    FIND.done++;showFind();await new Promise(x=>setTimeout(x,FIND.gap||3200)); // Apple allows about 20 searches a minute
+  }
+  FIND.on=false;store.set("coverTried",[...tried]);showFind();if(S.route.page!=="eq"&&S.route.page!=="settings")render();
+  toast(`${FIND.found} ${FIND.found===1?"cover":"covers"} found`+(problem?`. Stopped: ${problem}`:""));
+}
+const findText=()=>{const n=coverless().size;return FIND.on?`Looking up album ${Math.min(FIND.done+1,FIND.total)} of ${FIND.total}. ${FIND.found} found so far.`:n?`${n} ${n===1?"album has":"albums have"} no cover. Looks them up at Apple's iTunes by album name, and only takes sure matches.`:"Every album has a cover."};
+function showFind(){const x=$("findInfo");if(x){x.textContent=findText();$("sCovers").textContent=FIND.on?"Stop":"Find covers"}}
+
+/* ---------- Last.fm (desktop) ---------- */
+// Off until an account is connected in Settings. desktop/online.js keeps the keys and sends the plays.
+let FM={user:null,key:"",waiting:0,ended:false},fmStep=0;
+const fmTrack=t=>({artist:t.artist,track:t.title,album:known(t.album)?t.album:"",albumArtist:known(t.albumArtist)?t.albumArtist:"",duration:t.duration||0});
+const fmOk=t=>FM.user&&t&&known(t.artist)&&!(t.duration>0&&t.duration<=30); // Last.fm wants an artist and more than 30 seconds
+function fmSay(what,t,at){if(fmOk(t))desktop.lastfm(what,fmTrack(t),at).then(()=>what==="play"&&desktop.lastfm("state")).then(r=>{if(r?.ok){const was=FM.user;FM=r.ok;if(was&&FM.ended)toast("Last.fm is no longer connected. Connect it again in Settings")}}).catch(()=>{})}
+if(desktop)desktop.lastfm("state").then(r=>{if(r?.ok){FM=r.ok;if(S.route.page==="settings"&&S.route.sub==="lastfm")render()}});
 function syncEqDim(){const s=S.settings;document.querySelectorAll(".vs").forEach(v=>v.classList.toggle("off",!s.eqOn));const tr=$("toneRow");if(tr)tr.classList.toggle("dimmed",!s.toneOn);const st=$("status");if(st)st.textContent=statusText()}
 let dspSaveT=0;
 function dspChanged(){applyDsp();clearTimeout(dspSaveT);dspSaveT=setTimeout(saveSettings,250);const st=$("status");if(st)st.textContent=statusText();if($("curve"))drawCurve()}
@@ -1674,7 +1847,7 @@ function openPicker(kind,target){
 }
 
 /* ---------- Settings ---------- */
-const SETS=[["look","Look and Feel","Themes, text size, accent color, background","palette","#6f5fd6"],["audio","Audio","Volume leveling, speakers, crossfade, sleep timer","vol","#c0506a"],["viz","Visualization","Spectrum bars, waveform, off","viz","#8f5fd0"],["library","Library","Add music, music folders, rescan, clear","folder","#3f78d0"],["misc","Misc","Keyboard shortcuts, export and import settings","keyboard","#2f8ca8"],...(desktop?[["edge","Auto-hide","Hide at the screen edge, show on hover","edgeR","#4f8f5a"]]:[]),["about","About","Version and credits","info","#6b6b70"]];
+const SETS=[["look","Look and Feel","Themes, text size, accent color, background","palette","#6f5fd6"],["audio","Audio","Volume leveling, speakers, crossfade, sleep timer","vol","#c0506a"],["viz","Visualization","Spectrum bars, waveform, off","viz","#8f5fd0"],["library","Library","Add music, music folders, rescan, clear","folder","#3f78d0"],...(desktop?[["lastfm","Last.fm","Keep track of what you play on Last.fm","history","#b3261e"]]:[]),["misc","Misc","Keyboard shortcuts, export and import settings","keyboard","#2f8ca8"],...(desktop?[["edge","Auto-hide","Hide at the screen edge, show on hover","edgeR","#4f8f5a"]]:[]),["about","About","Version and credits","info","#6b6b70"]];
 const ACCENTS=[["Green","#35e35f"],["Lime","#c6f21e"],["Cyan","#2fd4ff"],["Blue","#4d8dff"],["Violet","#a78bff"],["Pink","#ff4fa3"],["Red","#ff453a"],["Amber","#ff9f1c"],["White","#f2f2f2"]];
 // accent: the theme's own accent color, used until the user picks another one for it. art: shows blurred album art.
 const THEMES=[
@@ -1720,11 +1893,15 @@ function settingsBody(sub){
     <div class="setrow"><div>Spectrum behind the equalizer<small>Shows the sound live behind the sliders, each slider over its own frequencies.</small></div>${pick("eqViz",[["true","On"],["false","Off"]],String(s.eqViz))}</div>`;
   if(sub==="library")body=`<div class="setrow"><div>${S.tracks.length} tracks loaded<small>${desktop?"Your library opens right away. Your folders are then checked for new, changed and deleted songs.":"In the browser, files stay loaded until you close the tab. Playlists, play counts, EQ and settings are remembered."}</small></div><div class="pills"><button class="btn" id="sAdd">Add files</button><button class="btn" id="sDir">Add folder</button></div></div>
     ${desktop?`<div class="setrow"><div>Music folders<small>${esc(store.get("folders",[]).join(" · ")||"None yet")}</small></div><div class="pills"><button class="btn" id="sRescan">Rescan</button><button class="btn" id="sForget">Forget folders</button></div></div>`:""}
+    ${desktop?`<div class="setrow"><div>Missing covers<small id="findInfo">${esc(findText())}</small></div><button class="btn" id="sCovers">${FIND.on?"Stop":"Find covers"}</button></div>`:""}
     <div class="setrow"><div>Default sort for song lists<small>Also available from the ⋮ menu on each list.</small></div><select id="sortSel">${Object.entries(SORTS).map(([k,[n]])=>`<option value="${k}"${S.sort===k?" selected":""}>${n}</option>`).join("")}</select></div>
     <div class="setrow"><div>Play history<small>Clears Recently Played and Most Played.</small></div><button class="btn" id="sClearStats">Clear history</button></div>`;
   if(sub==="misc")body=`<div class="setrow"><div>Keyboard shortcuts<div class="kbd" style="margin-top:10px"><kbd>Space</kbd><span>Play or pause</span><kbd>← →</kbd><span>Seek 10 seconds</span><kbd>Ctrl + ← →</kbd><span>Previous or next track</span><kbd>↑ ↓</kbd><span>Volume</span><kbd>Ctrl + F</kbd><span>Search</span>${desktop?"<kbd>Ctrl + M</kbd><span>Compact mode or full window</span>":""}<kbd>Esc</kbd><span>Back or close</span><kbd>Media keys</kbd><span>Play, pause, next, previous</span></div></div></div>
     <div class="setrow"><div>Export settings<small>EQ, presets, effects, playlists and sort, as text you can copy.</small></div><button class="btn" id="sExport">Export</button></div>
     <div class="setrow"><div>Import settings<small>Paste text from an export.</small></div><button class="btn" id="sImport">Import</button></div>`;
+  if(sub==="lastfm")body=FM.user?`<div class="setrow"><div>Connected as ${esc(FM.user)}<small>Songs longer than 30 seconds are sent once you heard half of them.${FM.waiting?` ${FM.waiting} waiting to be sent.`:""}</small></div><button class="btn" id="fmOff">Disconnect</button></div>`
+    :`<div class="setrow"><div>Connect Last.fm<small>${FM.ended?"Last.fm ended the connection. Connect again to go on. ":""}Off now. Once connected, the artist, title and album of what you play are sent to your Last.fm account. Last.fm needs a key of your own: create one on their page (only a name for the app is needed), then paste both values here.</small></div><button class="btn" id="fmPage">Get a key</button></div>
+    <div class="setrow"><form class="fmform" id="fmForm"><input id="fmKey" placeholder="API key" aria-label="API key" autocomplete="off" spellcheck="false" value="${esc(FM.key)}"><input id="fmSecret" type="password" placeholder="Shared secret" aria-label="Shared secret" autocomplete="off"><div class="pills"><button class="btn" id="fmGo">Connect</button>${fmStep?`<button class="btn" type="button" id="fmDone">I allowed it</button>`:""}</div><small>${fmStep?"Last.fm opened in your browser. Choose “Yes, allow access” there, then press “I allowed it”.":"The secret is kept encrypted on this PC and is not part of an export."}</small></form></div>`;
   if(sub==="edge"){
     const g=S.edge,chips=(k,list,cur)=>`<div class="pills">${list.map(([v,n])=>`<button class="chip${v===cur?" on":""}" data-edge="${k}" data-v="${v}" aria-pressed="${v===cur}">${n}</button>`).join("")}</div>`;
     body=`<div class="setrow"><div>Hide at the screen edge<small>The compact player slides off the screen. Rest the mouse anywhere on that edge of the screen to bring it back.</small></div>${chips("side",[["","Off"],["left","Left"],["right","Right"],["top","Top"]],g.side||"")}</div>
@@ -1735,8 +1912,8 @@ function settingsBody(sub){
   return body;
 }
 // Other words people may search for, by the name of the setting.
-const SET_WORDS={"Theme":"dark mode light skin design colour classic glass black daylight neon hifi","Follow Windows":"automatic system dark mode light theme","Accent color":"colour highlight","Background":"art blur black wallpaper","Background look":"blur brightness saturation colour strength intensity dim","Text size":"font bigger larger smaller zoom","Volume leveling":"loudness normalize replay gain replaygain quiet loud","Play through":"output device speaker headphones bluetooth sound card audio","Pause when headphones disconnect":"unplug bluetooth headset","Continue long tracks":"resume audiobook podcast mix position remember","Skip short songs":"ringtone length duration","Crossfade":"gapless blend fade transition","Sleep timer":"stop night bedtime","Visualizer style":"spectrum waveform bars","Spectrum behind the equalizer":"visualizer eq bars","Music folders":"directory scan library","Play history":"most played recently played counts reset","Keyboard shortcuts":"keys hotkeys","Export settings":"backup copy save","Import settings":"restore backup","Hide at the screen edge":"auto-hide dock side collapse","Hide after":"auto-hide delay"};
-const EQ_ITEMS=[["Equalizer","Ten bands, preamp and presets","eq","eq bands bass treble sound preset"],["Bass and treble","Tone knobs below the equalizer","eq","tone"],["Limiter","Keeps boosted sound from distorting","eq","limit clip"],["Tempo","Play faster or slower","tone","speed pitch"],["Balance, stereo and mono","Left, right and stereo width","tone","pan expand volume knob"],["Reverb","Room and hall effects","reverb","echo hall room"]];
+const SET_WORDS={"Theme":"dark mode light skin design colour classic glass black daylight neon hifi","Follow Windows":"automatic system dark mode light theme","Accent color":"colour highlight","Background":"art blur black wallpaper","Background look":"blur brightness saturation colour strength intensity dim","Text size":"font bigger larger smaller zoom","Volume leveling":"loudness normalize replay gain replaygain quiet loud","Play through":"output device speaker headphones bluetooth sound card audio","Pause when headphones disconnect":"unplug bluetooth headset","Continue long tracks":"resume audiobook podcast mix position remember","Skip short songs":"ringtone length duration","Crossfade":"gapless blend fade transition","Sleep timer":"stop night bedtime","Visualizer style":"spectrum waveform bars","Spectrum behind the equalizer":"visualizer eq bars","Music folders":"directory scan library","Missing covers":"album art artwork picture download","Connect Last.fm":"lastfm scrobble scrobbling history","Play history":"most played recently played counts reset","Keyboard shortcuts":"keys hotkeys","Export settings":"backup copy save","Import settings":"restore backup","Hide at the screen edge":"auto-hide dock side collapse","Hide after":"auto-hide delay"};
+const EQ_ITEMS=[["Equalizer","Ten bands, preamp and presets","eq","eq bands bass treble sound preset"],["Bass and treble","Tone knobs below the equalizer","eq","tone"],["Parametric equalizer","Free filters, and corrections for your headphones","peq","autoeq headphones correction peq filter eq"],["Limiter","Keeps boosted sound from distorting","eq","limit clip"],["Tempo","Play faster or slower","tone","speed pitch"],["Balance, stereo and mono","Left, right and stereo width","tone","pan expand volume knob"],["Reverb","Room and hall effects","reverb","echo hall room"]];
 function settingsIndex(){
   const out=[],box=document.createElement("template");
   for(const [sub,n,,ic,c] of SETS){
@@ -1794,6 +1971,11 @@ function renderSettings(P,sub){
   on("cf","oninput",e=>{s.crossfade=+e.target.value;$("cfv").textContent=s.crossfade?s.crossfade+" s":"Off (gapless)";saveSettings()});
   P.querySelectorAll("[data-sleep]").forEach(b=>b.onclick=()=>{const m=+b.dataset.sleep;S.sleepAt=m?Date.now()+m*60000:0;toast(m?`Sleep timer: ${m} min`:"Sleep timer off");renderSettings(P,sub)});
   P.querySelectorAll("[data-edge]").forEach(b=>b.onclick=async()=>{const k=b.dataset.edge,v=b.dataset.v;await setEdge({[k]:k==="delay"?+v:v||null});$("player").classList.remove("open");renderSettings(P,sub);P.querySelector(`[data-edge="${k}"][data-v="${v}"]`).focus({preventScroll:true})});
+  on("sCovers","onclick",()=>{findAllCovers();showFind()});
+  on("fmPage","onclick",()=>desktop.lastfm("page"));
+  on("fmOff","onclick",async()=>{const r=await desktop.lastfm("forget");if(r.ok)FM=r.ok;fmStep=0;renderSettings(P,sub);toast("Last.fm is disconnected")});
+  on("fmForm","onsubmit",async e=>{e.preventDefault();const k=$("fmKey").value.trim(),x=$("fmSecret").value.trim();$("fmGo").disabled=true;const r=await desktop.lastfm("start",k,x);if(r.error){if($("fmGo"))$("fmGo").disabled=false;toast(r.error);return}FM.key=k;fmStep=1;if(S.route.sub==="lastfm")render()});
+  on("fmDone","onclick",async()=>{const r=await desktop.lastfm("finish");if(r.error){toast(r.error);return}FM=r.ok;fmStep=0;if(S.route.sub==="lastfm")render();toast(`Last.fm is connected as ${FM.user}`)});
   on("goEq","onclick",()=>go({page:"eq",tab:"eq"}));
   if($("vizMode")){$("vizMode").value=s.vizMode;$("vizMode").onchange=e=>{s.vizMode=e.target.value;saveSettings();updateModes()}}
   on("sAdd","onclick",addFiles);on("sDir","onclick",addFolder);on("sRescan","onclick",()=>rescan(true));
@@ -1802,7 +1984,7 @@ function renderSettings(P,sub){
   on("sClearStats","onclick",()=>{for(const k in S.stats){delete S.stats[k].plays;delete S.stats[k].last;S.stats[k].plays=0}saveStats();toast("Play history cleared")});
   on("sExport","onclick",()=>{const data=JSON.stringify({app:"pulse",v:2,settings:S.settings,playlists:S.playlists,sort:S.sort});
     ask("Export settings",data,()=>{navigator.clipboard?.writeText(data).then(()=>toast("Copied"),()=>toast("Select the text and copy it"));return false},{multiline:true,ok:"Copy",readonly:true})});
-  on("sImport","onclick",()=>ask("Import settings","",v=>{try{const d=JSON.parse(v);if(d.app!=="pulse")throw 0;S.settings=Object.assign({},DEFAULTS,d.settings,{rv:Object.assign({},DEFAULTS.rv,d.settings?.rv)});if(Array.isArray(d.playlists))S.playlists=d.playlists;if(d.sort)S.sort=d.sort;saveSettings();savePlaylists();store.set("sort",S.sort);applyDsp();applyLook();toast("Settings imported");render()}catch{toast("That text isn't a PowerBeat X export");return false}},{multiline:true,ok:"Import"}));
+  on("sImport","onclick",()=>ask("Import settings","",v=>{try{const d=JSON.parse(v);if(d.app!=="pulse")throw 0;S.settings=Object.assign({},DEFAULTS,d.settings,{rv:Object.assign({},DEFAULTS.rv,d.settings?.rv)});if(Array.isArray(d.playlists))S.playlists=d.playlists;if(d.sort)S.sort=d.sort;saveSettings();savePlaylists();store.set("sort",S.sort);cleanPeq();applyDsp();applyLook();toast("Settings imported");render()}catch{toast("That text isn't a PowerBeat X export");return false}},{multiline:true,ok:"Import"}));
   P.querySelectorAll('input[type=range]').forEach(paintRange);
   if(S.route.row!=null){const r=P.querySelectorAll(".setrow")[S.route.row];delete S.route.row;if(r){r.scrollIntoView({block:"center"});r.classList.add("found")}} // opened from the search
 }
@@ -1817,7 +1999,7 @@ function applyLook(){
   set("--accent",css(shape));set("--accent-t",css(text));set("--accent-ink",shape[0]*.299+shape[1]*.587+shape[2]*.114>150?"#04140a":"#ffffff");
   const cs=getComputedStyle(B);LOOK.accent=css(shape);LOOK.fg=cs.getPropertyValue("--fg").trim();
   if(desktop?.setLook)desktop.setLook(s.themeAuto?null:!!t.light,"#"+cs.backgroundColor.match(/\d+/g).slice(0,3).map(n=>(+n).toString(16).padStart(2,"0")).join(""));
-  fitLenses();if($("curve"))drawCurve();
+  fitLenses();if($("curve"))drawCurve();drawPeq();
 }
 const LOOK={accent:"#35e35f",fg:"255 255 255"}; // colors the canvases use
 const hexRgb=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16));
@@ -2031,8 +2213,8 @@ $("prevBtn").innerHTML=icon("prev");$("nextBtn").innerHTML=icon("next");$("shuff
 $("pClose").innerHTML=icon("down");$("pMore").innerHTML=icon("more");$("lyrBtn").innerHTML=icon("lyrics");$("vizBtn").innerHTML=icon("viz");$("eqBtn").innerHTML=icon("navEq");$("queueBtn").innerHTML=icon("navQueue");$("volIcon").outerHTML=icon("vol");
 $("vol").value=S.settings.volume;paintRange($("vol"));
 document.body.classList.toggle("desk",!!desktop);showCompact(!!desktop?.compact);
-applyLook();applyDsp();updateModes();onTrackChange();render();requestAnimationFrame(tick);
-addEventListener("resize",()=>{if($("curve"))drawCurve()});
+cleanPeq();applyLook();applyDsp();updateModes();onTrackChange();render();requestAnimationFrame(tick);
+addEventListener("resize",()=>{if($("curve"))drawCurve();drawPeq()});
 if(desktop)(async()=>{try{await loadLibrary();render();await restoreSession()}catch(e){sessionReady=true;console.warn(e)}await rescan()})();
 </script>
 </body>

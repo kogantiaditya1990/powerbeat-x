@@ -15,6 +15,12 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   missingFiles: (paths) => ipcRenderer.invoke("missing-files", paths),
   // A dropped file with its place on disk, so it can be found again at the next start.
   droppedFile: (f) => { const p = webUtils.getPathForFile(f); return p ? { name: f.name, path: p, url: pathToFileURL(p).href, size: f.size, mtime: Math.floor(f.lastModified) } : null; },
+  // Online extras (online.js). Each answers { ok } or { error }.
+  findCovers: (words) => ipcRenderer.invoke("find-covers", words),
+  getCover: (url) => ipcRenderer.invoke("get-cover", url),
+  headphones: () => ipcRenderer.invoke("headphones"),
+  headphoneEq: (path) => ipcRenderer.invoke("headphone-eq", path),
+  lastfm: (what, ...args) => (["state", "start", "finish", "forget", "now", "play", "page"].includes(what) ? ipcRenderer.invoke("fm-" + what, ...args) : null),
   readSample: (path) => ipcRenderer.invoke("read-sample", path),
   readHead: (p) => ipcRenderer.invoke("read-head", p),
   readText: (p) => ipcRenderer.invoke("read-text", p),
