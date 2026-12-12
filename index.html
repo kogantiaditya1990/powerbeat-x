@@ -196,7 +196,7 @@ body.bg-black #bg{opacity:0}
 .ptop{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .ptop span{font-size:calc(13px*var(--ts));font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:rgb(var(--fg)/63%);text-align:center;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pClose{visibility:hidden}
-body:not(.desk) #pCompact,body:not(.compact) #pEdge{display:none}
+body:not(.desk) :is(#pCompact,#pTop),body.compact #pTop,body:not(.compact) #pEdge{display:none}
 #pEdge.on{color:var(--accent-t)}
 #artWrap{position:relative;width:100%;max-width:420px;aspect-ratio:1;margin:4px auto 0}
 #art{width:100%;height:100%;border-radius:26px;background:#2a2a2d center/cover;box-shadow:0 24px 60px rgb(0 0 0/calc(var(--sh)*0.80));display:grid;place-items:center;font-size:calc(110px*var(--ts));font-weight:700;color:#fff7}
@@ -428,7 +428,7 @@ body[data-theme="glass-light"]{--rim1:#fff;--rim2:#ffffffd9;--rim3:#ffffff66}
   body[data-theme="glass"] #dock{background:linear-gradient(180deg,#ffffff21,#ffffff0d),#0d102080}
   #pClose{visibility:visible}
 }
-@media (min-width:1100px){body.desk #pClose{display:none}#pCompact{order:-1}#mini,#dock .pbar{display:none}#dock{padding-top:8px}#page{padding-bottom:150px}#selbar{bottom:110px}}
+@media (min-width:1100px){body.desk #pClose{display:none}#pCompact,#pTop{order:-1}#mini,#dock .pbar{display:none}#dock{padding-top:8px}#page{padding-bottom:150px}#selbar{bottom:110px}}
 @media (max-width:640px){
   #page{padding:16px 14px 220px}
   .ph h1{font-size:calc(28px*var(--ts))}
@@ -566,7 +566,7 @@ body.compact #selbar .chip{padding:0 13px;font-size:calc(14px*var(--ts));height:
   </main>
   <aside id="player" aria-label="Now playing">
     <div class="artbg"><i id="pBg"></i></div>
-    <div class="ptop"><button class="circ sm ghost" id="pClose" aria-label="Close player"></button><span id="pSrc">Now playing</span><button class="circ sm ghost" id="pEdge" aria-label="Auto-hide" title="Auto-hide at the screen edge"></button><button class="circ sm ghost" id="pCompact"></button><button class="circ sm" id="pMore" aria-label="Track options"></button></div>
+    <div class="ptop"><button class="circ sm ghost" id="pClose" aria-label="Close player"></button><span id="pSrc">Now playing</span><button class="circ sm ghost" id="pEdge" aria-label="Auto-hide" title="Auto-hide at the screen edge"></button><button class="circ sm ghost" id="pTop" aria-label="Top bar" title="Thin bar at the top of the screen (Ctrl+B)"></button><button class="circ sm ghost" id="pCompact"></button><button class="circ sm" id="pMore" aria-label="Track options"></button></div>
     <div id="artWrap"><div id="art"></div><div id="lyrics" class="hidden" aria-live="polite"></div></div>
     <div class="pmeta"><div id="pTitle">Nothing playing</div><div id="pSub">Add files or a folder</div></div>
     <canvas id="viz" aria-hidden="true"></canvas>
@@ -637,6 +637,7 @@ const P={
  show:"M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z",
  edgeR:"M3 4h18v16H3zM5 6v12h10V6z",
  edgeL:"M3 4h18v16H3zM9 6v12h10V6z",
+ bar:"M3 4h18v16H3zM5 9v9h14V9z",
  edgeT:"M3 4h18v16H3zM5 10v8h14v-8z",
  pin:"M16 9V4h1a1 1 0 0 0 0-2H7a1 1 0 0 0 0 2h1v5a3 3 0 0 1-3 3v2h5.97v7l1 1 1-1v-7H19v-2a3 3 0 0 1-3-3z",
  phone:"M17 1H7a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm0 18H7V5h10z",
@@ -678,7 +679,7 @@ const DEFAULTS={v:2,accent:"#35e35f",crossfade:0,volume:80,eqOn:true,toneOn:true
   reverbOn:false,rv:{damp:.35,filter:.1,fade:.45,preDelay:.08,preDelayMix:.25,size:.4,mix:.25},rvPreset:"Medium Room",rvUserPresets:{},vizMode:"bars",bgStyle:"art",bgIntensity:.8,theme:"classic",accents:{},assign:{song:{},album:{},folder:{}},auto:null,
   themeAuto:false,themeLight:"daylight",themeDark:"classic",bgBlur:1,bgColor:1,bgBright:1,textSize:1,eqViz:true,
   peqOn:false,peq:[],peqPre:0,peqName:"",
-  level:"off",output:null,pauseUnplug:true,resumeLong:20,skipShort:0};
+  level:"off",output:null,pauseUnplug:true,resumeLong:20,skipShort:0,barHow:"push"};
 const saved=store.get("settings",{});
 if(saved&&saved.v!==2&&Object.keys(saved).length){ // migrate v1 (bass/treble in dB, balance -100..100)
   if(typeof saved.bass==="number")saved.bass=clamp(50+saved.bass*50/12,0,100);
@@ -920,7 +921,7 @@ if(navigator.mediaDevices)applyOutput();
 let lastTick=0;
 function tick(){
   lastTick=performance.now();tickPlayback();
-  if(!S.edge.hidden){updateProgress();drawViz();drawEqViz()} // nothing to draw while hidden at the screen edge
+  if(!S.edge.hidden&&!S.barOn){updateProgress();drawViz();drawEqViz()} // nothing to draw while hidden at the screen edge
   requestAnimationFrame(tick);
 }
 setInterval(()=>{if(performance.now()-lastTick>400)tickPlayback()},500);
@@ -1221,7 +1222,7 @@ function headerHtml(title,{back=false,sub="",more=true}={}){
   return `<header class="ph">${back?`<button class="circ sm ghost" data-act="back" aria-label="Back">${icon("back")}</button>`:""}<div style="min-width:0;flex:1"><h1>${esc(title)}</h1>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>${more?`<button class="circ" data-act="more" aria-label="More options">${icon("more")}</button>`:""}</header>`;
 }
 function bindHeader(P,moreItems){const b=P.querySelector('[data-act="back"]');if(b)b.onclick=back;const m=P.querySelector('[data-act="more"]');if(m&&moreItems)m.onclick=()=>showMenu(m,moreItems())}
-function libMenu(){return [["add","Add files",addFiles],["addFolder","Add folder",addFolder],...(desktop?[["history","Rescan music folders",()=>rescan(true)]]:[]),...(desktop?[[S.compact?"full":"phone",S.compact?"Full window":"Compact mode",()=>setCompact(!S.compact)],["edgeR","Auto-hide",()=>go({page:"settings",sub:"edge"})]]:[]),["palette","Themes",()=>go({page:"settings",sub:"look"})],["settings","Settings",()=>go({page:"settings"})]]}
+function libMenu(){return [["add","Add files",addFiles],["addFolder","Add folder",addFolder],...(desktop?[["history","Rescan music folders",()=>rescan(true)]]:[]),...(desktop?[[S.compact?"full":"phone",S.compact?"Full window":"Compact mode",()=>setCompact(!S.compact)],["bar","Top bar",()=>setBar(true)],["edgeR","Auto-hide",()=>go({page:"settings",sub:"edge"})]]:[]),["palette","Themes",()=>go({page:"settings",sub:"look"})],["settings","Settings",()=>go({page:"settings"})]]}
 
 function renderLibrary(P){
   P.innerHTML=`<div class="wrap">${headerHtml("Library")}
@@ -1905,7 +1906,7 @@ function openPicker(kind,target){
 }
 
 /* ---------- Settings ---------- */
-const SETS=[["look","Look and Feel","Themes, text size, accent color, background","palette","#6f5fd6"],["audio","Audio","Volume leveling, speakers, crossfade, sleep timer","vol","#c0506a"],["viz","Visualization","Spectrum bars, waveform, off","viz","#8f5fd0"],["library","Library","Add music, music folders, rescan, clear","folder","#3f78d0"],...(desktop?[["lastfm","Last.fm","Keep track of what you play on Last.fm","history","#b3261e"]]:[]),["misc","Misc","Keyboard shortcuts, export and import settings","keyboard","#2f8ca8"],...(desktop?[["edge","Auto-hide","Hide at the screen edge, show on hover","edgeR","#4f8f5a"]]:[]),["about","About","Version and credits","info","#6b6b70"]];
+const SETS=[["look","Look and Feel","Themes, text size, accent color, background","palette","#6f5fd6"],["audio","Audio","Volume leveling, speakers, crossfade, sleep timer","vol","#c0506a"],["viz","Visualization","Spectrum bars, waveform, off","viz","#8f5fd0"],["library","Library","Add music, music folders, rescan, clear","folder","#3f78d0"],...(desktop?[["lastfm","Last.fm","Keep track of what you play on Last.fm","history","#b3261e"]]:[]),["misc","Misc","Keyboard shortcuts, export and import settings","keyboard","#2f8ca8"],...(desktop?[["edge","Auto-hide","Hide at the screen edge, show on hover","edgeR","#4f8f5a"]]:[]),...(desktop?[["bar","Top bar","A thin player at the top of the screen","bar","#a0662f"]]:[]),["about","About","Version and credits","info","#6b6b70"]];
 const ACCENTS=[["Green","#35e35f"],["Lime","#c6f21e"],["Cyan","#2fd4ff"],["Blue","#4d8dff"],["Violet","#a78bff"],["Pink","#ff4fa3"],["Red","#ff453a"],["Amber","#ff9f1c"],["White","#f2f2f2"]];
 // accent: the theme's own accent color, used until the user picks another one for it. art: shows blurred album art.
 const THEMES=[
@@ -1954,12 +1955,14 @@ function settingsBody(sub){
     ${desktop?`<div class="setrow"><div>Missing covers<small id="findInfo">${esc(findText())}</small></div><button class="btn" id="sCovers">${FIND.on?"Stop":"Find covers"}</button></div>`:""}
     <div class="setrow"><div>Default sort for song lists<small>Also available from the ⋮ menu on each list.</small></div><select id="sortSel">${Object.entries(SORTS).map(([k,[n]])=>`<option value="${k}"${S.sort===k?" selected":""}>${n}</option>`).join("")}</select></div>
     <div class="setrow"><div>Play history<small>Clears Recently Played and Most Played.</small></div><button class="btn" id="sClearStats">Clear history</button></div>`;
-  if(sub==="misc")body=`<div class="setrow"><div>Keyboard shortcuts<div class="kbd" style="margin-top:10px"><kbd>Space</kbd><span>Play or pause</span><kbd>← →</kbd><span>Seek 10 seconds</span><kbd>Ctrl + ← →</kbd><span>Previous or next track</span><kbd>↑ ↓</kbd><span>Volume</span><kbd>Ctrl + F</kbd><span>Search</span>${desktop?"<kbd>Ctrl + M</kbd><span>Compact mode or full window</span>":""}<kbd>Esc</kbd><span>Back or close</span><kbd>Media keys</kbd><span>Play, pause, next, previous</span></div></div></div>
+  if(sub==="misc")body=`<div class="setrow"><div>Keyboard shortcuts<div class="kbd" style="margin-top:10px"><kbd>Space</kbd><span>Play or pause</span><kbd>← →</kbd><span>Seek 10 seconds</span><kbd>Ctrl + ← →</kbd><span>Previous or next track</span><kbd>↑ ↓</kbd><span>Volume</span><kbd>Ctrl + F</kbd><span>Search</span>${desktop?"<kbd>Ctrl + M</kbd><span>Compact mode or full window</span><kbd>Ctrl + B</kbd><span>Top bar</span>":""}<kbd>Esc</kbd><span>Back or close</span><kbd>Media keys</kbd><span>Play, pause, next, previous</span></div></div></div>
     <div class="setrow"><div>Export everything<small>Saves everything in one file where you choose: settings, presets, playlists, play counts and history, music folders, the queue and covers you picked. Your music files and Last.fm are not in it.</small></div><button class="btn" id="sExport">Export</button></div>
     <div class="setrow"><div>Import<small>Choose an exported file to get everything back, also on another PC.</small></div><button class="btn" id="sImport">Import</button></div>`;
   if(sub==="lastfm")body=FM.user?`<div class="setrow"><div>Connected as ${esc(FM.user)}<small>Songs longer than 30 seconds are sent once you heard half of them.${FM.waiting?` ${FM.waiting} waiting to be sent.`:""}</small></div><button class="btn" id="fmOff">Disconnect</button></div>`
     :`<div class="setrow"><div>Connect Last.fm<small>${FM.ended?"Last.fm ended the connection. Connect again to go on. ":""}Off now. Once connected, the artist, title and album of what you play are sent to your Last.fm account. Last.fm needs a key of your own: create one on their page (only a name for the app is needed), then paste both values here.</small></div><button class="btn" id="fmPage">Get a key</button></div>
     <div class="setrow"><form class="fmform" id="fmForm"><input id="fmKey" placeholder="API key" aria-label="API key" autocomplete="off" spellcheck="false" value="${esc(FM.key)}"><input id="fmSecret" type="password" placeholder="Shared secret" aria-label="Shared secret" autocomplete="off"><div class="pills"><button class="btn" id="fmGo">Connect</button>${fmStep?`<button class="btn" type="button" id="fmDone">I allowed it</button>`:""}</div><small>${fmStep?"Last.fm opened in your browser. Choose “Yes, allow access” there, then press “I allowed it”.":"The secret is kept encrypted on this PC and is not part of an export."}</small></form></div>`;
+  if(sub==="bar")body=`<div class="setrow"><div>Top bar<small>Turns the player into a thin bar over the whole width of the screen. Double-click the bar, or press Ctrl+B, to get the window back.</small></div><button class="btn" id="sBar">Show the bar</button></div>
+    <div class="setrow"><div>Other windows<small>Whether the bar keeps its place free, lies over other windows, or goes away until you rest the mouse at the top edge of the screen. It always makes way for full-screen films and games.</small></div>${pick("barHow",[["push","Stay below it"],["over","Go under it"],["hide","Hide the bar"]],s.barHow)}</div>`;
   if(sub==="edge"){
     const g=S.edge,chips=(k,list,cur)=>`<div class="pills">${list.map(([v,n])=>`<button class="chip${v===cur?" on":""}" data-edge="${k}" data-v="${v}" aria-pressed="${v===cur}">${n}</button>`).join("")}</div>`;
     body=`<div class="setrow"><div>Hide at the screen edge<small>The compact player slides off the screen. Rest the mouse anywhere on that edge of the screen to bring it back.</small></div>${chips("side",[["","Off"],["left","Left"],["right","Right"],["top","Top"]],g.side||"")}</div>
@@ -1970,7 +1973,7 @@ function settingsBody(sub){
   return body;
 }
 // Other words people may search for, by the name of the setting.
-const SET_WORDS={"Theme":"dark mode light skin design colour classic glass black daylight neon hifi","Follow Windows":"automatic system dark mode light theme","Accent color":"colour highlight","Background":"art blur black wallpaper","Background look":"blur brightness saturation colour strength intensity dim","Text size":"font bigger larger smaller zoom","Volume leveling":"loudness normalize replay gain replaygain quiet loud","Play through":"output device speaker headphones bluetooth sound card audio","Pause when headphones disconnect":"unplug bluetooth headset","Continue long tracks":"resume audiobook podcast mix position remember","Skip short songs":"ringtone length duration","Crossfade":"gapless blend fade transition","Sleep timer":"stop night bedtime","Visualizer style":"spectrum waveform bars","Spectrum behind the equalizer":"visualizer eq bars","Music folders":"directory scan library","Missing covers":"album art artwork picture download","Connect Last.fm":"lastfm scrobble scrobbling history","Play history":"most played recently played counts reset","Keyboard shortcuts":"keys hotkeys","Export everything":"export settings backup copy save file","Import":"import settings restore backup file","Hide at the screen edge":"auto-hide dock side collapse","Hide after":"auto-hide delay"};
+const SET_WORDS={"Theme":"dark mode light skin design colour classic glass black daylight neon hifi","Follow Windows":"automatic system dark mode light theme","Accent color":"colour highlight","Background":"art blur black wallpaper","Background look":"blur brightness saturation colour strength intensity dim","Text size":"font bigger larger smaller zoom","Volume leveling":"loudness normalize replay gain replaygain quiet loud","Play through":"output device speaker headphones bluetooth sound card audio","Pause when headphones disconnect":"unplug bluetooth headset","Continue long tracks":"resume audiobook podcast mix position remember","Skip short songs":"ringtone length duration","Crossfade":"gapless blend fade transition","Sleep timer":"stop night bedtime","Visualizer style":"spectrum waveform bars","Spectrum behind the equalizer":"visualizer eq bars","Music folders":"directory scan library","Missing covers":"album art artwork picture download","Top bar":"winamp windowshade thin dock toolbar strip screen","Other windows":"top bar always on top autohide reserve space","Connect Last.fm":"lastfm scrobble scrobbling history","Play history":"most played recently played counts reset","Keyboard shortcuts":"keys hotkeys","Export everything":"export settings backup copy save file","Import":"import settings restore backup file","Hide at the screen edge":"auto-hide dock side collapse","Hide after":"auto-hide delay"};
 const EQ_ITEMS=[["Equalizer","Ten bands, preamp and presets","eq","eq bands bass treble sound preset"],["Bass and treble","Tone knobs below the equalizer","eq","tone"],["Parametric equalizer","Free filters, and corrections for your headphones","peq","autoeq headphones correction peq filter eq"],["Limiter","Keeps boosted sound from distorting","eq","limit clip"],["Tempo","Play faster or slower","tone","speed pitch"],["Balance, stereo and mono","Left, right and stereo width","tone","pan expand volume knob"],["Reverb","Room and hall effects","reverb","echo hall room"]];
 function settingsIndex(){
   const out=[],box=document.createElement("template");
@@ -2034,6 +2037,7 @@ function renderSettings(P,sub){
   on("fmOff","onclick",async()=>{const r=await desktop.lastfm("forget");if(r.ok)FM=r.ok;fmStep=0;renderSettings(P,sub);toast("Last.fm is disconnected")});
   on("fmForm","onsubmit",async e=>{e.preventDefault();const k=$("fmKey").value.trim(),x=$("fmSecret").value.trim();$("fmGo").disabled=true;const r=await desktop.lastfm("start",k,x);if(r.error){if($("fmGo"))$("fmGo").disabled=false;toast(r.error);return}FM.key=k;fmStep=1;if(S.route.sub==="lastfm")render()});
   on("fmDone","onclick",async()=>{const r=await desktop.lastfm("finish");if(r.error){toast(r.error);return}FM=r.ok;fmStep=0;if(S.route.sub==="lastfm")render();toast(`Last.fm is connected as ${FM.user}`)});
+  on("sBar","onclick",()=>setBar(true));
   on("goEq","onclick",()=>go({page:"eq",tab:"eq"}));
   if($("vizMode")){$("vizMode").value=s.vizMode;$("vizMode").onchange=e=>{s.vizMode=e.target.value;saveSettings();updateModes()}}
   on("sAdd","onclick",addFiles);on("sDir","onclick",addFolder);on("sRescan","onclick",()=>rescan(true));
@@ -2170,6 +2174,30 @@ function showCompact(on){
 }
 async function setCompact(on){hideMenu();await desktop.setCompact(on);showCompact(on);if(S.route.page==="eq")render()}
 $("pCompact").onclick=()=>setCompact(!S.compact);
+// The top bar is a small window of its own (desktop/bar.js). This page is hidden meanwhile, keeps playing and tells the bar what to show.
+let barTimer=0,barText="",barTurn=0,bbuf=null;
+async function setBar(on){hideMenu();if(!desktop||on===!!S.barOn)return;showBar(on);await desktop.setBar(on,S.settings.barHow)}
+function showBar(on){S.barOn=on;clearInterval(barTimer);barText="";barTurn=0;if(on){barState();barTimer=setInterval(barTick,40)}}
+function barTick(){lastTick=performance.now();tickPlayback();if(barTurn++%5===0)barState();if(S.settings.vizMode!=="off"&&A.analyser&&!deck().el.paused)desktop.toBar("levels",barLevels())}
+function barState(){
+  const t=S.queue[S.qi]||null,el=deck().el,d=isFinite(el.duration)?el.duration:0,cs=getComputedStyle(document.body),root=document.documentElement.style,v=k=>cs.getPropertyValue(k).trim();
+  const s={title:t?t.title:"Nothing playing",sub:t?`${t.artist} - ${t.album}`:"Add music to start",art:t?.art?.startsWith("file:")?t.art:"",playing:!el.paused,cur:Math.floor(el.currentTime||0),dur:d,vol:S.settings.volume,shuffle:S.shuffle,repeat:S.repeat,viz:S.settings.vizMode!=="off",
+    colors:{bg:v("--bg"),fg:v("--fg"),text:v("--text"),dim:v("--muted"),accent:root.getPropertyValue("--accent").trim()}},x=JSON.stringify(s);
+  if(x!==barText){barText=x;desktop.toBar("state",{...s,icons:Object.fromEntries(["prev","next","play","pause","shuffle","repeat","vol","phone","full","close"].map(k=>[k,icon(k)]))})}
+}
+function barLevels(){
+  const n=24,ny=A.ctx.sampleRate/2,out=[],vol=S.settings.volume,up=vol>0?Math.min(110,-40*Math.log10(vol/100)*255/70):0;
+  if(!bbuf||bbuf.length!==A.analyser.frequencyBinCount)bbuf=new Uint8Array(A.analyser.frequencyBinCount);A.analyser.getByteFrequencyData(bbuf);
+  for(let i=0;i<n;i++){const a=Math.floor(30*Math.pow(16000/30,i/n)/ny*bbuf.length),b=Math.max(a+1,Math.floor(30*Math.pow(16000/30,(i+1)/n)/ny*bbuf.length));let m=0;for(let k=a;k<b;k++)m=Math.max(m,bbuf[k]);out.push(m?Math.min(255,Math.round(m+up)):0)}
+  return out;
+}
+let unmuted=0;
+const setVolume=v=>{S.settings.volume=clamp(Math.round(v),0,100);$("vol").value=S.settings.volume;paintRange($("vol"));dspChanged()};
+const BAR_DO={play:togglePlay,next:()=>next(),prev,shuffle:()=>$("shuffleBtn").click(),repeat:()=>$("repeatBtn").click(),volume:v=>setVolume(+v||0),
+  mute:()=>{const v=S.settings.volume;if(v){unmuted=v;setVolume(0)}else setVolume(unmuted||60)},
+  seek:p=>{const el=deck().el;if(isFinite(el.duration))el.currentTime=clamp(+p||0,0,1)*el.duration},skip:n=>{const el=deck().el;if(isFinite(el.duration))el.currentTime=clamp(el.currentTime+(+n||0),0,el.duration)},
+  full:async()=>{await setBar(false);if(S.compact)await setCompact(false)},compact:async()=>{await setBar(false);if(!S.compact)await setCompact(true)}};
+if(desktop){desktop.onBar((what,v)=>{if(S.barOn&&has(BAR_DO,what)){BAR_DO[what](v);if(S.barOn)barState()}});$("pTop").innerHTML=icon("bar");$("pTop").onclick=()=>setBar(true)}
 // Auto-hide: the desktop shell slides the compact window off a screen edge (desktop/edge.js).
 function showEdge(g){
   S.edge=g;const b=$("pEdge");
@@ -2250,6 +2278,7 @@ addEventListener("keydown",e=>{
   if(!$("picker").classList.contains("hidden")){if(e.key==="Escape"){if($("menu").classList.contains("hidden"))closePicker();else hideMenu()}return}
   if(e.key==="Escape"){if(!$("menu").classList.contains("hidden")){hideMenu();return}if($("player").classList.contains("open")){$("player").classList.remove("open");return}if(S.sel){S.sel=null;render();return}if(S.hist.length)back();return}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="f"){e.preventDefault();go({page:"search"});return}
+  if(desktop&&e.ctrlKey&&e.key.toLowerCase()==="b"){e.preventDefault();if(!e.repeat)setBar(true);return}
   if(desktop&&e.ctrlKey&&e.key.toLowerCase()==="m"){e.preventDefault();if(!e.repeat)setCompact(!S.compact);return}
   if(e.target.closest("input,select,textarea,[role=slider]"))return;
   const el=deck().el;
@@ -2269,7 +2298,7 @@ $("prevBtn").innerHTML=icon("prev");$("nextBtn").innerHTML=icon("next");$("shuff
 $("pClose").innerHTML=icon("down");$("pMore").innerHTML=icon("more");$("lyrBtn").innerHTML=icon("lyrics");$("vizBtn").innerHTML=icon("viz");$("eqBtn").innerHTML=icon("navEq");$("queueBtn").innerHTML=icon("navQueue");$("volIcon").outerHTML=icon("vol");
 $("vol").value=S.settings.volume;paintRange($("vol"));
 document.body.classList.toggle("desk",!!desktop);showCompact(!!desktop?.compact);
-cleanPeq();applyLook();applyDsp();updateModes();onTrackChange();render();requestAnimationFrame(tick);
+cleanPeq();applyLook();applyDsp();updateModes();onTrackChange();render();requestAnimationFrame(tick);if(desktop?.bar)showBar(true);
 addEventListener("resize",()=>{if($("curve"))drawCurve();drawPeq()});
 if(desktop)(async()=>{try{await loadLibrary();render();{const m=sessionStorage.getItem("pulse.imported");if(m){sessionStorage.removeItem("pulse.imported");toast(m)}}await restoreSession()}catch(e){sessionReady=true;console.warn(e)}await rescan()})();
 </script>

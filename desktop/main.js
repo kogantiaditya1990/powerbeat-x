@@ -6,12 +6,14 @@ const fs = require("fs/promises");
 const { readFileSync, writeFileSync } = require("fs");
 const { pathToFileURL } = require("url");
 const { createEdge, cleanEdge } = require("./edge");
+const { createBar, cleanHow } = require("./bar");
 const library = require("./library");
 const online = require("./online");
 const backup = require("./backup");
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
 let win, edge;
+const bar = createBar({ onClose: () => win && win.close() });
 
 // Size and date show later whether a file was changed.
 async function fileItem(p) {
@@ -59,7 +61,7 @@ function loadState() {
   let s = {};
   try { s = JSON.parse(readFileSync(stateFile(), "utf8")) || {}; } catch {}
   const bounds = (b) => (b && ["x", "y", "width", "height"].every((k) => Number.isInteger(b[k])) ? b : undefined); // ignore damaged values
-  state = { compact: s.compact === true, maximized: s.maximized === true, small: bounds(s.small), full: bounds(s.full), edge: cleanEdge(s.edge) };
+  state = { compact: s.compact === true, maximized: s.maximized === true, small: bounds(s.small), full: bounds(s.full), edge: cleanEdge(s.edge), bar: s.bar === true, barHow: cleanHow(s.barHow) };
 }
 const saveState = () => { try { writeFileSync(stateFile(), JSON.stringify(state)); } catch {} };
 // Keeps a window inside the screen it is on, also when that screen changed or was unplugged.
@@ -95,11 +97,30 @@ function setCompact(on) {
   saveState();
 }
 
+// The top bar (bar.js) takes the place of the window, which goes on playing while it is hidden.
+function setBar(on, how) {
+  if (!win) return;
+  if (how) state.barHow = cleanHow(how);
+  if (on && !bar.isOpen()) {
+    if (win.isFullScreen()) win.setFullScreen(false);
+    if (state.compact) { state.small = edge.isActive() ? edge.rest() : win.getBounds(); edge.stop(); }
+    win.webContents.setBackgroundThrottling(false);
+    bar.open(state.barHow, win.getBounds(), () => win && win.hide());
+  } else if (!on && bar.isOpen()) {
+    bar.close();
+    win.webContents.setBackgroundThrottling(true);
+    win.show(); win.focus();
+    if (state.compact) edge.start();
+  } else if (on) bar.set(state.barHow);
+  state.bar = on;
+  saveState();
+}
+
 function createWindow() {
   loadState();
   const compact = !!state.compact;
   win = new BrowserWindow({
-    ...(compact ? (state.small ? onScreen(state.small) : SMALL) : FULL), minWidth: compact ? 360 : 420, minHeight: compact ? 620 : 600,
+    ...(compact ? (state.small ? onScreen(state.small) : SMALL) : FULL), minWidth: compact ? 360 : 420, minHeight: compact ? 620 : 600, show: !state.bar,
     backgroundColor: "#0a0b0e", title: "PowerBeat X", icon: path.join(__dirname, "..", "icons", "icon.ico"), autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -118,8 +139,10 @@ function createWindow() {
     setRest: (b) => { state.small = b; },
     onChange: () => { state.edge = edge.options(); saveState(); win.webContents.send("edge", edge.info()); }
   });
-  if (compact) edge.start();
+  if (compact && !state.bar) edge.start();
   win.on("close", () => { if (state.compact) { state.small = edge.isActive() ? edge.rest() : win.getBounds(); saveState(); } });
+  win.on("closed", () => { bar.close(); win = null; });
+  if (state.bar) win.webContents.once("did-finish-load", () => setBar(true));
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, "..", "index.html"));
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -223,12 +246,18 @@ ipcMain.on("set-look", (_e, light, bg) => {
   if (win && /^#[0-9a-f]{6}$/i.test(bg)) win.setBackgroundColor(bg);
 });
 
+ipcMain.handle("set-bar", (_e, on, how) => setBar(!!on, how));
+ipcMain.on("is-bar", (e) => { e.returnValue = !!state.bar; });
+ipcMain.on("bar-show", (_e, what, data) => { if (what === "state" || what === "levels") bar.send("bar-" + what, data); }); // from the player to the bar
+ipcMain.on("bar-do", (_e, what, value) => { if (!win) return; if (what === "close") win.close(); else win.webContents.send("bar-do", what, value); }); // and back
+ipcMain.on("bar-hold", (_e, on) => bar.hold(on));
+
 ipcMain.handle("set-compact", (_e, on) => setCompact(!!on));
 // Auto-hide at a screen edge, see edge.js. It works in compact mode only.
 function setEdge(o) {
   if (edge.isActive()) state.small = edge.rest();
   else if (state.compact) state.small = win.getBounds();
-  const info = edge.set(o || {}, !!state.compact);
+  const info = edge.set(o || {}, !!state.compact && !bar.isOpen());
   state.edge = edge.options();
   saveState();
   return info;

@@ -30,6 +30,11 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   setLook: (light, bg) => ipcRenderer.send("set-look", light, bg),
   compact: ipcRenderer.sendSync("is-compact"),
   setCompact: (on) => ipcRenderer.invoke("set-compact", on),
+  // The thin bar at the top of the screen (bar.js).
+  bar: ipcRenderer.sendSync("is-bar"),
+  setBar: (on, how) => ipcRenderer.invoke("set-bar", on, how),
+  toBar: (what, data) => ipcRenderer.send("bar-show", what, data),
+  onBar: (cb) => ipcRenderer.on("bar-do", (_e, what, value) => cb(what, value)),
   getEdge: () => ipcRenderer.invoke("get-edge"),
   setEdge: (o) => ipcRenderer.invoke("set-edge", o),
   holdEdge: (on) => ipcRenderer.send("edge-hold", on),

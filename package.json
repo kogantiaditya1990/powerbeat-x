@@ -20,6 +20,7 @@
       "icons/**",
       "desktop/**"
     ],
+    "npmRebuild": false,
     "win": {
       "icon": "icons/icon.ico",
       "target": [
@@ -31,5 +32,8 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }
+  },
+  "dependencies": {
+    "koffi": "3.5.0"
   }
 }
