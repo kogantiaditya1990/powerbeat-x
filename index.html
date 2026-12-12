@@ -304,6 +304,22 @@ select{background:var(--ctl);border:0;border-radius:12px;padding:10px 14px;font-
 #modal input,#modal textarea{background:var(--field);border:1px solid var(--line);border-radius:14px;padding:12px 14px;outline:0;user-select:text;font-size:15px}
 #modal textarea{height:180px;resize:vertical;font:13px/1.4 ui-monospace,Consolas,monospace}
 #modal p{margin:0;color:var(--muted);line-height:1.45}
+#picker{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:35}
+#picker .box{background:var(--modal);border-radius:26px;width:min(540px,94vw);height:min(680px,88vh);display:flex;flex-direction:column;gap:12px;padding:14px;overflow:hidden}
+#picker .searchbar{height:54px;padding:0 6px 0 18px;flex:none}#picker .searchbar svg{width:24px;height:24px}#picker .searchbar input{font-size:17px}
+#picker .chiprow{flex:none}#picker .chip{height:36px;padding:0 15px;font-size:14px}
+.pfor{padding:6px 8px 0;font-size:17px;overflow-wrap:anywhere}.pfor small{display:block;color:var(--muted);font-size:13.5px;margin-top:2px}
+.plist{overflow:auto;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:rgb(var(--fg)/28%) #0000}
+.psec{font-size:13px;font-weight:700;color:rgb(var(--fg)/60%);padding:12px 8px 6px;display:flex;align-items:center;gap:12px}
+.psec::after{content:"";flex:1;height:1px;background:rgb(var(--fg)/14%)}
+.prow{display:flex;align-items:center;border-radius:16px}.prow:hover{background:rgb(var(--fg)/6%)}.prow.cur{background:rgb(var(--fg)/9%)}
+.pmain{flex:1;min-width:0;display:flex;align-items:center;gap:16px;padding:9px 10px;text-align:left;border-radius:16px}
+.pmain:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.pmain>span{flex:1;min-width:0}.pmain b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pmain small{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pmain>svg:last-child:not(.ppic){width:22px;height:22px;color:var(--accent-t);flex:none}
+.ppic{width:84px;height:42px;border-radius:9px;background:rgb(var(--fg)/5%);flex:none;overflow:hidden}
+.prow .pmore{flex:none;width:40px;height:40px}.prow .pmore svg{width:20px;height:20px}
 #modalBody{display:grid;gap:10px}
 #modal .opt{display:grid;grid-template-columns:22px 1fr;gap:12px;align-items:start;padding:14px;border:1px solid var(--line);border-radius:16px;cursor:pointer}
 #modal .opt:has(input:checked){border-color:var(--accent);background:rgb(var(--fg)/4%)}
@@ -322,16 +338,16 @@ body[data-glass] #artWrap{max-width:min(420px,max(160px,100vh - 504px))}
 body:not([data-theme="classic"]) :is(#page,#player,#menu,#lyrics){scrollbar-width:thin;scrollbar-color:rgb(var(--fg)/28%) #0000}
 .sitem .ic{color:#fff}
 body.no-art .artbg{display:none}
-body[data-theme="black"] :is(#dock,.slist,.addcard,.tabs,.precol,#menu,#modal form,#selbar,.status){border:1px solid #2e2e2e}
+body[data-theme="black"] :is(#dock,.slist,.addcard,.tabs,.precol,#menu,#modal form,#picker .box,#selbar,.status){border:1px solid #2e2e2e}
 body[data-theme="daylight"] :is(#dock,.slist,.addcard,.tabs,.precol,#menu,.chip,.searchbar){box-shadow:0 1px 2px #16181f14,0 8px 24px #16181f12}
 body[data-theme="daylight"] #player{border-left-color:#16181f1a}
 body[data-theme="neon"] .ph h1{text-shadow:0 0 18px #ff4fb8b3}
-body[data-theme="neon"] :is(#dock,#menu,#modal form,#selbar){border:1px solid #ff4fb88c;box-shadow:0 0 26px #ff4fb84d}
+body[data-theme="neon"] :is(#dock,#menu,#modal form,#picker .box,#selbar){border:1px solid #ff4fb88c;box-shadow:0 0 26px #ff4fb84d}
 body[data-theme="neon"] :is(.slist,.addcard,.tabs,.precol){border:1px solid #7a3cc880}
 body[data-theme="neon"] #player{border-left-color:#ff4fb873}
 body[data-theme="neon"] :is(#pPlay,.knobpill){box-shadow:0 0 22px #ff4fb899}
 body[data-theme="hifi"] :is(.ph h1,#pTitle){letter-spacing:.5px}
-body[data-theme="hifi"] :is(#dock,.tabs,.precol,#menu,#modal form,#selbar){box-shadow:inset 0 1px 0 #fff3,inset 0 -1px 0 #0006,0 10px 30px #0009}
+body[data-theme="hifi"] :is(#dock,.tabs,.precol,#menu,#modal form,#picker .box,#selbar){box-shadow:inset 0 1px 0 #fff3,inset 0 -1px 0 #0006,0 10px 30px #0009}
 body[data-theme="hifi"] #pPlay{background:radial-gradient(circle at 35% 25%,#fff6dc,#d9c194 60%,#a88f63);box-shadow:0 0 0 5px #14100c,0 6px 16px #000a}
 body[data-theme="hifi"] .kbody{stroke-width:2.4}
 
@@ -344,8 +360,8 @@ body[data-glass] :is(#dock,#selbar){backdrop-filter:blur(7px) saturate(1.6)}
 body[data-glass] #dock.lens{backdrop-filter:blur(2.5px) url(#lens-dock) saturate(1.7)}
 body[data-glass] #selbar.lens{backdrop-filter:blur(2.5px) url(#lens-selbar) saturate(1.7)}
 body[data-glass] #player{backdrop-filter:blur(34px) saturate(1.7);border:0;margin:16px 16px 16px 0;border-radius:40px;padding:16px 24px 18px;gap:12px;scrollbar-width:none!important}
-body[data-glass] :is(#menu,#modal form){backdrop-filter:blur(30px) saturate(1.8)}
-body[data-glass] :is(#dock,#selbar,#player,#menu,#modal form){box-shadow:inset 0 1px 1px var(--rim1),inset 1px 0 1px var(--rim2),inset -1px -1px 1px var(--rim2),inset 0 0 22px var(--rim3),0 18px 50px rgb(0 0 0/calc(var(--sh)*.45))}
+body[data-glass] :is(#menu,#modal form,#picker .box){backdrop-filter:blur(30px) saturate(1.8)}
+body[data-glass] :is(#dock,#selbar,#player,#menu,#modal form,#picker .box){box-shadow:inset 0 1px 1px var(--rim1),inset 1px 0 1px var(--rim2),inset -1px -1px 1px var(--rim2),inset 0 0 22px var(--rim3),0 18px 50px rgb(0 0 0/calc(var(--sh)*.45))}
 body[data-glass] :is(.slist,.addcard,.tabs,.precol,.searchbar,.chip,.btn,.status,#curve){box-shadow:inset 0 1px 0 var(--rim2),inset 0 0 0 1px var(--rim3)}
 body[data-glass] #modal{background:#0006}
 body[data-theme="glass"]{--rim1:#ffffffa6;--rim2:#ffffff40;--rim3:#ffffff14}
@@ -486,6 +502,8 @@ body.compact #rvPreset{flex:1;min-width:0!important;display:block;white-space:no
 body.compact #rvMix{gap:26px!important;margin-top:18px!important}
 body.compact #rvMix b{font-size:15px!important}
 body.compact #rvMix .kdial{--ks:clamp(90px,100vh - 660px,130px)!important}
+body.compact #picker .box{width:calc(100vw - 20px);height:calc(100vh - 20px);border-radius:min(26px,var(--rdock))}
+body.compact .ppic{width:72px;height:36px}
 body.compact .psub .ib{width:46px;height:46px}
 body.compact #selbar{left:10px;right:10px;bottom:172px;border-radius:24px;padding:10px 12px}
 body.compact #selbar b{flex-basis:100%}
@@ -542,6 +560,7 @@ body.compact #selbar .chip{padding:0 13px;font-size:14px;height:38px}
 <input type="file" id="fileIn" accept="audio/*,.lrc,.m3u,.m3u8,.flac,.m4a,.opus,.ogg" multiple hidden>
 <input type="file" id="dirIn" webkitdirectory multiple hidden>
 <div id="menu" class="hidden" role="menu"></div>
+<div id="picker" class="hidden"></div>
 <div id="modal" class="hidden"><form id="modalForm"><h4 id="modalTitle"></h4><input id="modalInput" autocomplete="off"><textarea id="modalText" class="hidden" spellcheck="false"></textarea><div id="modalBody" class="hidden"></div><div class="acts"><button type="button" class="btn" id="modalCancel">Cancel</button><button class="btn pri" id="modalOk">Save</button></div></form></div>
 <div id="toast" class="hidden"></div>
 <div id="dropHint" class="drop-hint hidden">Drop music to add it</div>
@@ -623,7 +642,7 @@ const desktop=window.pulseDesktop||null; // provided by the Windows (Electron) s
 
 /* ---------- State ---------- */
 const DEFAULTS={v:2,accent:"#35e35f",crossfade:0,volume:80,eqOn:true,toneOn:true,limitOn:false,preset:"Flat",userPresets:{},gains:Array(10).fill(0),preamp:0,bass:50,treble:50,balance:0,expand:0,mono:false,tempoOn:false,tempo:1,
-  reverbOn:false,rv:{damp:.35,filter:.1,fade:.45,preDelay:.08,preDelayMix:.25,size:.4,mix:.25},rvPreset:"Medium Room",rvUserPresets:{},vizMode:"bars",bgStyle:"art",bgIntensity:.8,theme:"classic",accents:{}};
+  reverbOn:false,rv:{damp:.35,filter:.1,fade:.45,preDelay:.08,preDelayMix:.25,size:.4,mix:.25},rvPreset:"Medium Room",rvUserPresets:{},vizMode:"bars",bgStyle:"art",bgIntensity:.8,theme:"classic",accents:{},assign:{song:{},album:{},folder:{}},auto:null};
 const saved=store.get("settings",{});
 if(saved&&saved.v!==2&&Object.keys(saved).length){ // migrate v1 (bass/treble in dB, balance -100..100)
   if(typeof saved.bass==="number")saved.bass=clamp(50+saved.bass*50/12,0,100);
@@ -647,7 +666,10 @@ let nextId=1;
 /* ---------- Audio engine ---------- */
 const FREQS=[31,62,125,250,500,1000,2000,4000,8000,16000];
 const EQMAX=15;
-const PRESETS={Flat:[0,0,0,0,0,0,0,0,0,0],"Bass Boost":[6,5.5,4,2,0,0,0,0,0,0],"Bass Extreme":[9,8,6,3,0,-1,0,0,0,0],"Bass Reducer":[-6,-5,-4,-2,0,0,0,0,0,0],"Treble Boost":[0,0,0,0,0,1,2,4,5,6],"Treble Reducer":[0,0,0,0,0,-1,-2,-4,-5,-6],"Vocal Booster":[-2,-3,-2,1,4,4,3,1,0,-1],Rock:[5,4,3,1,-1,-1,1,3,4,5],Pop:[-1,1,3,4,3,0,-1,-1,1,2],Jazz:[3,2,1,2,-1,-1,0,1,2,3],Classical:[4,3,2,1,-1,-1,0,2,3,4],Electronic:[5,4,1,0,-2,2,1,1,4,5],"Hip-Hop":[5,4,1,3,-1,-1,1,-1,2,3],Acoustic:[4,3,2,1,2,1,3,3,2,1],Dance:[4,6,4,0,1,2,4,4,3,0],Deep:[5,3.5,2,1,3,2.5,1.5,-2,-3.5,-4.5],Loudness:[6,4,0,0,-2,0,-1,-4,5,2],"Small Speakers":[6,5,4,2,0,-1,-1,0,1,2],"Spoken Word":[-4,-1,0,1,4,5,5,4,2,0]};
+const PRESETS={Flat:[0,0,0,0,0,0,0,0,0,0],"Bass Boost":[6,5.5,4,2,0,0,0,0,0,0],"Bass Extreme":[9,8,6,3,0,-1,0,0,0,0],"Bass Reducer":[-6,-5,-4,-2,0,0,0,0,0,0],"Treble Boost":[0,0,0,0,0,1,2,4,5,6],"Treble Reducer":[0,0,0,0,0,-1,-2,-4,-5,-6],"Vocal Booster":[-2,-3,-2,1,4,4,3,1,0,-1],Rock:[5,4,3,1,-1,-1,1,3,4,5],Pop:[-1,1,3,4,3,0,-1,-1,1,2],Jazz:[3,2,1,2,-1,-1,0,1,2,3],Classical:[4,3,2,1,-1,-1,0,2,3,4],Electronic:[5,4,1,0,-2,2,1,1,4,5],"Hip-Hop":[5,4,1,3,-1,-1,1,-1,2,3],Acoustic:[4,3,2,1,2,1,3,3,2,1],Dance:[4,6,4,0,1,2,4,4,3,0],Deep:[5,3.5,2,1,3,2.5,1.5,-2,-3.5,-4.5],Loudness:[6,4,0,0,-2,0,-1,-4,5,2],"Small Speakers":[6,5,4,2,0,-1,-1,0,1,2],"Spoken Word":[-4,-1,0,1,4,5,5,4,2,0],
+"Bass & Treble":[4,3.5,2,0,-1,-1,0,1.5,3,3.5],"Bass & Vocal":[5,4.5,3,.5,0,1.5,3,2.5,1,0],"Vocal & Treble":[-2,-1.5,-1,0,1,2.5,3,3.5,3.5,3],"Late Night":[-5,-3,-1,1,2,2.5,2.5,1.5,0,-1],Car:[5,4,2,-1,-1.5,0,1,2,2.5,2],Headphones:[3,2.5,1.5,0,-.5,-1,0,1,2,1.5],"Laptop Speakers":[-6,-4,2,3.5,2,0,.5,1,2.5,3],Warm:[2,2.5,2.5,2,1,0,-1,-1.5,-2,-2.5],Bright:[-1,-1,-.5,0,0,.5,1.5,2.5,3.5,4],Party:[7,6,3.5,0,-1,0,1,2,3.5,4],Live:[-2,0,1,2,2.5,2.5,2,1.5,1.5,1],"R&B":[4,6,5,1.5,-1.5,-1,1.5,2,2,2.5],Metal:[4,3.5,2,0,-2,-1,1.5,3,3.5,3],Piano:[1,1,0,1.5,2,1,2.5,3,2,2],"Folk Beats":[5,6,4.5,2,0,1,2,2.5,2,1.5],Melody:[2,2,1,0,1.5,2.5,3,2.5,2,2]};
+// Preamp, bass and treble knob for built-in presets that do more than move the bands. The preamp leaves room for the boost.
+const PRESET_EXTRA={"Bass & Treble":{preamp:-3,bass:60,treble:60},"Bass & Vocal":{preamp:-3,bass:58},"Vocal & Treble":{preamp:-2,treble:56},"Late Night":{bass:45},Car:{preamp:-3,bass:56,treble:54},Headphones:{preamp:-2},"Laptop Speakers":{preamp:-2},Warm:{preamp:-1.5},Bright:{preamp:-2.5,treble:57},Party:{preamp:-4,bass:62,treble:56},Live:{preamp:-2},"R&B":{preamp:-3},Metal:{preamp:-3},Piano:{preamp:-2},"Folk Beats":{preamp:-3,bass:56},Melody:{preamp:-2}};
 const RV_PRESETS={"Small Room":{damp:.5,filter:.15,fade:.7,preDelay:.02,preDelayMix:.3,size:.12,mix:.18},"Medium Room":{damp:.35,filter:.1,fade:.45,preDelay:.08,preDelayMix:.25,size:.4,mix:.25},"Large Hall":{damp:.25,filter:.08,fade:.3,preDelay:.2,preDelayMix:.2,size:.7,mix:.3},Plate:{damp:.1,filter:.25,fade:.5,preDelay:.04,preDelayMix:.1,size:.35,mix:.3},Cathedral:{damp:.3,filter:.05,fade:.15,preDelay:.35,preDelayMix:.25,size:1,mix:.35},Vocal:{damp:.45,filter:.3,fade:.55,preDelay:.12,preDelayMix:.2,size:.28,mix:.2},Ambience:{damp:.6,filter:.2,fade:.6,preDelay:.05,preDelayMix:.4,size:.2,mix:.15}};
 const A={ctx:null,decks:[],cur:0,fading:false,preloaded:-1,irKey:""};
 function makeDeck(){const el=new Audio();el.preload="auto";el.crossOrigin="anonymous";el.preservesPitch=true;return {el,src:null,gain:null,track:null}}
@@ -997,7 +1019,7 @@ function renderCat(P,r){
     const {folders,tracks}=treeChildren(key||"");const name=key?key.split("/").pop():"Folders Hierarchy";
     const all=S.tracks.filter(t=>!key||t.dir===key||t.dir.startsWith(key+"/"));
     P.innerHTML=`<div class="wrap">${headerHtml(name,{back:true,sub:key?`${folders.length} folders · ${tracks.length} tracks here`:`${folders.length} folders`})}${actionPills(all,name)}<div id="fl"></div><div id="tl"></div></div>`;
-    bindHeader(P,()=>sortMenuItems());bindActions(P,all,name);
+    bindHeader(P,()=>[...sortMenuItems(),...assignItem("folder",key)]);bindActions(P,all,name);
     groupRows($("fl"),folders.map(([k,ts])=>({key:k,name:k.split("/").pop(),sub:`${ts.length} tracks`,tracks:ts,icon:"folder"})),g=>go({page:"cat",cat:"tree",key:g.key}));
     trackRows($("tl"),tracks,{label:name});
     if(!folders.length&&!tracks.length)$("tl").innerHTML=`<div class="empty">No music yet. Add files or a folder from the Library menu.</div>`;
@@ -1013,7 +1035,7 @@ function renderCat(P,r){
     bindActions(P,list,title);
     bindHeader(P,()=>{const items=[];if(["songs"].includes(cat)||(key!=null&&!["albums","folders"].includes(cat)))items.push(...sortMenuItems());
       if(pl)items.push(...playlistItems(pl,back));
-      items.push(["playlist","Add all to playlist…",()=>playlistMenu(P.querySelector('[data-act="more"]'),list)],["queueAdd","Add all to queue",()=>{enqueue(list)}]);return items});
+      items.push(["playlist","Add all to playlist…",()=>playlistMenu(P.querySelector('[data-act="more"]'),list)],["queueAdd","Add all to queue",()=>{enqueue(list)}],...(cat==="albums"?assignItem("album",key):cat==="folders"?assignItem("folder",key):[]));return items});
     trackRows($("tl"),list,{label:title,playlist:pl});
     if(!list.length)$("tl").innerHTML=`<div class="empty">${cat==="history"?"Nothing played yet.":cat==="top"?"Play some music and your most played tracks show up here.":pl?"This playlist is empty. Use the ⋮ menu on any song to add it.":"No music yet. Add files or a folder from the Library menu."}</div>`;
     return;
@@ -1167,7 +1189,7 @@ function trackMenu(anchor,t,opt={}){
   const items=[["queueAdd","Play next",()=>{if(!S.queue.length){setQueue([t],0,"Songs");return}S.queue.splice(S.qi+1,0,t);toast("Plays next");if(S.route.page==="queue")render()}],
     ["queueAdd","Add to queue",()=>enqueue([t])],
     ["playlist","Add to playlist…",()=>playlistMenu(anchor,[t])],
-    ["album","Go to album",()=>go({page:"cat",cat:"albums",key:t.album})],["mic","Go to artist",()=>go({page:"cat",cat:"artists",key:t.artist})],["folder","Go to folder",()=>go({page:"cat",cat:"tree",key:t.dir})]];
+    ["album","Go to album",()=>go({page:"cat",cat:"albums",key:t.album})],["mic","Go to artist",()=>go({page:"cat",cat:"artists",key:t.artist})],["folder","Go to folder",()=>go({page:"cat",cat:"tree",key:t.dir})],...assignItem("song",t.key)];
   if(opt.playlist)items.push(["del","Remove from playlist",()=>{const k=opt.playlist.keys.indexOf(t.key);if(k>=0)opt.playlist.keys.splice(k,1);savePlaylists();render()}]);
   if(opt.queue)items.push(["del","Remove from queue",()=>{const i=opt.index;S.queue.splice(i,1);if(i<S.qi)S.qi--;else if(i===S.qi){if(S.queue.length)playIndex(Math.min(i,S.queue.length-1));else clearQueue()}render()}]);
   showMenu(anchor,items);
@@ -1249,24 +1271,23 @@ function renderEq(AP){
    <div class="bands">${FREQS.map((f,i)=>`<div class="band">${sliderHtml("b"+i,s.gains[i],f+" hertz")}<div class="blabel"><b>${f>=1000?f/1000+"K":f}</b><span id="bv${i}">${s.gains[i].toFixed(1)}</span></div></div>`).join("")}</div></div>
    <canvas id="curve"></canvas><span class="status" id="status">${statusText()}</span>
    <div class="eqctl"><div class="togs"><button class="tog" data-t="eqOn" aria-pressed="${s.eqOn}">Equ</button><button class="tog" data-t="toneOn" aria-pressed="${s.toneOn}">Tone</button><button class="tog" data-t="limitOn" aria-pressed="${s.limitOn}">Limit</button></div>
-   <div><div class="topline"><button class="presetpill" id="presetBtn">${esc(s.preset)}</button><button class="circ" id="eqMore" aria-label="Equalizer options">${icon("more")}</button></div>
+   <div><div class="topline"><button class="presetpill" id="presetBtn" aria-haspopup="dialog">${esc(presetLabel())}</button><button class="circ" id="eqMore" aria-label="Equalizer options">${icon("more")}</button></div>
    <div class="tonerow" id="toneRow">
-    <div class="tonek"><div class="lbl"><b>Bass</b><span id="kBass_v">${Math.round(s.bass)}%</span></div>${knobHtml({id:"kBass",label:"Bass",hideLabel:true,size:150,min:0,max:100,step:1,def:50,arc:"min",get:()=>S.settings.bass,set:v=>{S.settings.bass=v;dspChanged()},fmt:v=>Math.round(v)+"%"})}</div>
-    <div class="tonek"><div class="lbl"><b>Treble</b><span id="kTreble_v">${Math.round(s.treble)}%</span></div>${knobHtml({id:"kTreble",label:"Treble",hideLabel:true,size:150,min:0,max:100,step:1,def:50,arc:"min",get:()=>S.settings.treble,set:v=>{S.settings.treble=v;dspChanged()},fmt:v=>Math.round(v)+"%"})}</div>
+    <div class="tonek"><div class="lbl"><b>Bass</b><span id="kBass_v">${Math.round(s.bass)}%</span></div>${knobHtml({id:"kBass",label:"Bass",hideLabel:true,size:150,min:0,max:100,step:1,def:50,arc:"min",get:()=>S.settings.bass,set:v=>{S.settings.bass=v;setCustom();dspChanged()},fmt:v=>Math.round(v)+"%"})}</div>
+    <div class="tonek"><div class="lbl"><b>Treble</b><span id="kTreble_v">${Math.round(s.treble)}%</span></div>${knobHtml({id:"kTreble",label:"Treble",hideLabel:true,size:150,min:0,max:100,step:1,def:50,arc:"min",get:()=>S.settings.treble,set:v=>{S.settings.treble=v;setCustom();dspChanged()},fmt:v=>Math.round(v)+"%"})}</div>
    </div></div></div>`;
   const bands=FREQS.map((_,i)=>$("b"+i));
-  bindSlider($("preamp"),()=>S.settings.preamp,v=>{S.settings.preamp=v;$("pv").textContent=v.toFixed(1);dspChanged()});
-  bands.forEach((el,i)=>bindSlider(el,()=>S.settings.gains[i],v=>{S.settings.gains[i]=v;$("bv"+i).textContent=v.toFixed(1);if(S.settings.preset!=="Custom"){S.settings.preset="Custom";$("presetBtn").textContent="Custom"}dspChanged()}));
+  bindSlider($("preamp"),()=>S.settings.preamp,v=>{S.settings.preamp=v;$("pv").textContent=v.toFixed(1);setCustom();dspChanged()});
+  bands.forEach((el,i)=>bindSlider(el,()=>S.settings.gains[i],v=>{S.settings.gains[i]=v;$("bv"+i).textContent=v.toFixed(1);setCustom();dspChanged()}));
   AP.querySelectorAll("[data-t]").forEach(b=>b.onclick=()=>{const k=b.dataset.t;S.settings[k]=!S.settings[k];b.setAttribute("aria-pressed",S.settings[k]);dspChanged();syncEqDim()});
   bindKnobs(AP);
-  const loadGains=(g,pre)=>{S.settings.gains=g.slice();if(pre!=null)S.settings.preamp=pre;bands.forEach((el,i)=>{el.paint(S.settings.gains[i]);$("bv"+i).textContent=S.settings.gains[i].toFixed(1)});$("preamp").paint(S.settings.preamp);$("pv").textContent=S.settings.preamp.toFixed(1);dspChanged()};
-  $("presetBtn").onclick=e=>{const all=[...Object.keys(PRESETS),...Object.keys(S.settings.userPresets)];
-    showMenu(e.currentTarget,all.map(n=>[n===S.settings.preset?"check":"tabEq",n,()=>{const u=S.settings.userPresets[n];S.settings.preset=n;$("presetBtn").textContent=n;loadGains(u?u.gains:PRESETS[n],u?u.preamp:0)},n===S.settings.preset]))};
-  $("eqMore").onclick=e=>{const isUser=!!S.settings.userPresets[S.settings.preset];
-    showMenu(e.currentTarget,[["save","Save as preset…",()=>ask("Save equalizer preset",S.settings.preset==="Custom"?"":S.settings.preset,n=>{S.settings.userPresets[n]={gains:S.settings.gains.slice(),preamp:S.settings.preamp};S.settings.preset=n;$("presetBtn").textContent=n;saveSettings();toast(`Saved preset ${n}`)})],
-      ...(isUser?[["del",`Delete preset “${S.settings.preset}”`,()=>{delete S.settings.userPresets[S.settings.preset];S.settings.preset="Custom";$("presetBtn").textContent="Custom";saveSettings()}]]:[]),
-      ["history","Reset bands and preamp",()=>{S.settings.preset="Flat";$("presetBtn").textContent="Flat";loadGains(PRESETS.Flat,0)}],
-      ["history","Reset bass and treble",()=>{S.settings.bass=S.settings.treble=50;$("kBass").update();$("kTreble").update();dspChanged()}]])};
+  $("presetBtn").onclick=()=>openPicker("eq");
+  $("eqMore").onclick=e=>{const n=S.settings.preset,isUser=has(S.settings.userPresets,n);
+    showMenu(e.currentTarget,[["save","Save as preset…",()=>ask("Save equalizer preset",n==="Custom"||!isUser?"":n,v=>{
+        if(has(PRESETS,v)||v==="Custom"){toast("That name is taken, pick another one");return false}
+        const s=S.settings;s.userPresets={...s.userPresets,[v]:{gains:s.gains.slice(),preamp:s.preamp,bass:s.bass,treble:s.treble}};s.preset=v;syncEqUi();saveSettings();toast(`Saved preset ${v}`)})],
+      ...(isUser?[["del",`Delete preset “${n}”`,()=>deletePreset("eq",n)]]:[]),
+      ["history","Reset to Flat",()=>useEq("Flat")]])};
   syncEqDim();drawCurve();
 }
 function syncEqDim(){const s=S.settings;document.querySelectorAll(".vs").forEach(v=>v.classList.toggle("off",!s.eqOn));const tr=$("toneRow");if(tr)tr.classList.toggle("dimmed",!s.toneOn);const st=$("status");if(st)st.textContent=statusText()}
@@ -1320,10 +1341,130 @@ function renderReverb(AP){
   const sync=()=>{$("rvBody").classList.toggle("dimmed",!S.settings.reverbOn);$("rvMix").classList.toggle("dimmed",!S.settings.reverbOn)};
   const load=(p,name)=>{Object.assign(S.settings.rv,p);S.settings.rvPreset=name;dspChanged();renderReverb(AP)};
   $("rvTog").onclick=e=>{S.settings.reverbOn=!S.settings.reverbOn;e.currentTarget.setAttribute("aria-pressed",S.settings.reverbOn);dspChanged();sync()};
-  $("rvPreset").onclick=e=>{const all={...RV_PRESETS,...S.settings.rvUserPresets};showMenu(e.currentTarget,Object.keys(all).map(n=>[n===S.settings.rvPreset?"check":"tabRev",n,()=>{if(!S.settings.reverbOn){S.settings.reverbOn=true}load(all[n],n)},n===S.settings.rvPreset]))};
-  $("rvSave").onclick=()=>ask("Save reverb preset",S.settings.rvPreset==="Custom"?"":S.settings.rvPreset,n=>{S.settings.rvUserPresets[n]={...S.settings.rv};S.settings.rvPreset=n;saveSettings();renderReverb(AP);toast(`Saved preset ${n}`)});
+  $("rvPreset").onclick=()=>openPicker("rv");
+  $("rvSave").onclick=()=>ask("Save reverb preset",S.settings.rvPreset==="Custom"?"":S.settings.rvPreset,n=>{if(has(RV_PRESETS,n)||n==="Custom"){toast("That name is taken, pick another one");return false}S.settings.rvUserPresets={...S.settings.rvUserPresets,[n]:{...S.settings.rv}};S.settings.rvPreset=n;saveSettings();renderReverb(AP);toast(`Saved preset ${n}`)});
   $("rvReset").onclick=()=>load(RV_PRESETS["Medium Room"],"Medium Room");
   sync();
+}
+
+/* ---------- Presets ---------- */
+const has=(o,k)=>!!o&&Object.prototype.hasOwnProperty.call(o,k);
+function eqPreset(n){const u=S.settings.userPresets;if(has(u,n))return u[n];return has(PRESETS,n)?{gains:PRESETS[n],preamp:0,bass:50,treble:50,...PRESET_EXTRA[n]}:null}
+const presetLabel=()=>{const s=S.settings,a=s.auto;return s.preset+(a&&a.name===s.preset?` · this ${a.id.split(":")[0]}`:"")};
+function setCustom(){if(S.settings.preset!=="Custom"){S.settings.preset="Custom";if($("presetBtn"))$("presetBtn").textContent="Custom"}}
+// Shows the current values on the equalizer screen, if it is open.
+function syncEqUi(){
+  const s=S.settings;if(!$("presetBtn"))return;
+  $("presetBtn").textContent=presetLabel();
+  s.gains.forEach((g,i)=>{$("b"+i).paint(g);$("bv"+i).textContent=g.toFixed(1)});$("preamp").paint(s.preamp);$("pv").textContent=s.preamp.toFixed(1);
+  $("kBass").update();$("kTreble").update();document.querySelectorAll("#ap [data-t]").forEach(b=>b.setAttribute("aria-pressed",s[b.dataset.t]));
+  syncEqDim();drawCurve();
+}
+function useEq(n){
+  const s=S.settings,p=eqPreset(n);if(!p)return;
+  Object.assign(s,{preset:n,gains:p.gains.slice(),preamp:p.preamp||0});
+  if(p.bass!=null)Object.assign(s,{bass:p.bass,treble:p.treble}); // presets saved before 0.1.3 hold only the bands
+  if(n!=="Flat")s.eqOn=true;if(s.bass!==50||s.treble!==50)s.toneOn=true;
+  dspChanged();syncEqUi();
+}
+function useRv(n){
+  const s=S.settings,p=has(s.rvUserPresets,n)?s.rvUserPresets[n]:RV_PRESETS[n];
+  Object.assign(s.rv,p);s.rvPreset=n;s.reverbOn=true;dspChanged();if($("rvPreset"))renderReverb($("ap"));
+}
+function deletePreset(kind,n){
+  const s=S.settings,k=kind==="eq"?"userPresets":"rvUserPresets",u={...s[k]};delete u[n];s[k]=u;
+  if(kind==="eq"){
+    const a={};for(const g of ["song","album","folder"])a[g]=Object.fromEntries(Object.entries(s.assign[g]||{}).filter(([,v])=>v!==n));
+    s.assign=a;autoPreset(S.queue[S.qi]);
+    if(s.preset===n)s.preset="Custom";if(s.auto&&s.auto.base.preset===n)s.auto.base.preset="Custom";syncEqUi();
+  }else if(s.rvPreset===n){s.rvPreset="Custom";if($("rvPreset"))renderReverb($("ap"))}
+  saveSettings();toast(`Deleted preset ${n}`);
+}
+/* Presets for a song, album or folder: they switch on while it plays, then your own sound comes back. */
+const ownSound=()=>{const {preset,gains,preamp,bass,treble,eqOn,toneOn}=S.settings;return {preset,gains:gains.slice(),preamp,bass,treble,eqOn,toneOn}};
+function assignedTo(t){
+  if(!t)return null;const a=S.settings.assign,hit=(k,v)=>has(a[k],v)&&eqPreset(a[k][v])?{id:`${k}:${v}`,name:a[k][v]}:null;
+  let h=hit("song",t.key)||hit("album",t.album);
+  for(let d=t.dir;!h&&d;d=d.includes("/")?d.slice(0,d.lastIndexOf("/")):"")h=hit("folder",d); // the nearest folder wins
+  return h;
+}
+function autoPreset(t,own){
+  const s=S.settings,h=assignedTo(t),a=s.auto;
+  if(h){
+    if(a&&a.id===h.id&&a.name===h.name)return; // same album or folder: keeps a change made by hand
+    const base=a?(s.preset===a.name?a.base:ownSound()):own||ownSound();
+    s.auto={...h,base};useEq(h.name);
+  }else if(a){
+    s.auto=null;if(s.preset===a.name)Object.assign(s,a.base,{gains:a.base.gains.slice()});
+    dspChanged();syncEqUi();
+  }
+}
+function assignPreset(kind,key,n,own){
+  const s=S.settings,m={...s.assign[kind]};if(n)m[key]=n;else delete m[key];
+  s.assign={...s.assign,[kind]:m};autoPreset(S.queue[S.qi],own);syncEqUi();saveSettings();
+}
+const assignName=(kind,key)=>kind==="song"?S.tracks.find(t=>t.key===key)?.title||"a song":kind==="folder"?key.split("/").pop():key;
+const canAssign=(kind,key)=>!!key&&key!=="Unknown album"&&key!=="Added files";
+const assignItem=(kind,key)=>canAssign(kind,key)?[["tabEq","Equalizer preset…",()=>openPicker("eq",{kind,key})]]:[];
+
+/* Small pictures of a preset */
+function eqPic(p){
+  const W=84,H=42,y=g=>H/2-clamp(g,-9,9)/9*(H/2-4),g=p.gains,at=i=>g[clamp(i,0,9)];let o="",px=0,py=y(g[0]);
+  const shelf=(v,l)=>{const h=H*.62*(v??50)/100,w=W*.24;return `<path d="M${l?0:W} ${H-h}C${l?w*.55:W-w*.55} ${H-h} ${l?w:W-w} ${H-h*.55} ${l?w:W-w} ${H}H${l?0:W}Z" fill="rgb(var(--fg)/13%)"/>`};
+  for(let k=1;k<=27;k++){const x=k/3,i=Math.min(8,Math.floor(x)),t=x-i,a=at(i-1),b=at(i),c=at(i+1),d=at(i+2),v=.5*(2*b+(c-a)*t+(2*a-5*b+4*c-d)*t*t+(3*b-a-3*c+d)*t*t*t),nx=k/27*W,ny=y(v);
+    o+=`<path d="M${px.toFixed(1)} ${py.toFixed(1)}L${nx.toFixed(1)} ${ny.toFixed(1)}" stroke="${bandColor(v)}"/>`;px=nx;py=ny}
+  return `<svg class="ppic" viewBox="0 0 ${W} ${H}" aria-hidden="true">${shelf(p.bass,true)}${shelf(p.treble,false)}<g fill="none" stroke-width="2.4" stroke-linecap="round">${o}</g></svg>`;
+}
+function rvPic(p){
+  const n=17,len=2+p.size*15*(1.15-p.fade*.8);let o="";
+  for(let i=0;i<n;i++){const d=i-p.preDelay*8,h=i===0?36:d<.5?3:Math.max(3,38*(.35+p.mix*1.4)*Math.exp(-d/len));o+=`<rect x="${i*5}" y="${(42-h)/2}" width="3" height="${h.toFixed(1)}" rx="1.5" fill="${i?"var(--accent)":"rgb(var(--fg)/70%)"}" opacity="${i?(1-i/n*.6).toFixed(2):1}"/>`}
+  return `<svg class="ppic" viewBox="0 0 84 42" aria-hidden="true">${o}</svg>`;
+}
+
+/* Preset window. target: choose the preset for one song, album or folder instead of for everything. */
+let closePicker=()=>{};
+function openPicker(kind,target){
+  const eq=kind==="eq",own=ownSound(),box=$("picker"),back=document.activeElement;let filter="all",q="";
+  const mine=()=>eq?S.settings.userPresets:S.settings.rvUserPresets,built=eq?PRESETS:RV_PRESETS;
+  const uses=()=>{const m={};if(eq)for(const k of ["song","album","folder"])for(const [key,n] of Object.entries(S.settings.assign[k]||{}))(m[n]=m[n]||[]).push({k,key});return m};
+  const current=()=>target?(S.settings.assign[target.kind]||{})[target.key]||"":eq?S.settings.preset:S.settings.rvPreset;
+  const sort=a=>a.sort((x,y)=>(y==="Flat")-(x==="Flat")||byName(x,y));
+  box.innerHTML=`<div class="box" role="dialog" aria-modal="true" aria-label="Presets">${target?`<div class="pfor">Preset for <b>${esc(assignName(target.kind,target.key))}</b><small>It switches on while this ${target.kind} plays.</small></div>`:""}
+    <div class="searchbar">${icon("navSearch")}<input id="pkQ" placeholder="Search ${eq?"presets":"reverb presets"}" autocomplete="off" spellcheck="false" aria-label="Search presets"><button class="ib" id="pkX" aria-label="Close">${icon("close")}</button></div>
+    <div class="chiprow">${[["all","All"],["mine","Mine"],["built","Built-in"],...(eq&&!target?[["used","In use for…"]]:[])].map(([k,n])=>`<button class="chip" data-f="${k}">${n}</button>`).join("")}</div><div class="plist" id="pkL"></div></div>`;
+  const L=$("pkL");
+  const draw=()=>{
+    const u=uses(),cur=current(),ok=n=>(!q||n.toLowerCase().includes(q))&&(filter!=="used"||u[n]);
+    const my=filter==="built"?[]:sort(Object.keys(mine()).filter(ok)),bi=filter==="mine"?[]:sort(Object.keys(built).filter(n=>ok(n)&&!has(mine(),n)));
+    const row=(n,isMine)=>{const p=eq?eqPreset(n):isMine?mine()[n]:built[n],names=(u[n]||[]).map(x=>assignName(x.k,x.key));
+      return `<div class="prow${n===cur?" cur":""}"><button class="pmain" data-n="${esc(n)}" aria-pressed="${n===cur}">${eq?eqPic(p):rvPic(p)}<span><b>${esc(n)}</b>${names.length?`<small>For ${esc(names.slice(0,2).join(", "))}${names.length>2?` and ${names.length-2} more`:""}</small>`:""}</span>${n===cur?icon("check"):""}</button>${!target&&(eq||isMine)?`<button class="ib pmore" data-m="${esc(n)}" aria-label="Options for ${esc(n)}">${icon("more")}</button>`:""}</div>`};
+    const sec=(t,a,m)=>a.length?`<div class="psec">${t}</div>${a.map(n=>row(n,m)).join("")}`:"";
+    const none=target&&!q&&filter==="all"?`<div class="prow${cur?"":" cur"}"><button class="pmain" data-n="" aria-pressed="${!cur}"><span><b>No preset</b><small>Use my own sound</small></span>${cur?"":icon("check")}</button></div>`:"";
+    L.innerHTML=none+sec("Mine",my,true)+sec("Built-in",bi,false)||`<div class="empty">${q?"No preset matches.":filter==="mine"?`No presets of your own yet. Change the ${eq?"sliders":"knobs"}, then choose Save.`:"Use a preset for one album, folder or song: choose ⋮ next to a preset while it plays."}</div>`;
+    box.querySelectorAll("[data-f]").forEach(b=>{b.classList.toggle("on",b.dataset.f===filter);b.setAttribute("aria-pressed",b.dataset.f===filter)});
+  };
+  closePicker=()=>{box.classList.add("hidden");box.innerHTML="";hideMenu();closePicker=()=>{};if(back&&back.isConnected)back.focus({preventScroll:true})};
+  const pick=n=>{
+    if(target){assignPreset(target.kind,target.key,n);toast(n?`${n} is set for this ${target.kind}`:"No preset for this "+target.kind);closePicker();return}
+    eq?useEq(n):useRv(n);const top=L.scrollTop;draw();L.scrollTop=top;[...L.querySelectorAll(".pmain")].find(b=>b.dataset.n===n)?.focus({preventScroll:true});
+  };
+  L.onclick=e=>{
+    const m=e.target.closest("[data-m]"),b=e.target.closest("[data-n]");if(b){pick(b.dataset.n);return}if(!m)return;
+    const n=m.dataset.m,t=S.queue[S.qi],items=[],redo=()=>{const top=L.scrollTop;draw();L.scrollTop=top};
+    const add=(k,key,what)=>{if(canAssign(k,key)&&(S.settings.assign[k]||{})[key]!==n)items.push(["tabEq",`Use for this ${what}`,()=>{assignPreset(k,key,n,own);toast(`${n} is set for this ${what}`);redo()}])};
+    if(eq){if(t){add("song",t.key,"song");add("album",t.album,"album");add("folder",t.dir,"folder")}
+      for(const x of uses()[n]||[])items.push(["close",`Stop using for ${assignName(x.k,x.key)}`,()=>{assignPreset(x.k,x.key,null);redo()}])}
+    if(has(mine(),n))items.push(["del","Delete preset",()=>{deletePreset(kind,n);redo()}]);
+    if(items.length)showMenu(m,items);else toast("Play a song first, then you can use this preset for its album or folder");
+  };
+  box.onclick=e=>{const f=e.target.closest("[data-f]");if(f){filter=f.dataset.f;draw();L.scrollTop=0}else if(e.target===box||e.target.closest("#pkX"))closePicker()};
+  $("pkQ").oninput=e=>{q=e.target.value.trim().toLowerCase();draw();L.scrollTop=0};
+  box.onkeydown=e=>{
+    const rows=[...L.querySelectorAll(".pmain")],i=rows.indexOf(document.activeElement);
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();const j=i<0?Math.max(0,rows.findIndex(b=>b.getAttribute("aria-pressed")==="true")):i+(e.key==="ArrowDown"?1:-1);if(j<0)$("pkQ").focus();else rows[Math.min(j,rows.length-1)]?.focus()}
+    else if(e.key==="Enter"&&e.target===$("pkQ")&&q&&rows[0]){e.preventDefault();pick(rows[0].dataset.n)}
+  };
+  box.classList.remove("hidden");draw();L.querySelector(".prow.cur")?.scrollIntoView({block:"center"});$("pkQ").focus({preventScroll:true});
 }
 
 /* ---------- Settings ---------- */
@@ -1459,7 +1600,7 @@ function onTrackChange(){
   setArt($("art"),t,t?t.album:"♪");setArt($("mArt"),t,t?t.album:"♪");
   const bg=t&&t.art?`url("${t.art}")`:meshBg(t?t.album:"pulse");
   for(const id of ["bgArt","pBg"])$(id).style.backgroundImage=bg;
-  updateTint(t);
+  updateTint(t);autoPreset(t);
   document.title=t?`${t.title} · ${t.artist}`:"PowerBeat X";
   loadLyrics(t);
   if("mediaSession" in navigator)navigator.mediaSession.metadata=t?new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:t.art?[{src:t.art,sizes:"512x512"}]:[]}):null;
@@ -1569,6 +1710,7 @@ function drawViz(){
 /* Keyboard & media keys */
 addEventListener("keydown",e=>{
   if(!$("modal").classList.contains("hidden")){if(e.key==="Escape")$("modal").classList.add("hidden");return}
+  if(!$("picker").classList.contains("hidden")){if(e.key==="Escape"){if($("menu").classList.contains("hidden"))closePicker();else hideMenu()}return}
   if(e.key==="Escape"){if(!$("menu").classList.contains("hidden")){hideMenu();return}if($("player").classList.contains("open")){$("player").classList.remove("open");return}if(S.sel){S.sel=null;render();return}if(S.hist.length)back();return}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="f"){e.preventDefault();go({page:"search"});return}
   if(desktop&&e.ctrlKey&&e.key.toLowerCase()==="m"){e.preventDefault();if(!e.repeat)setCompact(!S.compact);return}

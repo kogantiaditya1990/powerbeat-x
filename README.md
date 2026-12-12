@@ -12,7 +12,7 @@ One app, two targets: open `index.html` in a browser (web version), or run it as
 
 ## Features
 Library (songs, albums, artists, genres, folders) from embedded tags and cover art · playlists, with .m3u/.m3u8 import · queue with play next ·
-shuffle and repeat · 10-band EQ with presets, preamp and a live response curve · bass, treble, balance ·
+shuffle and repeat · 10-band EQ with 35 presets (also per song, album or folder), preamp and a live response curve · bass, treble, balance ·
 crossfade (0–12 s) or gapless · spectrum or waveform visualizer · synced lyrics from .lrc files or embedded tags ·
 eight themes, including Liquid Glass, with accent colors · phone-sized compact mode (Ctrl+M) · auto-hide at the screen edge · sleep timer · media keys and keyboard shortcuts · drag and drop.
 
