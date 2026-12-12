@@ -1,9 +1,20 @@
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
+const { pathToFileURL } = require("url");
 contextBridge.exposeInMainWorld("pulseDesktop", {
   version: (process.argv.find((a) => a.startsWith("--app-version=")) || "").slice(14),
   pickFiles: () => ipcRenderer.invoke("pick-files"),
   pickFolder: () => ipcRenderer.invoke("pick-folder"),
   scanFolder: (dir) => ipcRenderer.invoke("scan-folder", dir),
+  loadLibrary: () => ipcRenderer.invoke("load-library"),
+  saveLibrary: (tracks) => ipcRenderer.invoke("save-library", tracks),
+  saveCover: (bytes, type) => ipcRenderer.invoke("save-cover", bytes, type),
+  loadSession: () => ipcRenderer.invoke("load-session"),
+  saveSession: (text) => ipcRenderer.invoke("save-session", text),
+  savePosition: (text) => ipcRenderer.invoke("save-position", text),
+  saveNow: (tracks, session, position) => ipcRenderer.sendSync("save-now", tracks, session, position),
+  missingFiles: (paths) => ipcRenderer.invoke("missing-files", paths),
+  // A dropped file with its place on disk, so it can be found again at the next start.
+  droppedFile: (f) => { const p = webUtils.getPathForFile(f); return p ? { name: f.name, path: p, url: pathToFileURL(p).href, size: f.size, mtime: Math.floor(f.lastModified) } : null; },
   readHead: (p) => ipcRenderer.invoke("read-head", p),
   readText: (p) => ipcRenderer.invoke("read-text", p),
   trashPlaylist: (p) => ipcRenderer.invoke("trash-playlist", p),

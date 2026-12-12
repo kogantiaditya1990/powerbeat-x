@@ -16,6 +16,6 @@ shuffle and repeat · 10-band EQ with 35 presets (also per song, album or folder
 crossfade (0–12 s) or gapless · spectrum or waveform visualizer · synced lyrics from .lrc files or embedded tags ·
 eight themes, including Liquid Glass, with accent colors · phone-sized compact mode (Ctrl+M) · auto-hide at the screen edge · sleep timer · media keys and keyboard shortcuts · drag and drop.
 
-The desktop app remembers the folders you add and rescans them at startup.
+The desktop app remembers your library, the queue and the place in the song. At startup it shows them right away, then checks your folders for new, changed and deleted songs.
 
 Tested from Claude desktop app

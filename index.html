@@ -756,6 +756,7 @@ async function playIndex(i,{fade=false}={}){
 function togglePlay(){
   const d=deck();
   if(!d.track){if(S.queue.length)playIndex(Math.max(0,S.qi));else if(S.tracks.length)setQueue(sortList(S.tracks),0,"All Songs");else addFiles();return}
+  if(d.el.error){d.track=null;playIndex(S.qi);return} // the file could not be opened before, so try again
   ensureCtx();A.ctx.resume();
   if(d.el.paused)d.el.play().catch(()=>{});else{d.el.pause();if(A.fading)other().el.pause()}
 }
@@ -770,10 +771,10 @@ function setQueue(list,start,label){
 function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 for(const d of A.decks){
   d.el.addEventListener("ended",()=>{if(A.decks[A.cur]===d&&!A.fading)next(true)});
-  d.el.addEventListener("play",()=>{if(A.decks[A.cur]===d)updatePlayState()});
+  d.el.addEventListener("play",()=>{d.quiet=false;if(A.decks[A.cur]===d)updatePlayState()});
   d.el.addEventListener("pause",()=>{if(A.decks[A.cur]===d)updatePlayState()});
   d.el.addEventListener("loadedmetadata",()=>{if(d.track&&!d.track.duration)d.track.duration=d.el.duration});
-  d.el.addEventListener("error",()=>{if(A.decks[A.cur]===d&&d.track&&d.el.getAttribute("src")){toast(`Can't play “${d.track.title}”, skipping`);setTimeout(()=>next(true),400)}});
+  d.el.addEventListener("error",()=>{if(d.quiet)return;if(A.decks[A.cur]===d&&d.track&&d.el.getAttribute("src")){toast(`Can't play “${d.track.title}”, skipping`);setTimeout(()=>next(true),400)}});
 }
 // Starts the next track, crossfade and sleep timer on time. Also runs on a timer, because frames stop while the window can't be seen.
 function tickPlayback(){
@@ -798,27 +799,58 @@ function fadeOutAndPause(){if(!A.ctx)return;A.master.gain.setTargetAtTime(0,A.ct
 
 /* ---------- Tag reading & adding music ---------- */
 // jsmediatags can throw on damaged or cut-off tags without calling back, so never wait for it longer than 5 s.
-function readTags(blob){return new Promise(res=>{if(!window.jsmediatags||!blob)return res({});setTimeout(()=>res({}),5000);window.jsmediatags.read(blob,{onSuccess:r=>res(r.tags||{}),onError:()=>res({})})})}
+// Desktop: a few background workers (desktop/tags-worker.js) share the work. They get the plain bytes: Chromium holds on to
+// blobs for a while, which slows a big library down. Returns null if the workers can't be used.
+const tagWorkers=[];let tagJob=0,tagPoolOff=false;
+function tagPool(bytes){
+  const start=()=>{const w=new Worker("desktop/tags-worker.js"),jobs=new Map();
+    const o={w,jobs,stop(){w.terminate();const i=tagWorkers.indexOf(o);if(i>=0)tagWorkers.splice(i,1);for(const j of jobs.values())j(o.ok?{}:null);jobs.clear()}};
+    w.onmessage=e=>{o.ok=true;const j=jobs.get(e.data.id);jobs.delete(e.data.id);if(j)j(e.data.tags)};
+    w.onerror=()=>{if(!o.ok)tagPoolOff=true;o.stop()};
+    tagWorkers.push(o);return o};
+  return new Promise(res=>{
+    let o=tagWorkers.find(x=>!x.jobs.size);try{o=o||(tagWorkers.length<4?start():tagWorkers.reduce((a,b)=>b.jobs.size<a.jobs.size?b:a))}catch{tagPoolOff=true;res(null);return}
+    const id=++tagJob,tm=setTimeout(()=>o.stop(),30000); // stuck on one file: go on without it
+    o.jobs.set(id,t=>{clearTimeout(tm);res(t)});o.w.postMessage({id,bytes},[bytes.buffer]);
+  });
+}
+function readTagsHere(blob){return new Promise(res=>{if(!window.jsmediatags||!blob)return res({});setTimeout(()=>res({}),5000);window.jsmediatags.read(blob,{onSuccess:r=>res(r.tags||{}),onError:()=>res({})})})}
 function pictureUrl(pic){try{if(!pic||!pic.data)return null;return URL.createObjectURL(new Blob([new Uint8Array(pic.data)],{type:pic.format||"image/jpeg"}))}catch{return null}}
 const AUDIO_RE=/\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba)$/i;
 const baseName=(n)=>n.replace(/\.[^.]+$/,"");
 const frame=(tags,...ids)=>{for(const id of ids){const f=tags[id];if(f!=null){const v=typeof f==="object"&&"data"in f?f.data:f;if(v!=null&&v!=="")return String(v)}}return ""};
 const trackKeys=new Set(),artCache=new Map();
 // Desktop files are read one at a time here, never all up front: a big library would not fit in memory.
-async function tagSource(path,file){if(file)return file;if(!desktop||!path)return null;try{const b=new Blob([await desktop.readHead(path)]);return b.size?b:null}catch{return null}}
+async function readHead(path){if(!desktop||!path)return null;try{const b=await desktop.readHead(path);return b.byteLength?b:null}catch{return null}}
 // Songs of one album usually embed the same cover, so keep a single copy of it.
-function albumArt(t,pic){if(!pic||!pic.data)return null;const d=pic.data,n=d.length;let k=t.dir+"|"+t.album+"|"+n;for(let i=1;i<=16;i++)k+=","+d[Math.floor(n*i/17)];
-  if(!artCache.has(k))artCache.set(k,pictureUrl(pic));return artCache.get(k)}
+// The desktop app stores it as a file (made smaller when it is large), other browsers keep it in memory.
+async function keepCover(pic){
+  if(!desktop)return {url:pictureUrl(pic),name:null};
+  let blob;
+  try{
+    blob=new Blob([new Uint8Array(pic.data)],{type:pic.format||"image/jpeg"});const bmp=await createImageBitmap(blob),big=Math.max(bmp.width,bmp.height);
+    if(big>900){const k=900/big,c=new OffscreenCanvas(Math.round(bmp.width*k),Math.round(bmp.height*k)),g=c.getContext("2d");g.imageSmoothingQuality="high";g.drawImage(bmp,0,0,c.width,c.height);blob=await c.convertToBlob({type:"image/jpeg",quality:.9})}
+    bmp.close();
+  }catch{return {url:null,name:null}} // not a picture
+  try{return await desktop.saveCover(new Uint8Array(await blob.arrayBuffer()),blob.type)}catch{return {url:URL.createObjectURL(blob),name:null,unsaved:true}}
+}
+async function albumArt(t,pic){if(!pic||!pic.data)return null;const d=pic.data,n=d.length;let k=t.dir+"|"+t.album+"|"+n;for(let i=1;i<=16;i++)k+=","+d[Math.floor(n*i/17)];
+  if(!artCache.has(k))artCache.set(k,keepCover(pic));const c=await artCache.get(k);t.art=c.url;t.cover=c.name;if(c.unsaved)t.mtime=0} // mtime 0: read again at the next start
 const itemPath=(it)=>(it.path||it.name).replace(/\\/g,"/"),itemKey=(it)=>itemPath(it)+"|"+(it.file?it.file.size:"");
 async function addTrack(it,root=null){
   const {name,path,file,url}=it,p=itemPath(it),key=itemKey(it);
   if(trackKeys.has(key))return null;trackKeys.add(key);
   const dir=(p.includes("/")?p.split("/").slice(0,-1).join("/"):"").replace(/^\/+/,"")||"Added files";
-  const t={id:nextId++,key,root,file,url,path:p,dir,title:baseName(name),artist:"Unknown artist",albumArtist:"",album:"Unknown album",genre:"Unknown genre",composer:"Unknown composer",year:"Unknown year",track:0,duration:0,art:null,lyrics:""};
+  const t={id:nextId++,key,root,file,url,path:p,dir,size:it.size||0,mtime:it.mtime||0,cover:null,title:baseName(name),artist:"Unknown artist",albumArtist:"",album:"Unknown album",genre:"Unknown genre",composer:"Unknown composer",year:"Unknown year",track:0,duration:0,art:null,lyrics:""};
   S.tracks.push(t);S.byId.set(t.id,t);
   if(!S.stats[key]){S.stats[key]={added:Date.now(),plays:0};saveStats()}
-  const src=await tagSource(path,file);t.unreadable=!src||!src.size;
-  const tags=await readTags(src);
+  await fillTags(t);return t;
+}
+async function fillTags(t){
+  t.pending=true; // not saved until it is complete
+  const head=t.file?null:await readHead(t.path);t.unreadable=t.file?!t.file.size:!head;
+  let tags=head&&!tagPoolOff?await tagPool(head):null;
+  if(!tags){const b=t.file||(head?.byteLength?head:head&&await readHead(t.path));tags=b?await readTagsHere(t.file||new Blob([b])):{}}
   if(tags.title)t.title=String(tags.title);
   if(tags.artist)t.artist=String(tags.artist);
   if(tags.album)t.album=String(tags.album);
@@ -828,8 +860,46 @@ async function addTrack(it,root=null){
   t.albumArtist=frame(tags,"TPE2","aART","ALBUMARTIST","albumartist")||t.artist;
   const comp=frame(tags,"TCOM","©wrt","COMPOSER","composer");if(comp)t.composer=comp;
   if(tags.lyrics)t.lyrics=typeof tags.lyrics==="string"?tags.lyrics:(tags.lyrics.lyrics||"");
-  t.art=albumArt(t,tags.picture);
-  return t;
+  await albumArt(t,tags.picture);
+  t.pending=false;libraryChanged();
+}
+// Reads a song again whose file was changed.
+async function refreshTrack(t,it){
+  Object.assign(t,{size:it.size,mtime:it.mtime,title:baseName(it.name),artist:"Unknown artist",albumArtist:"",album:"Unknown album",genre:"Unknown genre",composer:"Unknown composer",year:"Unknown year",track:0,duration:0,probed:false,art:null,cover:null,lyrics:""});
+  await fillTags(t);
+}
+
+/* Saved library (desktop): songs show right after the start, then the folders are checked for changes. */
+const SAVED=["key","root","path","dir","size","mtime","cover","title","artist","albumArtist","album","genre","composer","year","track","duration","lyrics","unreadable","probed"];
+const libraryText=()=>JSON.stringify(S.tracks.filter(t=>!t.file&&!t.pending),[...SAVED]);
+let libTimer=0,libChanged=false;
+function libraryChanged(){if(!desktop)return;libChanged=true;if(!libTimer)libTimer=setTimeout(()=>{libTimer=0;if(libChanged){libChanged=false;desktop.saveLibrary(libraryText()).catch(()=>{libChanged=true})}},15000)}
+async function loadLibrary(){
+  for(const r of await desktop.loadLibrary()){
+    if(trackKeys.has(r.key))continue;trackKeys.add(r.key);
+    const t={duration:0,track:0,lyrics:"",art:null,...r,id:nextId++};S.tracks.push(t);S.byId.set(t.id,t);
+    if(!S.stats[t.key])S.stats[t.key]={added:Date.now(),plays:0};
+  }
+}
+// The queue, the song and the position come back too, paused.
+let queueSaved="";
+const queueText=()=>S.queue.length?JSON.stringify({keys:S.queue.map(t=>t.key),i:S.qi,label:S.sourceLabel,orig:S._orig?S._orig.map(t=>t.key):null}):"null";
+const positionText=()=>{const d=deck();return d.track?JSON.stringify({key:d.track.key,at:d.el.currentTime||0}):null};
+let sessionReady=!desktop;
+async function restoreSession(){
+  const {queue:s,position:pos}=await desktop.loadSession();sessionReady=true;
+  if(!s||!Array.isArray(s.keys)||S.queue.length)return;
+  const by=new Map(S.tracks.map(t=>[t.key,t])),list=a=>a.map(k=>by.get(k)).filter(Boolean),q=list(s.keys);if(!q.length)return;
+  const cur=by.get(s.keys[s.i]);
+  S.queue=q;S.qi=cur?list(s.keys.slice(0,s.i)).length:Math.min(Math.max(0,list(s.keys.slice(0,Math.max(0,s.i))).length),q.length-1);
+  S.sourceLabel=s.label||"Now playing";S._orig=Array.isArray(s.orig)?list(s.orig):null;
+  const t=S.queue[S.qi],d=deck();d.quiet=true; // quiet: no skipping to the next song if this file can't be opened now
+  await loadInto(d,t);if(pos&&pos.key===t.key&&pos.at>0)d.el.addEventListener("loadedmetadata",()=>{if(d.track===t&&pos.at<d.el.duration-3)d.el.currentTime=pos.at},{once:true});
+  onTrackChange();if(S.route.page==="queue")render();
+}
+if(desktop){
+  setInterval(()=>{if(!sessionReady)return;const p=positionText();if(p&&!deck().el.paused)desktop.savePosition(p).catch(()=>{});const q=queueText();if(q!==queueSaved){queueSaved=q;desktop.saveSession(q).catch(()=>{queueSaved=""})}},10000);
+  addEventListener("beforeunload",()=>{desktop.saveNow(libChanged?libraryText():null,sessionReady?queueText():null,sessionReady?positionText():null)});
 }
 // root: the saved music folder these items came from, or null for single files and drag and drop.
 let folderGen=0; // goes up when folders are forgotten, which stops loading from them
@@ -840,6 +910,7 @@ async function ingest(items,root=null,again=false){
   for(const l of lrc){try{const text=l.file?await l.file.text():await desktop.readText(l.path);S.lyricsFiles.set(baseName(l.name).toLowerCase(),text)}catch{}}
   const pl=await importPlaylists(lists,audio,again);if(stopped())return;
   const plText=pl.added?`${pl.added} playlist${pl.added===1?"":"s"}`:"";
+  if(again&&!audio.length){if(pl.added){render();toast(`Added ${plText}`)}if(lrc.length)loadLyrics(S.queue[S.qi]);return 0}
   if(!audio.length&&lists.length){render();toast(plText?`Added ${plText}`:pl.known?"Already in your playlists":"None of those playlist songs are in your library. Add the music folder first.");return}
   if(!audio.length){toast(lrc.length?`Loaded ${lrc.length} lyrics file${lrc.length>1?"s":""}`:"No audio files found");if(lrc.length)loadLyrics(S.queue[S.qi]);return}
   toast(`Adding ${audio.length} track${audio.length>1?"s":""}${plText?" and "+plText:""}…`);
@@ -850,6 +921,7 @@ async function ingest(items,root=null,again=false){
   await Promise.all([work(),work(),work(),work()]);
   if(stopped())return;
   render();toast(!added?(plText?`Added ${plText}`:"Already in your library"):`Added ${added} track${added===1?"":"s"}${plText?" and "+plText:""}`+(bad?` (${bad} couldn't be opened)`:""));fillDurations();
+  if(lrc.length)loadLyrics(S.queue[S.qi]);return added;
 }
 // Playlist files (.m3u, .m3u8). Entries often hold paths from a phone or another PC, so each one is matched
 // to the song whose path has the most folders in common, counted back from the file name.
@@ -881,30 +953,61 @@ let durBusy=false;
 async function fillDurations(){
   if(durBusy)return;durBusy=true;const probe=new Audio();probe.preload="metadata";
   for(let t;(t=S.tracks.find(x=>!x.duration&&!x.probed));){t.probed=true; // looked up each time, as songs can be added or removed meanwhile
-    await new Promise(async r=>{const tm=setTimeout(r,4000);probe.onloadedmetadata=()=>{t.duration=isFinite(probe.duration)?probe.duration:0;clearTimeout(tm);r()};probe.onerror=()=>{clearTimeout(tm);r()};probe.src=await trackUrl(t)})}
+    await new Promise(async r=>{const tm=setTimeout(r,4000);probe.onloadedmetadata=()=>{t.duration=isFinite(probe.duration)?probe.duration:0;libraryChanged();clearTimeout(tm);r()};probe.onerror=()=>{clearTimeout(tm);r()};probe.src=await trackUrl(t)})}
   probe.removeAttribute("src");durBusy=false;if(S.route.page!=="eq")render();
 }
 const fromFileList=(list)=>[...list].map(f=>({name:f.name,path:f.webkitRelativePath||f.name,file:f}));
 async function addFiles(){if(desktop){const items=await desktop.pickFiles();if(items)ingest(items)}else $("fileIn").click()}
 async function addFolder(){if(desktop){const r=await desktop.pickFolder();if(r){const f=store.get("folders",[]);if(!f.includes(r.folder)){f.push(r.folder);store.set("folders",f)}toast("Looking for music…");await loadFolder(r.folder)}}else $("dirIn").click()}
-async function loadFolder(dir,quiet=false){const gen=folderGen,items=await desktop.scanFolder(dir);if(gen===folderGen&&(items.length||!quiet))await ingest(items,dir,quiet)}
-async function rescan(){if(!desktop)return;const gen=folderGen;for(const f of store.get("folders",[])){if(gen!==folderGen)return;await loadFolder(f,true)}}
+async function loadFolder(dir){const gen=folderGen,r=await desktop.scanFolder(dir);if(gen===folderGen)await ingest(r.items,dir)}
+// Compares the saved folders with the library: adds new songs, reads changed ones again and takes out deleted ones.
+let scanning=false;
+async function rescan(asked=false){
+  if(!desktop)return;if(scanning){if(asked)toast("Already checking your music folders");return}
+  scanning=true;const gen=folderGen,off=[];let added=0,changed=0,removed=0;
+  try{
+    if(asked)toast("Checking your music folders…");
+    for(const f of store.get("folders",[])){
+      const r=await desktop.scanFolder(f);if(gen!==folderGen)return;
+      if(!r.ok){off.push(f);continue} // drive not connected: its songs stay in the library
+      const mine=new Map(S.tracks.filter(t=>t.root===f).map(t=>[t.key,t])),seen=new Set(),fresh=[],redo=[];
+      for(const it of r.items){
+        if(!AUDIO_RE.test(it.name)){fresh.push(it);continue}
+        const k=itemKey(it),t=mine.get(k);seen.add(k);
+        if(!trackKeys.has(k))fresh.push(it);else if(t&&!t.pending&&(t.mtime!==it.mtime||t.size!==it.size||t.unreadable))redo.push([t,it]);
+      }
+      if(r.complete){const gone=[...mine.values()].filter(t=>!t.pending&&!seen.has(t.key));if(gone.length){removeTracks(gone);removed+=gone.length;render()}}
+      const bad=redo.filter(([t])=>t.unreadable).length;
+      const work=async()=>{while(redo.length&&gen===folderGen){const [t,it]=redo.pop();await refreshTrack(t,it)}};
+      if(redo.length){changed+=redo.length-bad;await Promise.all([work(),work(),work(),work()]);if(gen!==folderGen)return;render()}
+      added+=await ingest(fresh,f,true)||0;if(gen!==folderGen)return;
+    }
+    const single=S.tracks.filter(t=>t.root===null&&!t.file&&!t.pending);
+    if(single.length){const no=new Set(await desktop.missingFiles(single.map(t=>t.path))),gone=single.filter(t=>no.has(t.path));if(gone.length){removeTracks(gone);removed+=gone.length;render()}}
+    fillDurations();
+    const n=(k,w)=>`${k} ${k===1?"song":"songs"} ${w}`,parts=[added&&n(added,"added"),changed&&n(changed,"updated"),removed&&n(removed,"removed")].filter(Boolean);
+    if(off.length)toast(`Can't open ${off[0].split(/[\\/]/).pop()||off[0]}. Is the drive connected?`);
+    else if(changed||removed||(asked&&added))toast("Library: "+parts.join(", "));else if(asked)toast("Your library is up to date");
+  }finally{scanning=false}
+}
+// Takes songs out of the library. Files on disk, playlists and play counts are kept.
+function removeTracks(list){
+  const gone=new Set(list),keep=t=>!gone.has(t);
+  S.tracks=S.tracks.filter(keep);S.sel=null;
+  const cur=S.queue[S.qi],left=S.queue.slice(0,Math.max(0,S.qi)).filter(keep).length;
+  S.queue=S.queue.filter(keep);S.qi=cur&&keep(cur)?left:-1;if(S._orig)S._orig=S._orig.filter(keep);
+  for(const d of A.decks)if(d.track&&!keep(d.track)){d.el.pause();d.track=null;d.el.removeAttribute("src");d.el.load()}
+  A.preloaded=-1;
+  const art=new Set(S.tracks.map(t=>t.art));
+  for(const [k,c] of artCache)Promise.resolve(c).then(({url})=>{if(!art.has(url)){if(url?.startsWith("blob:"))URL.revokeObjectURL(url);artCache.delete(k)}});
+  for(const t of gone){S.byId.delete(t.id);trackKeys.delete(t.key)}
+  libraryChanged();onTrackChange();
+}
 // Stops loading from saved folders and takes their songs out of the library. Files on disk, playlists and play counts are kept.
 function forgetFolders(){
   folderGen++;store.set("folders",[]);
-  const gone=new Set(S.tracks.filter(t=>t.root!==null)),keep=t=>!gone.has(t);
-  if(gone.size){
-    S.tracks=S.tracks.filter(keep);S.sel=null;
-    const cur=S.queue[S.qi],left=S.queue.slice(0,Math.max(0,S.qi)).filter(keep).length;
-    S.queue=S.queue.filter(keep);S.qi=cur&&keep(cur)?left:-1;if(S._orig)S._orig=S._orig.filter(keep);
-    for(const d of A.decks)if(d.track&&!keep(d.track)){d.el.pause();d.track=null;d.el.removeAttribute("src");d.el.load()}
-    A.preloaded=-1;
-    const art=new Set(S.tracks.map(t=>t.art));
-    for(const [k,u] of artCache)if(!art.has(u)){if(u)URL.revokeObjectURL(u);artCache.delete(k)}
-    for(const t of gone){S.byId.delete(t.id);trackKeys.delete(t.key)}
-    onTrackChange();
-  }
-  render();toast(gone.size?`Folders forgotten, ${gone.size} song${gone.size===1?"":"s"} removed from the library`:"Folders forgotten");
+  const gone=S.tracks.filter(t=>t.root!==null);if(gone.length)removeTracks(gone);
+  render();toast(gone.length?`Folders forgotten, ${gone.length} song${gone.length===1?"":"s"} removed from the library`:"Folders forgotten");
 }
 $("fileIn").onchange=e=>{ingest(fromFileList(e.target.files));e.target.value=""};
 $("dirIn").onchange=e=>{ingest(fromFileList(e.target.files));e.target.value=""};
@@ -916,7 +1019,7 @@ addEventListener("drop",async e=>{e.preventDefault();dragDepth=0;$("dropHint").c
   const entries=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry&&i.webkitGetAsEntry()).filter(Boolean);
   if(!entries.length){ingest(fromFileList(e.dataTransfer.files));return}
   const out=[];
-  const walk=async(en)=>{if(en.isFile){const f=await new Promise((r,j)=>en.file(r,j));out.push({name:f.name,path:en.fullPath.replace(/^\//,""),file:f})}
+  const walk=async(en)=>{if(en.isFile){const f=await new Promise((r,j)=>en.file(r,j));out.push(desktop?.droppedFile(f)||{name:f.name,path:en.fullPath.replace(/^\//,""),file:f})}
     else if(en.isDirectory){const rd=en.createReader();let batch;do{batch=await new Promise(r=>rd.readEntries(r,()=>r([])));for(const c of batch)await walk(c)}while(batch.length)}};
   for(const en of entries)await walk(en);ingest(out);
 });
@@ -986,7 +1089,7 @@ function headerHtml(title,{back=false,sub="",more=true}={}){
   return `<header class="ph">${back?`<button class="circ sm ghost" data-act="back" aria-label="Back">${icon("back")}</button>`:""}<div style="min-width:0;flex:1"><h1>${esc(title)}</h1>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>${more?`<button class="circ" data-act="more" aria-label="More options">${icon("more")}</button>`:""}</header>`;
 }
 function bindHeader(P,moreItems){const b=P.querySelector('[data-act="back"]');if(b)b.onclick=back;const m=P.querySelector('[data-act="more"]');if(m&&moreItems)m.onclick=()=>showMenu(m,moreItems())}
-function libMenu(){return [["add","Add files",addFiles],["addFolder","Add folder",addFolder],...(desktop?[["history","Rescan music folders",rescan]]:[]),...(desktop?[[S.compact?"full":"phone",S.compact?"Full window":"Compact mode",()=>setCompact(!S.compact)],["edgeR","Auto-hide",()=>go({page:"settings",sub:"edge"})]]:[]),["palette","Themes",()=>go({page:"settings",sub:"look"})],["settings","Settings",()=>go({page:"settings"})]]}
+function libMenu(){return [["add","Add files",addFiles],["addFolder","Add folder",addFolder],...(desktop?[["history","Rescan music folders",()=>rescan(true)]]:[]),...(desktop?[[S.compact?"full":"phone",S.compact?"Full window":"Compact mode",()=>setCompact(!S.compact)],["edgeR","Auto-hide",()=>go({page:"settings",sub:"edge"})]]:[]),["palette","Themes",()=>go({page:"settings",sub:"look"})],["settings","Settings",()=>go({page:"settings"})]]}
 
 function renderLibrary(P){
   P.innerHTML=`<div class="wrap">${headerHtml("Library")}
@@ -1190,6 +1293,7 @@ function trackMenu(anchor,t,opt={}){
     ["queueAdd","Add to queue",()=>enqueue([t])],
     ["playlist","Add to playlist…",()=>playlistMenu(anchor,[t])],
     ["album","Go to album",()=>go({page:"cat",cat:"albums",key:t.album})],["mic","Go to artist",()=>go({page:"cat",cat:"artists",key:t.artist})],["folder","Go to folder",()=>go({page:"cat",cat:"tree",key:t.dir})],...assignItem("song",t.key)];
+  if(desktop&&t.root===null)items.push(["del","Remove from library",()=>{removeTracks([t]);render();toast("Removed from the library. The file is still on your PC.")}]);
   if(opt.playlist)items.push(["del","Remove from playlist",()=>{const k=opt.playlist.keys.indexOf(t.key);if(k>=0)opt.playlist.keys.splice(k,1);savePlaylists();render()}]);
   if(opt.queue)items.push(["del","Remove from queue",()=>{const i=opt.index;S.queue.splice(i,1);if(i<S.qi)S.qi--;else if(i===S.qi){if(S.queue.length)playIndex(Math.min(i,S.queue.length-1));else clearQueue()}render()}]);
   showMenu(anchor,items);
@@ -1501,7 +1605,7 @@ function renderSettings(P,sub){
     <div class="setrow"><div>Sleep timer<small>${left?`Pausing in about ${left} min.`:"Fade out and pause after a set time."}</small></div><div class="pills">${[15,30,45,60,90].map(m=>`<button class="chip" data-sleep="${m}">${m} min</button>`).join("")}${S.sleepAt?`<button class="chip on" data-sleep="0">Cancel</button>`:""}</div></div>
     <div class="setrow"><div>Equalizer, tone, limiter and reverb<small>Open the audio screen from the second tab in the dock.</small></div><button class="btn" id="goEq">Open</button></div>`;
   if(sub==="viz")body=`<div class="setrow"><div>Visualizer style<small>Shown under the album art in the player.</small></div><select id="vizMode"><option value="bars">Spectrum bars</option><option value="wave">Waveform</option><option value="off">Off</option></select></div>`;
-  if(sub==="library")body=`<div class="setrow"><div>${S.tracks.length} tracks loaded<small>${desktop?"Folders you add are rescanned each time the app starts.":"In the browser, files stay loaded until you close the tab. Playlists, play counts, EQ and settings are remembered."}</small></div><div class="pills"><button class="btn" id="sAdd">Add files</button><button class="btn" id="sDir">Add folder</button></div></div>
+  if(sub==="library")body=`<div class="setrow"><div>${S.tracks.length} tracks loaded<small>${desktop?"Your library opens right away. Your folders are then checked for new, changed and deleted songs.":"In the browser, files stay loaded until you close the tab. Playlists, play counts, EQ and settings are remembered."}</small></div><div class="pills"><button class="btn" id="sAdd">Add files</button><button class="btn" id="sDir">Add folder</button></div></div>
     ${desktop?`<div class="setrow"><div>Music folders<small>${esc(store.get("folders",[]).join(" · ")||"None yet")}</small></div><div class="pills"><button class="btn" id="sRescan">Rescan</button><button class="btn" id="sForget">Forget folders</button></div></div>`:""}
     <div class="setrow"><div>Default sort for song lists<small>Also available from the ⋮ menu on each list.</small></div><select id="sortSel">${Object.entries(SORTS).map(([k,[n]])=>`<option value="${k}"${S.sort===k?" selected":""}>${n}</option>`).join("")}</select></div>
     <div class="setrow"><div>Play history<small>Clears Recently Played and Most Played.</small></div><button class="btn" id="sClearStats">Clear history</button></div>`;
@@ -1527,7 +1631,7 @@ function renderSettings(P,sub){
   P.querySelectorAll("[data-edge]").forEach(b=>b.onclick=async()=>{const k=b.dataset.edge,v=b.dataset.v;await setEdge({[k]:k==="delay"?+v:v||null});$("player").classList.remove("open");renderSettings(P,sub);P.querySelector(`[data-edge="${k}"][data-v="${v}"]`).focus({preventScroll:true})});
   on("goEq","onclick",()=>go({page:"eq",tab:"eq"}));
   if($("vizMode")){$("vizMode").value=s.vizMode;$("vizMode").onchange=e=>{s.vizMode=e.target.value;saveSettings();updateModes()}}
-  on("sAdd","onclick",addFiles);on("sDir","onclick",addFolder);on("sRescan","onclick",rescan);
+  on("sAdd","onclick",addFiles);on("sDir","onclick",addFolder);on("sRescan","onclick",()=>rescan(true));
   on("sForget","onclick",forgetFolders);
   on("sortSel","onchange",e=>{S.sort=e.target.value;store.set("sort",S.sort)});
   on("sClearStats","onclick",()=>{for(const k in S.stats){delete S.stats[k].plays;delete S.stats[k].last;S.stats[k].plays=0}saveStats();toast("Play history cleared")});
@@ -1591,6 +1695,16 @@ function fitLenses(){if(theme().glass)for(const id of ["dock","selbar"])fitLens(
 const lensWatch=new ResizeObserver(()=>{clearTimeout(lensWatch.t);lensWatch.t=setTimeout(fitLenses,120)});lensWatch.observe($("dock"));lensWatch.observe($("selbar"));
 
 /* ---------- Now playing ---------- */
+// Song details for the Windows media controls. They can't open cover files themselves, so they get a copy.
+let mediaArt="";
+async function showMediaInfo(t){
+  if(!("mediaSession" in navigator))return;
+  const set=src=>{navigator.mediaSession.metadata=t?new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:src?[{src,sizes:"512x512"}]:[]}):null};
+  if(!t?.art?.startsWith("file:")){set(t?.art);return}
+  set("");
+  try{const im=new Image();im.src=t.art;await im.decode();const c=document.createElement("canvas");c.width=c.height=512;c.getContext("2d").drawImage(im,0,0,512,512);const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.9));
+    if((S.queue[S.qi]||null)!==t||!b)return;if(mediaArt)URL.revokeObjectURL(mediaArt);mediaArt=URL.createObjectURL(b);set(mediaArt)}catch{}
+}
 function onTrackChange(){
   const t=S.queue[S.qi]||null;
   const sub=t?`${t.artist} - ${t.album}${t.year!=="Unknown year"?` (${t.year})`:""}`:"Add music to start";
@@ -1603,7 +1717,7 @@ function onTrackChange(){
   updateTint(t);autoPreset(t);
   document.title=t?`${t.title} · ${t.artist}`:"PowerBeat X";
   loadLyrics(t);
-  if("mediaSession" in navigator)navigator.mediaSession.metadata=t?new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:t.art?[{src:t.art,sizes:"512x512"}]:[]}):null;
+  showMediaInfo(t);
   document.querySelectorAll("#page .row[data-i]").forEach(r=>{const list=S.route.page==="queue"?S.queue:null;r.classList.toggle("playing",false)});
   const cur=deck().track;document.querySelectorAll("#page .row .thumb[data-art]").forEach(th=>{const row=th.closest(".row");const isCur=cur&&+th.dataset.art===cur.id&&(S.route.page!=="queue"||+row.dataset.i===S.qi);row.classList.toggle("playing",!!isCur)});
   updatePlayState();
@@ -1734,7 +1848,7 @@ $("vol").value=S.settings.volume;paintRange($("vol"));
 document.body.classList.toggle("desk",!!desktop);showCompact(!!desktop?.compact);
 applyLook();applyDsp();updateModes();onTrackChange();render();requestAnimationFrame(tick);
 addEventListener("resize",()=>{if($("curve"))drawCurve()});
-if(desktop)rescan();
+if(desktop)(async()=>{try{await loadLibrary();render();await restoreSession()}catch(e){sessionReady=true;console.warn(e)}await rescan()})();
 </script>
 </body>
 </html>

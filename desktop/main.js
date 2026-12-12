@@ -6,18 +6,26 @@ const fs = require("fs/promises");
 const { readFileSync, writeFileSync } = require("fs");
 const { pathToFileURL } = require("url");
 const { createEdge, cleanEdge } = require("./edge");
+const library = require("./library");
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
 let win, edge;
 
-async function scan(dir, out = []) {
+// Size and date show later whether a file was changed.
+async function fileItem(p) {
+  const s = await fs.stat(p);
+  return { name: path.basename(p), path: p, url: pathToFileURL(p).href, size: s.size, mtime: Math.floor(s.mtimeMs) };
+}
+// ok: the folder could be opened. complete: so could everything in it, so a song that is not listed was really deleted.
+async function scan(dir, out = { ok: true, complete: true, items: [] }, top = true) {
   let entries;
-  try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return out; }
-  for (const e of entries) {
-    const p = path.join(dir, e.name);
-    if (e.isDirectory()) await scan(p, out);
-    else if (AUDIO.test(e.name)) out.push({ name: e.name, path: p, url: pathToFileURL(p).href });
+  try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { out.complete = false; if (top) out.ok = false; return out; }
+  const files = entries.filter((e) => !e.isDirectory() && AUDIO.test(e.name));
+  for (let i = 0; i < files.length; i += 32) {
+    const part = await Promise.all(files.slice(i, i + 32).map((e) => fileItem(path.join(dir, e.name)).catch(() => null)));
+    for (const it of part) if (it) out.items.push(it); else out.complete = false;
   }
+  for (const e of entries) if (e.isDirectory()) await scan(path.join(dir, e.name), out, false);
   return out;
 }
 
@@ -122,7 +130,7 @@ ipcMain.handle("pick-files", async () => {
     filters: [{ name: "Audio", extensions: ["mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav", "webm", "weba", "mp4", "lrc", "m3u", "m3u8"] }]
   }));
   if (r.canceled) return null;
-  return r.filePaths.map((p) => ({ name: path.basename(p), path: p, url: pathToFileURL(p).href }));
+  return (await Promise.all(r.filePaths.map((p) => fileItem(p).catch(() => null)))).filter(Boolean);
 });
 ipcMain.handle("pick-folder", async () => {
   const r = await edge.during(() => dialog.showOpenDialog(win, { properties: ["openDirectory"] }));
@@ -130,6 +138,14 @@ ipcMain.handle("pick-folder", async () => {
   return { folder: r.filePaths[0] }; // the page scans it next, so it can show a message first
 });
 ipcMain.handle("scan-folder", (_e, dir) => scan(dir));
+ipcMain.handle("load-library", () => library.load());
+ipcMain.handle("save-library", (_e, tracks) => library.save(tracks));
+ipcMain.handle("save-cover", (_e, bytes, type) => library.saveCover(bytes, type));
+ipcMain.handle("load-session", () => library.loadSession());
+ipcMain.handle("save-session", (_e, text) => library.saveSession(text));
+ipcMain.handle("save-position", (_e, text) => library.savePosition(text));
+ipcMain.handle("missing-files", (_e, paths) => library.missing(paths));
+ipcMain.on("save-now", (e, tracks, session, position) => { library.saveNow(tracks, session, position); e.returnValue = true; });
 ipcMain.handle("read-head", async (_e, p) => {
   // Returns only the part of the file that holds the tags, not the audio after it.
   const fh = await fs.open(p, "r");
