@@ -5,7 +5,7 @@ const path = require("path");
 const fs = require("fs/promises");
 const { pathToFileURL } = require("url");
 
-const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc)$/i;
+const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
 let win;
 
 async function scan(dir, out = []) {
@@ -61,7 +61,7 @@ function createWindow() {
 ipcMain.handle("pick-files", async () => {
   const r = await dialog.showOpenDialog(win, {
     properties: ["openFile", "multiSelections"],
-    filters: [{ name: "Audio", extensions: ["mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav", "webm", "weba", "mp4", "lrc"] }]
+    filters: [{ name: "Audio", extensions: ["mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav", "webm", "weba", "mp4", "lrc", "m3u", "m3u8"] }]
   });
   if (r.canceled) return null;
   return r.filePaths.map((p) => ({ name: path.basename(p), path: p, url: pathToFileURL(p).href }));
@@ -80,7 +80,10 @@ ipcMain.handle("read-head", async (_e, p) => {
     return await read(0, await tagLength(read));
   } finally { await fh.close(); }
 });
-ipcMain.handle("read-text", (_e, p) => fs.readFile(p, "utf8"));
+ipcMain.handle("read-text", async (_e, p) => {
+  const b = await fs.readFile(p);
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { return new TextDecoder("windows-1252").decode(b); } // older .m3u and .lrc files
+});
 
 app.whenReady().then(() => {
   createWindow();
