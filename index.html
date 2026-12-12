@@ -186,6 +186,7 @@ body.bg-black #bg{opacity:0}
 .ptop{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .ptop span{font-size:13px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:rgb(var(--fg)/63%);text-align:center;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pClose{visibility:hidden}
+body:not(.desk) #pCompact{display:none}
 #artWrap{position:relative;width:100%;max-width:420px;aspect-ratio:1;margin:4px auto 0}
 #art{width:100%;height:100%;border-radius:26px;background:#2a2a2d center/cover;box-shadow:0 24px 60px rgb(0 0 0/calc(var(--sh)*0.80));display:grid;place-items:center;font-size:110px;font-weight:700;color:#fff7}
 #lyrics{position:absolute;inset:0;border-radius:26px;background:#000c;backdrop-filter:blur(10px);overflow:auto;padding:26px 20px;text-align:center;font-size:18px;font-weight:600;line-height:1.75;color:#ffffff80;scroll-behavior:smooth}
@@ -315,7 +316,8 @@ select{background:var(--ctl);border:0;border-radius:12px;padding:10px 14px;font-
 body[data-theme="classic"] .kbody{fill:#232325}
 body[data-theme="classic"] .tog[aria-pressed="false"]{color:#bdbdc2}
 body:not([data-theme="classic"]) #player>*{flex:none}
-body:not([data-theme="classic"]) #artWrap{max-width:min(420px,max(200px,100vh - 450px))}
+body:not([data-theme="classic"]) #artWrap{max-width:min(420px,max(160px,100vh - 496px))}
+body[data-glass] #artWrap{max-width:min(420px,max(160px,100vh - 504px))}
 body:not([data-theme="classic"]) :is(#page,#player,#menu,#lyrics){scrollbar-width:thin;scrollbar-color:rgb(var(--fg)/28%) #0000}
 .sitem .ic{color:#fff}
 body.no-art .artbg{display:none}
@@ -382,7 +384,7 @@ body[data-theme="glass-light"]{--rim1:#fff;--rim2:#ffffffd9;--rim3:#ffffff66}
   body[data-theme="glass"] #dock{background:linear-gradient(180deg,#ffffff21,#ffffff0d),#0d102080}
   #pClose{visibility:visible}
 }
-@media (min-width:1100px){#mini,#dock .pbar{display:none}#dock{padding-top:8px}#page{padding-bottom:150px}#selbar{bottom:110px}}
+@media (min-width:1100px){body.desk #pClose{display:none}#pCompact{order:-1}#mini,#dock .pbar{display:none}#dock{padding-top:8px}#page{padding-bottom:150px}#selbar{bottom:110px}}
 @media (max-width:640px){
   #page{padding:16px 14px 220px}
   .ph h1{font-size:28px}
@@ -397,6 +399,34 @@ body[data-theme="glass-light"]{--rim1:#fff;--rim2:#ffffffd9;--rim3:#ffffff66}
   .kdial{--ks:118px!important}.knob.big .kdial{--ks:190px!important}
   .tog{min-width:96px;height:48px}
 }
+/* Compact mode: a phone-sized window. The player fills it, and every other screen opens in the same space with a smaller dock. */
+body.compact #player{padding:14px 20px 14px;gap:12px;scrollbar-width:none}
+body.compact #player>*{flex:none}
+body.compact #artWrap{max-width:min(100%,max(140px,100vh - 452px))}
+body.compact #pTitle{font-size:24px}
+body.compact:has(#player.open) #main{visibility:hidden;transition:visibility 0s .32s}
+body.compact[data-glass] #player{margin:8px;border-radius:28px;backdrop-filter:blur(34px) saturate(1.7)}
+body.compact[data-glass] #player:not(.open){transform:translateY(calc(100% + 16px))}
+body.compact[data-glass] #artWrap{max-width:min(100%,max(140px,100vh - 468px))}
+body.compact #page{padding-bottom:196px;scrollbar-width:none}
+body.compact #dock{padding:10px 14px 4px;border-radius:min(30px,var(--rdock))}
+body.compact #mini{grid-template-columns:50px minmax(0,1fr) auto;gap:14px}
+body.compact #mini .thumb{width:50px;height:50px;border-radius:12px}
+body.compact #mini .t1{font-size:16px}
+body.compact #mini .t2{font-size:13.5px}
+body.compact .mplay{width:46px;height:46px}
+body.compact #dock .pbar{height:14px;margin:10px 4px 2px}
+body.compact .nbtn{height:50px}
+body.compact .nbtn svg{width:30px;height:30px}
+body.compact .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}
+body.compact .card .t1{font-size:15px}
+body.compact .tgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px 6px 14px}
+body.compact .opill{height:46px;min-width:0;padding:0 18px;font-size:15px}
+body.compact .opill svg{width:22px;height:22px}
+body.compact .psub .ib{width:46px;height:46px}
+body.compact #selbar{left:10px;right:10px;bottom:172px;border-radius:24px;padding:10px 12px}
+body.compact #selbar b{flex-basis:100%}
+body.compact #selbar .chip{padding:0 13px;font-size:14px;height:38px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -424,7 +454,7 @@ body[data-theme="glass-light"]{--rim1:#fff;--rim2:#ffffffd9;--rim3:#ffffff66}
   </main>
   <aside id="player" aria-label="Now playing">
     <div class="artbg"><i id="pBg"></i></div>
-    <div class="ptop"><button class="circ sm ghost" id="pClose" aria-label="Close player"></button><span id="pSrc">Now playing</span><button class="circ sm" id="pMore" aria-label="Track options"></button></div>
+    <div class="ptop"><button class="circ sm ghost" id="pClose" aria-label="Close player"></button><span id="pSrc">Now playing</span><button class="circ sm ghost" id="pCompact"></button><button class="circ sm" id="pMore" aria-label="Track options"></button></div>
     <div id="artWrap"><div id="art"></div><div id="lyrics" class="hidden" aria-live="polite"></div></div>
     <div class="pmeta"><div id="pTitle">Nothing playing</div><div id="pSub">Add files or a folder</div></div>
     <canvas id="viz" aria-hidden="true"></canvas>
@@ -491,6 +521,8 @@ const P={
  del:"M6 19c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z",
  hide:"M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z",
  show:"M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z",
+ phone:"M17 1H7a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm0 18H7V5h10z",
+ full:"M21 11V3h-8l3.29 3.29-10 10L3 13v8h8l-3.29-3.29 10-10z",
  edit:"M3 17.2V21h3.8L17.8 9.9l-3.7-3.7zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7z",
  save:"M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10z",
  sort:"M3 18h6v-2H3zM3 6v2h18V6zm0 7h12v-2H3z",
@@ -507,7 +539,7 @@ const P={
  tabKnob:"M12 2.5a9.5 9.5 0 1 1 0 19 9.5 9.5 0 0 1 0-19zM7.2 6.4a1.3 1.3 0 0 0-1.1 2.1l2.8 3a1.3 1.3 0 1 0 1.9-1.8l-2.8-3a1.3 1.3 0 0 0-.8-.3z",
  tabRev:"M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zM7.76 16.24l-1.41 1.41C4.78 16.1 4 14.05 4 12s.78-4.1 2.34-5.66l1.41 1.41C6.59 8.93 6 10.46 6 12s.59 3.07 1.76 4.24zM12 16c-2.21 0-4-1.79-4-4s1.79-4 4-4 4 1.79 4 4-1.79 4-4 4zm5.66 1.66-1.41-1.41C17.41 15.07 18 13.54 18 12s-.59-3.07-1.76-4.24l1.41-1.41C19.22 7.9 20 9.95 20 12s-.78 4.1-2.34 5.66zM12 10c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z"
 };
-const EO=new Set(["album","info","tabKnob","mic2","navSearch"]);
+const EO=new Set(["phone","album","info","tabKnob","mic2","navSearch"]);
 const icon=(n)=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path${EO.has(n)?' fill-rule="evenodd"':""} d="${P[n]}"/></svg>`;
 const $=(id)=>document.getElementById(id);
 const esc=(s)=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -859,7 +891,7 @@ function headerHtml(title,{back=false,sub="",more=true}={}){
   return `<header class="ph">${back?`<button class="circ sm ghost" data-act="back" aria-label="Back">${icon("back")}</button>`:""}<div style="min-width:0;flex:1"><h1>${esc(title)}</h1>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>${more?`<button class="circ" data-act="more" aria-label="More options">${icon("more")}</button>`:""}</header>`;
 }
 function bindHeader(P,moreItems){const b=P.querySelector('[data-act="back"]');if(b)b.onclick=back;const m=P.querySelector('[data-act="more"]');if(m&&moreItems)m.onclick=()=>showMenu(m,moreItems())}
-function libMenu(){return [["add","Add files",addFiles],["addFolder","Add folder",addFolder],...(desktop?[["history","Rescan music folders",rescan]]:[]),["palette","Themes",()=>go({page:"settings",sub:"look"})],["settings","Settings",()=>go({page:"settings"})]]}
+function libMenu(){return [["add","Add files",addFiles],["addFolder","Add folder",addFolder],...(desktop?[["history","Rescan music folders",rescan]]:[]),...(desktop?[[S.compact?"full":"phone",S.compact?"Full window":"Compact mode",()=>setCompact(!S.compact)]]:[]),["palette","Themes",()=>go({page:"settings",sub:"look"})],["settings","Settings",()=>go({page:"settings"})]]}
 
 function renderLibrary(P){
   P.innerHTML=`<div class="wrap">${headerHtml("Library")}
@@ -1259,7 +1291,7 @@ function renderSettings(P,sub){
     ${desktop?`<div class="setrow"><div>Music folders<small>${esc(store.get("folders",[]).join(" · ")||"None yet")}</small></div><div class="pills"><button class="btn" id="sRescan">Rescan</button><button class="btn" id="sForget">Forget folders</button></div></div>`:""}
     <div class="setrow"><div>Default sort for song lists<small>Also available from the ⋮ menu on each list.</small></div><select id="sortSel">${Object.entries(SORTS).map(([k,[n]])=>`<option value="${k}"${S.sort===k?" selected":""}>${n}</option>`).join("")}</select></div>
     <div class="setrow"><div>Play history<small>Clears Recently Played and Most Played.</small></div><button class="btn" id="sClearStats">Clear history</button></div>`;
-  if(sub==="misc")body=`<div class="setrow"><div>Keyboard shortcuts<div class="kbd" style="margin-top:10px"><kbd>Space</kbd><span>Play or pause</span><kbd>← →</kbd><span>Seek 10 seconds</span><kbd>Ctrl + ← →</kbd><span>Previous or next track</span><kbd>↑ ↓</kbd><span>Volume</span><kbd>Ctrl + F</kbd><span>Search</span><kbd>Esc</kbd><span>Back or close</span><kbd>Media keys</kbd><span>Play, pause, next, previous</span></div></div></div>
+  if(sub==="misc")body=`<div class="setrow"><div>Keyboard shortcuts<div class="kbd" style="margin-top:10px"><kbd>Space</kbd><span>Play or pause</span><kbd>← →</kbd><span>Seek 10 seconds</span><kbd>Ctrl + ← →</kbd><span>Previous or next track</span><kbd>↑ ↓</kbd><span>Volume</span><kbd>Ctrl + F</kbd><span>Search</span>${desktop?"<kbd>Ctrl + M</kbd><span>Compact mode or full window</span>":""}<kbd>Esc</kbd><span>Back or close</span><kbd>Media keys</kbd><span>Play, pause, next, previous</span></div></div></div>
     <div class="setrow"><div>Export settings<small>EQ, presets, effects, playlists and sort, as text you can copy.</small></div><button class="btn" id="sExport">Export</button></div>
     <div class="setrow"><div>Import settings<small>Paste text from an export.</small></div><button class="btn" id="sImport">Import</button></div>`;
   if(sub==="about")body=`<div class="setrow"><img src="icons/icon.svg" alt="" width="64" height="64"><div style="flex:1"><b style="font-size:20px">PowerBeat X</b> ${desktop?.version||""}<small>A local music player for Windows and the web. Tags are read with jsmediatags. All audio processing (EQ, tone, stereo, reverb, limiter) runs on your device.</small></div></div>`;
@@ -1390,6 +1422,13 @@ $("pPlay").onclick=togglePlay;$("nextBtn").onclick=()=>next();$("prevBtn").oncli
 $("mPlay").onclick=e=>{e.stopPropagation();togglePlay()};
 $("mini").onclick=()=>$("player").classList.add("open");$("mini").onkeydown=e=>{if(e.key==="Enter")$("player").classList.add("open")};
 $("pClose").onclick=()=>$("player").classList.remove("open");
+// Compact mode: the desktop shell resizes the window; here the player opens and fills it.
+function showCompact(on){
+  S.compact=on;document.body.classList.toggle("compact",on);$("player").classList.toggle("open",on);
+  const b=$("pCompact");b.innerHTML=icon(on?"full":"phone");b.title=(on?"Full window":"Compact mode")+" (Ctrl+M)";b.setAttribute("aria-label",on?"Full window":"Compact mode");
+}
+async function setCompact(on){hideMenu();await desktop.setCompact(on);showCompact(on);if(S.route.page==="eq")render()}
+$("pCompact").onclick=()=>setCompact(!S.compact);
 $("eqBtn").onclick=()=>go({page:"eq",tab:"eq"});$("queueBtn").onclick=()=>go({page:"queue"});
 $("pMore").onclick=e=>{const t=S.queue[S.qi];if(t)trackMenu(e.currentTarget,t);else showMenu(e.currentTarget,libMenu())};
 $("lyrBtn").onclick=()=>{const l=$("lyrics");l.classList.toggle("hidden");const on=!l.classList.contains("hidden");$("lyrBtn").classList.toggle("on",on);$("lyrBtn").classList.toggle("dim",!on);lyrIdx=-1};
@@ -1433,6 +1472,7 @@ addEventListener("keydown",e=>{
   if(!$("modal").classList.contains("hidden")){if(e.key==="Escape")$("modal").classList.add("hidden");return}
   if(e.key==="Escape"){if(!$("menu").classList.contains("hidden")){hideMenu();return}if($("player").classList.contains("open")){$("player").classList.remove("open");return}if(S.sel){S.sel=null;render();return}if(S.hist.length)back();return}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="f"){e.preventDefault();go({page:"search"});return}
+  if(desktop&&e.ctrlKey&&e.key.toLowerCase()==="m"){e.preventDefault();if(!e.repeat)setCompact(!S.compact);return}
   if(e.target.closest("input,select,textarea,[role=slider]"))return;
   const el=deck().el;
   if(e.key===" "){e.preventDefault();togglePlay()}
@@ -1450,6 +1490,7 @@ if(desktop&&desktop.onMediaKey)desktop.onMediaKey(k=>({play:togglePlay,next:()=>
 $("prevBtn").innerHTML=icon("prev");$("nextBtn").innerHTML=icon("next");$("shuffleBtn").innerHTML=icon("shuffle");$("repeatBtn").innerHTML=icon("repeat");
 $("pClose").innerHTML=icon("down");$("pMore").innerHTML=icon("more");$("lyrBtn").innerHTML=icon("lyrics");$("vizBtn").innerHTML=icon("viz");$("eqBtn").innerHTML=icon("navEq");$("queueBtn").innerHTML=icon("navQueue");$("volIcon").outerHTML=icon("vol");
 $("vol").value=S.settings.volume;paintRange($("vol"));
+document.body.classList.toggle("desk",!!desktop);showCompact(!!desktop?.compact);
 applyLook();applyDsp();updateModes();onTrackChange();render();requestAnimationFrame(tick);
 addEventListener("resize",()=>{if($("curve"))drawCurve()});
 if(desktop)rescan();

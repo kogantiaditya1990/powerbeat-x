@@ -1,8 +1,9 @@
 // Windows desktop shell for PowerBeat X. Loads the same index.html as the web version
 // and gives it native file/folder access through preload.js.
-const { app, BrowserWindow, ipcMain, dialog, globalShortcut, Menu, shell, nativeTheme } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, globalShortcut, Menu, shell, nativeTheme, screen } = require("electron");
 const path = require("path");
 const fs = require("fs/promises");
+const { readFileSync, writeFileSync } = require("fs");
 const { pathToFileURL } = require("url");
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
@@ -39,13 +40,57 @@ async function tagLength(read) {
   return 2 * 1024 * 1024; // MP4 and others: tags sit near the start
 }
 
+// Compact mode: a phone-sized window. The mode and both window positions are kept in window.json.
+const FULL = { width: 1320, height: 840 }, SMALL = { width: 400, height: 820 };
+const stateFile = () => path.join(app.getPath("userData"), "window.json");
+let state = {};
+function loadState() {
+  let s = {};
+  try { s = JSON.parse(readFileSync(stateFile(), "utf8")) || {}; } catch {}
+  const bounds = (b) => (b && ["x", "y", "width", "height"].every((k) => Number.isInteger(b[k])) ? b : undefined); // ignore damaged values
+  state = { compact: s.compact === true, maximized: s.maximized === true, small: bounds(s.small), full: bounds(s.full) };
+}
+const saveState = () => { try { writeFileSync(stateFile(), JSON.stringify(state)); } catch {} };
+// Keeps a window inside the screen it is on, also when that screen changed or was unplugged.
+function onScreen(b) {
+  const a = screen.getDisplayMatching(b).workArea, width = Math.min(b.width, a.width), height = Math.min(b.height, a.height);
+  return { width, height, x: Math.min(Math.max(b.x, a.x), a.x + a.width - width), y: Math.min(Math.max(b.y, a.y), a.y + a.height - height) };
+}
+function setLimits(compact) {
+  win.setMinimumSize(...(compact ? [360, 620] : [420, 600]));
+  win.setMaximumSize(...(compact ? [560, 10000] : [0, 0])); // 0: no limit
+  win.setMaximizable(!compact);
+}
+function setCompact(on) {
+  if (!win || on === !!state.compact) return;
+  if (on) {
+    if (win.isFullScreen()) win.setFullScreen(false);
+    state.maximized = win.isMaximized();
+    state.full = win.getNormalBounds();
+    if (state.maximized) win.unmaximize();
+    const f = state.full;
+    setLimits(true);
+    win.setBounds(onScreen(state.small || { ...SMALL, x: f.x + f.width - SMALL.width, y: f.y })); // first time: at the right edge, where the player was
+  } else {
+    state.small = win.getBounds();
+    setLimits(false);
+    const s = state.small;
+    win.setBounds(onScreen(state.full || { ...FULL, x: s.x + s.width - FULL.width, y: s.y }));
+    if (state.maximized) win.maximize();
+  }
+  state.compact = on;
+  saveState();
+}
+
 function createWindow() {
+  loadState();
+  const compact = !!state.compact;
   win = new BrowserWindow({
-    width: 1320, height: 840, minWidth: 420, minHeight: 600,
+    ...(compact ? (state.small ? onScreen(state.small) : SMALL) : FULL), minWidth: compact ? 360 : 420, minHeight: compact ? 620 : 600,
     backgroundColor: "#0a0b0e", title: "PowerBeat X", icon: path.join(__dirname, "..", "icons", "icon.ico"), autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
-      additionalArguments: ["--app-version=" + app.getVersion()], // shown on the About screen
+      additionalArguments: ["--app-version=" + app.getVersion(), ...(compact ? ["--compact"] : [])],
       contextIsolation: true,
       // Local file:// audio must feed the Web Audio graph (EQ, visualizer).
       // Chromium treats each file:// URL as cross-origin, which would mute it, so web security is off.
@@ -53,6 +98,8 @@ function createWindow() {
       webSecurity: false
     }
   });
+  if (compact) setLimits(true);
+  win.on("close", () => { if (state.compact) { state.small = win.getBounds(); saveState(); } });
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, "..", "index.html"));
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -99,6 +146,8 @@ ipcMain.on("set-look", (_e, light, bg) => {
   nativeTheme.themeSource = light ? "light" : "dark";
   if (win && /^#[0-9a-f]{6}$/i.test(bg)) win.setBackgroundColor(bg);
 });
+
+ipcMain.handle("set-compact", (_e, on) => setCompact(!!on));
 
 app.whenReady().then(() => {
   createWindow();

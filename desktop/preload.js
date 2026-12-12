@@ -8,5 +8,7 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   readText: (p) => ipcRenderer.invoke("read-text", p),
   trashPlaylist: (p) => ipcRenderer.invoke("trash-playlist", p),
   setLook: (light, bg) => ipcRenderer.send("set-look", light, bg),
+  compact: process.argv.includes("--compact"),
+  setCompact: (on) => ipcRenderer.invoke("set-compact", on),
   onMediaKey: (cb) => ipcRenderer.on("media-key", (_e, k) => cb(k))
 });
