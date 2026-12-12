@@ -309,6 +309,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radiu
 .swatch{width:42px;height:42px;border-radius:50%;border:3px solid transparent}
 .swatch[aria-pressed="true"]{border-color:var(--text)}
 select{background:var(--ctl);border:0;border-radius:12px;padding:10px 14px;font-size:calc(15px*var(--ts))}
+/* The open list is its own window: see-through colors would end up on white there, so it gets solid ones. */
+select :is(option,optgroup){background-color:color-mix(in srgb,var(--bg) 88%,rgb(var(--fg)));color:var(--text)}select option:disabled{color:var(--muted)}
 .btn{height:44px;padding:0 20px;border-radius:var(--pill);font-weight:600;background:var(--btn)}
 .btn:hover{background:var(--btn-h)}
 .btn.pri{background:var(--pri);color:var(--pri-ink)}
