@@ -154,6 +154,52 @@ ipcMain.handle("read-head", async (_e, p) => {
     return await read(0, await tagLength(read));
   } finally { await fh.close(); }
 });
+// A sample of a song for measuring its loudness: a few pieces from all through it (MP3 and FLAC can be cut anywhere),
+// or the whole file for other formats. Null when the file is too big to read whole.
+const PIECE = 256 * 1024;
+// Where FLAC audio frames begin in a piece: a sync code whose header checksum (CRC-8) is right.
+function crc8(b, from, to) { let c = 0; for (let i = from; i < to; i++) { c ^= b[i]; for (let k = 0; k < 8; k++) c = c & 128 ? ((c << 1) ^ 7) & 255 : (c << 1) & 255; } return c; }
+function flacFrame(b, i) {
+  if (b[i] !== 0xff || (b[i + 1] & 0xfe) !== 0xf8 || i + 16 > b.length) return false;
+  const bs = b[i + 2] >> 4, sr = b[i + 2] & 15, ch = b[i + 3] >> 4, ss = (b[i + 3] >> 1) & 7;
+  if (!bs || sr === 15 || ch > 10 || ss === 3 || ss === 7 || b[i + 3] & 1) return false;
+  let j = i + 4, n = b[j], extra = 0; // frame number in UTF-8 style
+  while (n & 128 && extra < 7) { extra++; n <<= 1; }
+  if (extra === 1 || extra > 7) return false;
+  j += extra ? extra : 1;
+  j += bs === 6 ? 1 : bs === 7 ? 2 : 0;
+  j += sr === 12 ? 1 : sr === 13 || sr === 14 ? 2 : 0;
+  return j < b.length && crc8(b, i, j) === b[j];
+}
+function flacFrames(b) { // from the first frame start to the last one, so only whole frames are kept
+  let a = -1, z = -1;
+  for (let i = 0; i < b.length - 16; i++) if (flacFrame(b, i)) { if (a < 0) a = i; z = i; }
+  return a >= 0 && z > a ? b.subarray(a, z) : Buffer.alloc(0);
+}
+ipcMain.handle("read-sample", async (_e, p) => {
+  const fh = await fs.open(p, "r");
+  try {
+    const size = (await fh.stat()).size;
+    const read = async (pos, len) => { const b = Buffer.alloc(len); const { bytesRead } = await fh.read(b, 0, len, pos); return b.subarray(0, bytesRead); };
+    const head = await read(0, 10);
+    let start = -1, keep = Buffer.alloc(0);
+    if (head.toString("latin1", 0, 3) === "ID3") start = 10 + (((head[6] & 127) << 21) | ((head[7] & 127) << 14) | ((head[8] & 127) << 7) | (head[9] & 127));
+    else if (head.toString("latin1", 0, 4) === "fLaC") { // keep the stream description, skip the other blocks (covers can be large)
+      const info = await read(4, 38);
+      let pos = 4;
+      for (;;) { const b = await read(pos, 4); if (b.length < 4) break; pos += 4 + b.readUIntBE(1, 3); if (b[0] & 128) break; }
+      if (info.length === 38 && (info[0] & 127) === 0) { info[0] = 128; info[4 + 13] &= 0xf0; info.fill(0, 4 + 14, 4 + 34); keep = Buffer.concat([Buffer.from("fLaC"), info]); start = pos; } // length and checksum unknown now
+    }
+    else if (/\.mp3$/i.test(p) && head[0] === 0xff && (head[1] & 0xe0) === 0xe0) start = 0; // MP3 without tags: starts with a frame
+    const PIECES = keep.length ? 9 : 5; // FLAC holds fewer seconds per piece
+    if (start >= 0 && size - start > PIECES * PIECE * 2) {
+      const n = size - start, parts = [keep];
+      for (let i = 0; i < PIECES; i++) { const b = await read(start + Math.floor(n * (i + 0.5) / PIECES - PIECE / 2), PIECE); parts.push(keep.length ? flacFrames(b) : b); }
+      return Buffer.concat(parts);
+    }
+    return size <= 60 * 1024 * 1024 ? await read(0, size) : null;
+  } finally { await fh.close(); }
+});
 ipcMain.handle("read-text", async (_e, p) => {
   const b = await fs.readFile(p);
   try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { return new TextDecoder("windows-1252").decode(b); } // older .m3u and .lrc files

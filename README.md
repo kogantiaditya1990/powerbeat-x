@@ -13,7 +13,7 @@ One app, two targets: open `index.html` in a browser (web version), or run it as
 ## Features
 Library (songs, albums, artists, genres, folders) from embedded tags and cover art · playlists, with .m3u/.m3u8 import · queue with play next ·
 shuffle and repeat · 10-band EQ with 35 presets (also per song, album or folder), preamp and a live response curve · bass, treble, balance ·
-crossfade (0–12 s) or gapless · spectrum or waveform visualizer · synced lyrics from .lrc files or embedded tags ·
+crossfade (0–12 s) or gapless · volume leveling (measured from the songs, no tags needed) · choice of speakers or headphones, and pause when they disconnect · long tracks continue where they stopped · skip very short songs · spectrum or waveform visualizer · synced lyrics from .lrc files or embedded tags ·
 eight themes, including Liquid Glass, with accent colors · phone-sized compact mode (Ctrl+M) · auto-hide at the screen edge · sleep timer · media keys and keyboard shortcuts · drag and drop.
 
 The desktop app remembers your library, the queue and the place in the song. At startup it shows them right away, then checks your folders for new, changed and deleted songs.

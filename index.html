@@ -642,7 +642,8 @@ const desktop=window.pulseDesktop||null; // provided by the Windows (Electron) s
 
 /* ---------- State ---------- */
 const DEFAULTS={v:2,accent:"#35e35f",crossfade:0,volume:80,eqOn:true,toneOn:true,limitOn:false,preset:"Flat",userPresets:{},gains:Array(10).fill(0),preamp:0,bass:50,treble:50,balance:0,expand:0,mono:false,tempoOn:false,tempo:1,
-  reverbOn:false,rv:{damp:.35,filter:.1,fade:.45,preDelay:.08,preDelayMix:.25,size:.4,mix:.25},rvPreset:"Medium Room",rvUserPresets:{},vizMode:"bars",bgStyle:"art",bgIntensity:.8,theme:"classic",accents:{},assign:{song:{},album:{},folder:{}},auto:null};
+  reverbOn:false,rv:{damp:.35,filter:.1,fade:.45,preDelay:.08,preDelayMix:.25,size:.4,mix:.25},rvPreset:"Medium Room",rvUserPresets:{},vizMode:"bars",bgStyle:"art",bgIntensity:.8,theme:"classic",accents:{},assign:{song:{},album:{},folder:{}},auto:null,
+  level:"off",output:null,pauseUnplug:true,resumeLong:20,skipShort:0};
 const saved=store.get("settings",{});
 if(saved&&saved.v!==2&&Object.keys(saved).length){ // migrate v1 (bass/treble in dB, balance -100..100)
   if(typeof saved.bass==="number")saved.bass=clamp(50+saved.bass*50/12,0,100);
@@ -660,7 +661,8 @@ const S={edge:{side:null,delay:1000,pinned:false,hidden:false},
 };
 const saveSettings=()=>store.set("settings",S.settings);
 const savePlaylists=()=>store.set("playlists",S.playlists),shownPlaylists=()=>S.playlists.filter(p=>!p.hidden);
-let statsTimer=0;const saveStats=()=>{clearTimeout(statsTimer);statsTimer=setTimeout(()=>store.set("stats",S.stats),800)};
+let statsTimer=0;const saveStats=()=>{clearTimeout(statsTimer);statsTimer=setTimeout(()=>{statsTimer=0;store.set("stats",S.stats)},800)};
+addEventListener("beforeunload",()=>{notePlace(deck());if(statsTimer)store.set("stats",S.stats)});
 let nextId=1;
 
 /* ---------- Audio engine ---------- */
@@ -676,7 +678,8 @@ function makeDeck(){const el=new Audio();el.preload="auto";el.crossOrigin="anony
 A.decks=[makeDeck(),makeDeck()];
 function ensureCtx(){
   if(A.ctx)return;
-  const ctx=new (window.AudioContext||window.webkitAudioContext)();A.ctx=ctx;
+  const AC=window.AudioContext||window.webkitAudioContext,id=S.settings.output?.id;let ctx;
+  try{ctx=id&&AC.prototype.setSinkId?new AC({sinkId:id}):new AC()}catch{ctx=new AC()}A.ctx=ctx;
   const g=()=>ctx.createGain();
   A.pre=g();A.pre.channelCount=2;A.pre.channelCountMode="explicit";A.pre.channelInterpretation="speakers";
   A.filters=FREQS.map((f,i)=>{const b=ctx.createBiquadFilter();b.type=i===0?"lowshelf":i===9?"highshelf":"peaking";b.frequency.value=f;b.Q.value=1.1;return b});
@@ -698,9 +701,9 @@ function ensureCtx(){
   A.pan.connect(A.rvIn);A.rvIn.connect(A.preDelay);A.preDelay.connect(A.rvHP);A.rvHP.connect(A.rvLP);A.rvLP.connect(A.conv);A.conv.connect(A.wet);A.wet.connect(A.sum);
   A.rvLP.connect(A.early);A.early.connect(A.sum);
   A.sum.connect(A.limiter);A.limiter.connect(A.master);A.master.connect(A.analyser);A.analyser.connect(ctx.destination);
-  for(const d of A.decks){d.src=ctx.createMediaElementSource(d.el);d.gain=g();d.src.connect(d.gain);d.gain.connect(A.pre)}
+  for(const d of A.decks){d.src=ctx.createMediaElementSource(d.el);d.level=g();d.gain=g();d.src.connect(d.level);d.level.connect(d.gain);d.gain.connect(A.pre)}
   A.decks[1].gain.gain.value=0;
-  applyDsp();
+  applyDsp();applyLevel(true);applyOutput();
 }
 const toneDb=(p)=>(p-50)/50*12;
 function makeIR(size,fade){
@@ -723,20 +726,25 @@ function applyDsp(){
   set(A.wet.gain,on?r.mix*1.4:0);set(A.early.gain,on?r.preDelayMix*r.mix*1.2:0);set(A.dry.gain,on?1-r.mix*.35:1);
   A.preDelay.delayTime.setTargetAtTime(r.preDelay*.25,t,.02);
   set(A.rvHP.frequency,20+r.filter*r.filter*2500);set(A.rvLP.frequency,400+18000*Math.pow(1-r.damp,2));
-  const L=A.limiter;if(s.limitOn){L.threshold.value=-1.5;L.knee.value=0;L.ratio.value=20;L.attack.value=.002;L.release.value=.15}else{L.threshold.value=0;L.knee.value=0;L.ratio.value=1}
+  setLimiter();
   set(A.master.gain,Math.pow(s.volume/100,2));
 }
+// The limiter is also switched on while volume leveling turns a quiet song up, so peaks can't clip.
+function setLimiter(){
+  const L=A.limiter;if(S.settings.limitOn||A.boosting){L.threshold.value=-1.5;L.knee.value=0;L.ratio.value=20;L.attack.value=.002;L.release.value=.15}else{L.threshold.value=0;L.knee.value=0;L.ratio.value=1}
+}
 const deck=()=>A.decks[A.cur],other=()=>A.decks[1-A.cur];
-async function loadInto(d,t){if(d.track!==t){d.track=t;d.el.src=await trackUrl(t);d.el.playbackRate=S.settings.tempoOn?S.settings.tempo:1}}
+async function loadInto(d,t){if(d.track!==t){d.track=t;d.el.src=await trackUrl(t);d.el.playbackRate=S.settings.tempoOn?S.settings.tempo:1}applyLevel()}
 async function trackUrl(t){if(t.url)return t.url;if(t.file){t.url=URL.createObjectURL(t.file);return t.url}return ""}
 async function playIndex(i,{fade=false}={}){
   if(i<0||i>=S.queue.length)return;
   ensureCtx();if(A.ctx.state==="suspended")await A.ctx.resume();
+  notePlace(deck());if(A.fading)notePlace(other());
   const t=S.queue[i];S.qi=i;
-  const now=A.ctx.currentTime,cf=S.settings.crossfade;
+  const now=A.ctx.currentTime,cf=S.settings.crossfade,at=startAt(t);
   if(fade&&cf>0){
     const o=deck(),n=other();A.cur=1-A.cur;A.fading=true;
-    await loadInto(n,t);n.el.currentTime=0;n.gain.gain.cancelScheduledValues(now);n.gain.gain.setValueAtTime(0,now);n.gain.gain.linearRampToValueAtTime(1,now+cf);
+    await loadInto(n,t);n.el.currentTime=at;newPlay(n);n.gain.gain.cancelScheduledValues(now);n.gain.gain.setValueAtTime(0,now);n.gain.gain.linearRampToValueAtTime(1,now+cf);
     o.gain.gain.cancelScheduledValues(now);o.gain.gain.setValueAtTime(o.gain.gain.value,now);o.gain.gain.linearRampToValueAtTime(0,now+cf);
     try{await n.el.play()}catch(e){console.warn(e)}
     setTimeout(()=>{o.el.pause();A.fading=false},cf*1000+80);
@@ -746,11 +754,12 @@ async function playIndex(i,{fade=false}={}){
     const nd=deck(),od=other();
     od.el.pause();od.gain.gain.cancelScheduledValues(now);od.gain.gain.setValueAtTime(0,now);
     nd.gain.gain.cancelScheduledValues(now);nd.gain.gain.setValueAtTime(1,now);
-    await loadInto(nd,t);if(!(od===d&&fade))nd.el.currentTime=0;
+    await loadInto(nd,t);if(!(od===d&&fade))nd.el.currentTime=at;newPlay(nd);
     try{await nd.el.play()}catch(e){console.warn(e);toast("This file can't be played here")}
   }
   A.preloaded=-1;
-  const st=S.stats[t.key]||(S.stats[t.key]={added:Date.now(),plays:0});st.plays++;st.last=Date.now();saveStats();
+  if(at)toast(`Continuing from ${fmt(at)}`);
+  const st=S.stats[t.key]||(S.stats[t.key]={added:Date.now(),plays:0});st.last=Date.now();saveStats(); // the play itself counts after half the song (tickPlayback)
   onTrackChange();
 }
 function togglePlay(){
@@ -760,9 +769,16 @@ function togglePlay(){
   ensureCtx();A.ctx.resume();
   if(d.el.paused)d.el.play().catch(()=>{});else{d.el.pause();if(A.fading)other().el.pause()}
 }
-function nextIndex(auto){if(!S.queue.length)return -1;if(auto&&S.repeat==="one")return S.qi;if(S.qi+1<S.queue.length)return S.qi+1;return S.repeat==="all"?0:-1}
+// Very short songs are passed over when playing in order (a setting). A song you click still plays.
+const isShort=t=>S.settings.skipShort>0&&t.duration>0&&t.duration<S.settings.skipShort;
+function stepIndex(dir,wrap){
+  const n=S.queue.length,skip=S.settings.skipShort>0&&S.queue.some(t=>!isShort(t));
+  for(let k=1;k<=n;k++){let i=S.qi+dir*k;if(i<0||i>=n){if(!wrap)return -1;i=(i+n)%n}if(!skip||!isShort(S.queue[i]))return i}
+  return -1;
+}
+function nextIndex(auto){if(!S.queue.length)return -1;if(auto&&S.repeat==="one")return S.qi;return stepIndex(1,S.repeat==="all")}
 function next(auto=false){const i=nextIndex(auto);if(i<0){deck().el.pause();return}playIndex(i,{fade:auto})}
-function prev(){const d=deck();if(d.el.currentTime>3){d.el.currentTime=0;return}playIndex(S.qi>0?S.qi-1:(S.repeat==="all"?S.queue.length-1:0))}
+function prev(){const d=deck();if(d.el.currentTime>3){d.el.currentTime=0;return}const i=stepIndex(-1,S.repeat==="all");playIndex(i>=0?i:0)}
 function setQueue(list,start,label){
   const arr=list.slice();let i=start;
   if(S.shuffle){const first=arr.splice(start,1)[0];shuffleArr(arr);arr.unshift(first);i=0}
@@ -772,7 +788,7 @@ function shuffleArr(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.ran
 for(const d of A.decks){
   d.el.addEventListener("ended",()=>{if(A.decks[A.cur]===d&&!A.fading)next(true)});
   d.el.addEventListener("play",()=>{d.quiet=false;if(A.decks[A.cur]===d)updatePlayState()});
-  d.el.addEventListener("pause",()=>{if(A.decks[A.cur]===d)updatePlayState()});
+  d.el.addEventListener("pause",()=>{if(A.decks[A.cur]===d){updatePlayState();notePlace(d)}});
   d.el.addEventListener("loadedmetadata",()=>{if(d.track&&!d.track.duration)d.track.duration=d.el.duration});
   d.el.addEventListener("error",()=>{if(d.quiet)return;if(A.decks[A.cur]===d&&d.track&&d.el.getAttribute("src")){toast(`Can't play “${d.track.title}”, skipping`);setTimeout(()=>next(true),400)}});
 }
@@ -783,11 +799,84 @@ function tickPlayback(){
     const rate=el.playbackRate||1,rem=(el.duration-el.currentTime)/rate,cf=S.settings.crossfade,ni=nextIndex(true);
     if(ni>=0&&!A.fading&&S.repeat!=="one"){
       if(cf>0&&rem<=cf&&el.duration>cf*2)next(true);
-      else if(cf===0&&rem<6&&A.preloaded!==ni){A.preloaded=ni;const o=other();loadInto(o,S.queue[ni]).then(()=>{o.el.currentTime=0})}
+      else if(cf===0&&rem<6&&A.preloaded!==ni){A.preloaded=ni;const o=other(),t=S.queue[ni];loadInto(o,t).then(()=>{o.el.currentTime=startAt(t)})}
     }
     if(S.sleepAt&&Date.now()>=S.sleepAt){S.sleepAt=0;fadeOutAndPause()}
-  }
+    listened(d);
+    if(Date.now()-(d.placeAt||0)>15000){d.placeAt=Date.now();notePlace(d)}
+  }else d.lastAt=null;
 }
+// A play counts once half the song (at most 4 minutes) was heard. Skipping ahead doesn't count as heard.
+function newPlay(d,heard=0){d.heard=heard;d.counted=false;d.lastAt=null}
+function listened(d){
+  const el=d.el,now=performance.now(),at=el.currentTime;
+  if(d.lastAt!=null){const step=at-d.lastAt,most=(now-d.lastWall)/1000*(el.playbackRate||1)+.5;if(step>0&&step<=most)d.heard=(d.heard||0)+step}
+  d.lastAt=at;d.lastWall=now;
+  if(!d.counted&&d.heard>=Math.min(240,el.duration/2)){d.counted=true;const st=S.stats[d.track.key]||(S.stats[d.track.key]={added:Date.now(),plays:0});st.plays=(st.plays||0)+1;saveStats()}
+}
+// Long tracks (audiobooks, mixes) continue where they were left. The place is kept in the play counts.
+const isLong=t=>S.settings.resumeLong>0&&t?.duration>=S.settings.resumeLong*60;
+const startAt=t=>isLong(t)&&S.stats[t.key]?.at||0;
+function notePlace(d){
+  const t=d.track;if(!t||!isLong(t))return;const at=d.el.currentTime||0,dur=d.el.duration||t.duration,st=S.stats[t.key];if(!st)return;
+  if(dur-at<30){if(st.at){delete st.at;saveStats()}}else if(at>=30&&Math.abs((st.at||0)-at)>=1){st.at=Math.floor(at);saveStats()} // the first 30 s: keep the old place
+}
+
+/* ---------- Volume leveling ---------- */
+// Each song's loudness is measured once from a few pieces of the file (desktop/loudness-worker.js), then kept in the library.
+// Songs are turned down or up to the chosen level. The current song and the next one are measured, one at a time.
+const LEVELS={quiet:-16,normal:-12,loud:-9},MAX_BOOST=8;
+const levelOn=()=>!!desktop&&LEVELS[S.settings.level]!==undefined;
+function levelDb(t){if(!levelOn()||!t||typeof t.loud!=="number")return 0;return Math.min(MAX_BOOST,LEVELS[S.settings.level]-t.loud)}
+function applyLevel(now=false){
+  if(!A.ctx)return;const t=A.ctx.currentTime;
+  for(const d of A.decks){const v=Math.pow(10,levelDb(d.track)/20);if(now)d.level.gain.value=v;else d.level.gain.setTargetAtTime(v,t,.25)}
+  const boost=A.decks.some(d=>d.track&&levelDb(d.track)>.5);if(boost!==!!A.boosting){A.boosting=boost;setLimiter()}
+}
+const loudQueue=[];let loudBusy=false,loudWorker=null,loudJob=0;const loudJobs=new Map();
+function measureLoudness(t,first=false){
+  if(!levelOn()||!t||t.loud!==undefined||t.file||!t.path)return;
+  const i=loudQueue.indexOf(t);if(i>=0)loudQueue.splice(i,1);if(first)loudQueue.unshift(t);else loudQueue.push(t);
+  if(loudQueue.length>8)loudQueue.length=8;
+  if(!loudBusy)nextLoudness();
+}
+async function nextLoudness(){
+  loudBusy=true;
+  for(let t;(t=loudQueue.shift());){if(t.loud===undefined&&S.byId.get(t.id)===t){try{await loudnessOf(t)}catch(e){console.warn(e)}applyLevel()}}
+  loudBusy=false;
+}
+async function loudnessOf(t){
+  let bytes;try{bytes=await desktop.readSample(t.path)}catch{return} // can't open it now (drive not connected): try again another time
+  if(!bytes){t.loud=null;libraryChanged();return}
+  let buf;try{buf=await new OfflineAudioContext(2,1,44100).decodeAudioData(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength))}catch{t.loud=null;libraryChanged();return}
+  const channels=[];for(let c=0;c<Math.min(2,buf.numberOfChannels);c++)channels.push(buf.getChannelData(c));
+  if(!loudWorker){loudWorker=new Worker("desktop/loudness-worker.js");loudWorker.onmessage=e=>{const j=loudJobs.get(e.data.id);loudJobs.delete(e.data.id);j?.(e.data)};
+    loudWorker.onerror=()=>{loudWorker.terminate();loudWorker=null;for(const j of loudJobs.values())j(null);loudJobs.clear()}}
+  const id=++loudJob,r=await new Promise(res=>{loudJobs.set(id,res);loudWorker.postMessage({id,rate:44100,channels},channels.map(c=>c.buffer))});
+  if(!r)return;t.loud=r.loud;libraryChanged();
+}
+
+/* ---------- Speakers and headphones ---------- */
+async function outputs(){try{return (await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="audiooutput")}catch{return []}}
+const realOutputs=l=>l.filter(d=>d.deviceId!=="default"&&d.deviceId!=="communications");
+// The device chosen in Settings (found again by name if Windows gave it a new id), or "" for the Windows default.
+const chosenOutput=l=>{const o=S.settings.output;return o&&(l.find(d=>d.deviceId===o.id)||l.find(d=>d.label===o.label))||null};
+// The device sound actually goes to, to notice when it is unplugged.
+function playingThrough(l){const c=chosenOutput(l);if(c)return c.label;const def=l.find(d=>d.deviceId==="default");if(!def)return "";const real=realOutputs(l).find(d=>d.groupId===def.groupId&&def.label.endsWith(d.label));return real?real.label:def.label.replace(/^Default - /,"")}
+let outLabel="";
+async function applyOutput(){
+  const l=await outputs(),c=chosenOutput(l);outLabel=playingThrough(l);
+  if(c&&S.settings.output.id!==c.deviceId){S.settings.output.id=c.deviceId;saveSettings()}
+  if(A.ctx?.setSinkId){const id=c?c.deviceId:"";try{if((A.ctx.sinkId||"")!==id)await A.ctx.setSinkId(id)}catch(e){console.warn(e)}}
+}
+navigator.mediaDevices?.addEventListener?.("devicechange",async()=>{
+  const was=outLabel,l=await outputs();
+  if(was&&!l.some(d=>d.label===was||d.label==="Default - "+was)&&S.settings.pauseUnplug){
+    const d=deck();if(d.track&&!d.el.paused){d.el.pause();if(A.fading)other().el.pause();toast(`${was} disconnected, so playback paused`)}
+  }
+  await applyOutput();if(S.route.page==="settings"&&S.route.sub==="audio")render();
+});
+if(navigator.mediaDevices)applyOutput();
 let lastTick=0;
 function tick(){
   lastTick=performance.now();tickPlayback();
@@ -865,12 +954,12 @@ async function fillTags(t){
 }
 // Reads a song again whose file was changed.
 async function refreshTrack(t,it){
-  Object.assign(t,{size:it.size,mtime:it.mtime,title:baseName(it.name),artist:"Unknown artist",albumArtist:"",album:"Unknown album",genre:"Unknown genre",composer:"Unknown composer",year:"Unknown year",track:0,duration:0,probed:false,art:null,cover:null,lyrics:""});
+  delete t.loud;Object.assign(t,{size:it.size,mtime:it.mtime,title:baseName(it.name),artist:"Unknown artist",albumArtist:"",album:"Unknown album",genre:"Unknown genre",composer:"Unknown composer",year:"Unknown year",track:0,duration:0,probed:false,art:null,cover:null,lyrics:""});
   await fillTags(t);
 }
 
 /* Saved library (desktop): songs show right after the start, then the folders are checked for changes. */
-const SAVED=["key","root","path","dir","size","mtime","cover","title","artist","albumArtist","album","genre","composer","year","track","duration","lyrics","unreadable","probed"];
+const SAVED=["key","root","path","dir","size","mtime","cover","title","artist","albumArtist","album","genre","composer","year","track","duration","lyrics","unreadable","probed","loud"];
 const libraryText=()=>JSON.stringify(S.tracks.filter(t=>!t.file&&!t.pending),[...SAVED]);
 let libTimer=0,libChanged=false;
 function libraryChanged(){if(!desktop)return;libChanged=true;if(!libTimer)libTimer=setTimeout(()=>{libTimer=0;if(libChanged){libChanged=false;desktop.saveLibrary(libraryText()).catch(()=>{libChanged=true})}},15000)}
@@ -884,7 +973,7 @@ async function loadLibrary(){
 // The queue, the song and the position come back too, paused.
 let queueSaved="";
 const queueText=()=>S.queue.length?JSON.stringify({keys:S.queue.map(t=>t.key),i:S.qi,label:S.sourceLabel,orig:S._orig?S._orig.map(t=>t.key):null}):"null";
-const positionText=()=>{const d=deck();return d.track?JSON.stringify({key:d.track.key,at:d.el.currentTime||0}):null};
+const positionText=()=>{const d=deck();return d.track?JSON.stringify({key:d.track.key,at:d.el.currentTime||0,heard:d.heard||0,counted:!!d.counted}):null};
 let sessionReady=!desktop;
 async function restoreSession(){
   const {queue:s,position:pos}=await desktop.loadSession();sessionReady=true;
@@ -894,7 +983,7 @@ async function restoreSession(){
   S.queue=q;S.qi=cur?list(s.keys.slice(0,s.i)).length:Math.min(Math.max(0,list(s.keys.slice(0,Math.max(0,s.i))).length),q.length-1);
   S.sourceLabel=s.label||"Now playing";S._orig=Array.isArray(s.orig)?list(s.orig):null;
   const t=S.queue[S.qi],d=deck();d.quiet=true; // quiet: no skipping to the next song if this file can't be opened now
-  await loadInto(d,t);if(pos&&pos.key===t.key&&pos.at>0)d.el.addEventListener("loadedmetadata",()=>{if(d.track===t&&pos.at<d.el.duration-3)d.el.currentTime=pos.at},{once:true});
+  await loadInto(d,t);newPlay(d,pos?.key===t.key&&+pos.heard||0);if(pos?.key===t.key&&pos.counted)d.counted=true;if(pos&&pos.key===t.key&&pos.at>0)d.el.addEventListener("loadedmetadata",()=>{if(d.track===t&&pos.at<d.el.duration-3)d.el.currentTime=pos.at},{once:true});
   onTrackChange();if(S.route.page==="queue")render();
 }
 if(desktop){
@@ -1572,7 +1661,7 @@ function openPicker(kind,target){
 }
 
 /* ---------- Settings ---------- */
-const SETS=[["look","Look and Feel","Themes, accent color, background","palette","#6f5fd6"],["audio","Audio","Crossfade, gapless, sleep timer","vol","#c0506a"],["viz","Visualization","Spectrum bars, waveform, off","viz","#8f5fd0"],["library","Library","Add music, music folders, rescan, clear","folder","#3f78d0"],["misc","Misc","Keyboard shortcuts, export and import settings","keyboard","#2f8ca8"],...(desktop?[["edge","Auto-hide","Hide at the screen edge, show on hover","edgeR","#4f8f5a"]]:[]),["about","About","Version and credits","info","#6b6b70"]];
+const SETS=[["look","Look and Feel","Themes, accent color, background","palette","#6f5fd6"],["audio","Audio","Volume leveling, speakers, crossfade, sleep timer","vol","#c0506a"],["viz","Visualization","Spectrum bars, waveform, off","viz","#8f5fd0"],["library","Library","Add music, music folders, rescan, clear","folder","#3f78d0"],["misc","Misc","Keyboard shortcuts, export and import settings","keyboard","#2f8ca8"],...(desktop?[["edge","Auto-hide","Hide at the screen edge, show on hover","edgeR","#4f8f5a"]]:[]),["about","About","Version and credits","info","#6b6b70"]];
 const ACCENTS=[["Green","#35e35f"],["Lime","#c6f21e"],["Cyan","#2fd4ff"],["Blue","#4d8dff"],["Violet","#a78bff"],["Pink","#ff4fa3"],["Red","#ff453a"],["Amber","#ff9f1c"],["White","#f2f2f2"]];
 // accent: the theme's own accent color, used until the user picks another one for it. art: shows blurred album art.
 const THEMES=[
@@ -1601,7 +1690,13 @@ function renderSettings(P,sub){
     <div class="setrow"><div>Accent color<small>${th.id==="album"?"Taken from the album cover in this theme.":"Used for the EQ glow, knobs and highlights. Each theme keeps its own."}</small></div>${th.id==="album"?"":`<div class="swatches">${[...(ACCENTS.some(a=>a[1]===(th.accent))?[]:[["Theme color",th.accent]]),...ACCENTS].map(([n,c])=>`<button class="swatch" style="background:${c}" aria-label="${n}" aria-pressed="${ac===c}" data-c="${c}"></button>`).join("")}</div>`}</div>
     ${th.id==="classic"?`<div class="setrow"><div>Background<small>Blurred colors from the current album art, or plain black.</small></div><select id="bgStyle"><option value="art">Album art blur</option><option value="black">Black</option></select></div>`:""}
     ${th.art?`<div class="setrow"><div>Background intensity<small>How strong the blurred art colors are.</small></div><input type="range" id="bgInt" min="0.2" max="1" step="0.05" value="${s.bgIntensity}" style="max-width:240px"></div>`:""}`;
-  if(sub==="audio")body=`<div class="setrow"><div>Crossfade<small>Blend the end of one track into the next. Off keeps playback gapless.</small></div><div style="display:flex;align-items:center;gap:12px;min-width:260px"><input type="range" id="cf" min="0" max="12" step="1" value="${s.crossfade}"><b id="cfv" style="min-width:110px">${s.crossfade?s.crossfade+" s":"Off (gapless)"}</b></div></div>
+  const pick=(k,list,cur)=>`<div class="pills">${list.map(([v,n])=>`<button class="chip${v===cur?" on":""}" data-set="${k}" data-v="${v}" aria-pressed="${v===cur}">${n}</button>`).join("")}</div>`;
+  if(sub==="audio")body=`${desktop?`<div class="setrow"><div>Volume leveling<small>Plays every song at about the same loudness. Each song is measured once, while the one before it plays.</small></div>${pick("level",[["off","Off"],["quiet","Quiet"],["normal","Normal"],["loud","Loud"]],s.level)}</div>`:""}
+    <div class="setrow"><div>Play through<small>${A.ctx&&!A.ctx.setSinkId?"Not supported here.":"Speakers or headphones for this app only. Windows default follows your choice in Windows."}</small></div><select id="outSel" style="max-width:320px"><option value="">Windows default</option>${s.output?`<option value="${esc(s.output.id)}" selected>${esc(s.output.label)}</option>`:""}</select></div>
+    <div class="setrow"><div>Pause when headphones disconnect<small>Also when the speakers you play through are unplugged or switched off. Not every headphone jack tells Windows.</small></div>${pick("pauseUnplug",[["true","On"],["false","Off"]],String(s.pauseUnplug))}</div>
+    <div class="setrow"><div>Continue long tracks<small>Audiobooks and long mixes start again where you stopped them.</small></div>${pick("resumeLong",[[0,"Off"],[10,"Over 10 min"],[20,"Over 20 min"],[30,"Over 30 min"]],s.resumeLong)}</div>
+    <div class="setrow"><div>Skip short songs<small>Passed over when playing in order or shuffled. Clicking one still plays it.</small></div>${pick("skipShort",[[0,"Off"],[10,"Under 10 s"],[30,"Under 30 s"],[60,"Under 1 min"]],s.skipShort)}</div>
+    <div class="setrow"><div>Crossfade<small>Blend the end of one track into the next. Off keeps playback gapless.</small></div><div style="display:flex;align-items:center;gap:12px;min-width:260px"><input type="range" id="cf" min="0" max="12" step="1" value="${s.crossfade}"><b id="cfv" style="min-width:110px">${s.crossfade?s.crossfade+" s":"Off (gapless)"}</b></div></div>
     <div class="setrow"><div>Sleep timer<small>${left?`Pausing in about ${left} min.`:"Fade out and pause after a set time."}</small></div><div class="pills">${[15,30,45,60,90].map(m=>`<button class="chip" data-sleep="${m}">${m} min</button>`).join("")}${S.sleepAt?`<button class="chip on" data-sleep="0">Cancel</button>`:""}</div></div>
     <div class="setrow"><div>Equalizer, tone, limiter and reverb<small>Open the audio screen from the second tab in the dock.</small></div><button class="btn" id="goEq">Open</button></div>`;
   if(sub==="viz")body=`<div class="setrow"><div>Visualizer style<small>Shown under the album art in the player.</small></div><select id="vizMode"><option value="bars">Spectrum bars</option><option value="wave">Waveform</option><option value="off">Off</option></select></div>`;
@@ -1626,6 +1721,12 @@ function renderSettings(P,sub){
   P.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{s.theme=b.dataset.th;saveSettings();applyLook();renderSettings(P,sub);P.querySelector(`[data-th="${s.theme}"]`).focus({preventScroll:true})});
   if($("bgStyle")){$("bgStyle").value=s.bgStyle;$("bgStyle").onchange=e=>{s.bgStyle=e.target.value;saveSettings();applyLook()}}
   on("bgInt","oninput",e=>{s.bgIntensity=+e.target.value;saveSettings();applyLook()});
+  P.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>{const k=b.dataset.set,v=b.dataset.v;s[k]=typeof DEFAULTS[k]==="number"?+v:typeof DEFAULTS[k]==="boolean"?v==="true":v;saveSettings();
+    if(k==="level"){applyLevel();const d=deck();measureLoudness(d.track,true);measureLoudness(S.queue[nextIndex(true)])}
+    renderSettings(P,sub);P.querySelector(`[data-set="${k}"][data-v="${v}"]`)?.focus({preventScroll:true})});
+  if($("outSel")){const sel=$("outSel");outputs().then(l=>{if(!sel.isConnected)return;const c=chosenOutput(l);
+    sel.innerHTML=`<option value="">Windows default</option>`+realOutputs(l).map(d=>`<option value="${esc(d.deviceId)}"${c&&c.deviceId===d.deviceId?" selected":""}>${esc(d.label||"Unnamed device")}</option>`).join("")+(s.output&&!c?`<option value="${esc(s.output.id)}" selected disabled>${esc(s.output.label)} (not connected)</option>`:"")});
+    sel.onchange=async()=>{const l=await outputs(),d=l.find(x=>x.deviceId===sel.value);s.output=d?{id:d.deviceId,label:d.label}:null;saveSettings();await applyOutput();toast(d?`Playing through ${d.label}`:"Playing through the Windows default")}}
   on("cf","oninput",e=>{s.crossfade=+e.target.value;$("cfv").textContent=s.crossfade?s.crossfade+" s":"Off (gapless)";saveSettings()});
   P.querySelectorAll("[data-sleep]").forEach(b=>b.onclick=()=>{const m=+b.dataset.sleep;S.sleepAt=m?Date.now()+m*60000:0;toast(m?`Sleep timer: ${m} min`:"Sleep timer off");renderSettings(P,sub)});
   P.querySelectorAll("[data-edge]").forEach(b=>b.onclick=async()=>{const k=b.dataset.edge,v=b.dataset.v;await setEdge({[k]:k==="delay"?+v:v||null});$("player").classList.remove("open");renderSettings(P,sub);P.querySelector(`[data-edge="${k}"][data-v="${v}"]`).focus({preventScroll:true})});
@@ -1707,6 +1808,7 @@ async function showMediaInfo(t){
 }
 function onTrackChange(){
   const t=S.queue[S.qi]||null;
+  if(t){measureLoudness(t,true);measureLoudness(S.queue[nextIndex(true)])} // the next song is measured while this one plays
   const sub=t?`${t.artist} - ${t.album}${t.year!=="Unknown year"?` (${t.year})`:""}`:"Add music to start";
   $("pTitle").textContent=$("mTitle").textContent=t?t.title:"Nothing playing";
   $("pSub").textContent=$("mSub").textContent=sub;

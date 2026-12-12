@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   missingFiles: (paths) => ipcRenderer.invoke("missing-files", paths),
   // A dropped file with its place on disk, so it can be found again at the next start.
   droppedFile: (f) => { const p = webUtils.getPathForFile(f); return p ? { name: f.name, path: p, url: pathToFileURL(p).href, size: f.size, mtime: Math.floor(f.lastModified) } : null; },
+  readSample: (path) => ipcRenderer.invoke("read-sample", path),
   readHead: (p) => ipcRenderer.invoke("read-head", p),
   readText: (p) => ipcRenderer.invoke("read-text", p),
   trashPlaylist: (p) => ipcRenderer.invoke("trash-playlist", p),
