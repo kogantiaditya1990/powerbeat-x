@@ -1,10 +1,12 @@
-# Pulse music player
+# PowerBeat X music player
+
+Formerly Pulse. Keep `name` (`pulse-player`) and `appId` in `package.json` as they are: users' settings and playlists live in `%APPDATA%\pulse-player`, and the installer needs the same `appId` to replace older versions.
 
 ## Run
 `npm start`
 
 ## Build
-`npm run dist` makes the installer (`Pulse Setup <version>.exe`) and the portable exe (`Pulse <version>.exe`) in `dist`.
+`npm run dist` makes the installer (`PowerBeat X Setup <version>.exe`) and the portable exe (`PowerBeat X <version>.exe`) in `dist`.
 
 ## Release
 After a build, copy the installer and the portable exe for the current version into:

@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pulse music player</title>
+<title>PowerBeat X</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <meta name="claude:search" content="A dark music player for local audio files in the style of Android music player apps, with a blurred album-art background, a floating bottom dock with mini player and four tabs, and pill-shaped chips. Browse songs, folders, a folder tree, albums, artists, album artists, genres, years and composers, search, and build playlists and a queue. The audio screen has glowing vertical 10-band EQ sliders, rotary knobs for bass, treble, balance, stereo width, tempo and volume, a limiter, and a reverb with presets.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap">
@@ -609,7 +610,7 @@ async function importPlaylists(files,audio,again){
     return ties>1&&most===1&&s.length>1?null:best}; // same file name in several unrelated folders: don't guess
   const seen=new Set(store.get("playlistFiles",[]));
   for(const f of files){const src=itemPath(f);
-    // A playlist is imported once, so later edits, renames and deletions in Pulse are not undone by a rescan.
+    // A playlist is imported once, so later edits, renames and deletions in PowerBeat X are not undone by a rescan.
     if(S.playlists.some(p=>p.src===src)||(again&&seen.has(src))){out.known++;continue}
     let text;try{text=f.file?await f.file.text():await desktop.readText(f.path)}catch{continue}
     const keys=new Set();let missing=0;
@@ -1092,7 +1093,7 @@ function renderSettings(P,sub){
   if(sub==="misc")body=`<div class="setrow"><div>Keyboard shortcuts<div class="kbd" style="margin-top:10px"><kbd>Space</kbd><span>Play or pause</span><kbd>← →</kbd><span>Seek 10 seconds</span><kbd>Ctrl + ← →</kbd><span>Previous or next track</span><kbd>↑ ↓</kbd><span>Volume</span><kbd>Ctrl + F</kbd><span>Search</span><kbd>Esc</kbd><span>Back or close</span><kbd>Media keys</kbd><span>Play, pause, next, previous</span></div></div></div>
     <div class="setrow"><div>Export settings<small>EQ, presets, effects, playlists and sort, as text you can copy.</small></div><button class="btn" id="sExport">Export</button></div>
     <div class="setrow"><div>Import settings<small>Paste text from an export.</small></div><button class="btn" id="sImport">Import</button></div>`;
-  if(sub==="about")body=`<div class="setrow"><div><b style="font-size:20px">Pulse</b> 0.2<small>A local music player for Windows and the web. Tags are read with jsmediatags. All audio processing (EQ, tone, stereo, reverb, limiter) runs on your device.</small></div></div>`;
+  if(sub==="about")body=`<div class="setrow"><img src="icons/icon.svg" alt="" width="64" height="64"><div style="flex:1"><b style="font-size:20px">PowerBeat X</b> 0.2<small>A local music player for Windows and the web. Tags are read with jsmediatags. All audio processing (EQ, tone, stereo, reverb, limiter) runs on your device.</small></div></div>`;
   P.innerHTML=`<div class="wrap" style="max-width:820px">${headerHtml(name,{back:true,more:false})}<div class="slist">${body}</div></div>`;
   bindHeader(P);
   const on=(id,ev,fn)=>{const e=$(id);if(e)e[ev]=fn};
@@ -1109,7 +1110,7 @@ function renderSettings(P,sub){
   on("sClearStats","onclick",()=>{for(const k in S.stats){delete S.stats[k].plays;delete S.stats[k].last;S.stats[k].plays=0}saveStats();toast("Play history cleared")});
   on("sExport","onclick",()=>{const data=JSON.stringify({app:"pulse",v:2,settings:S.settings,playlists:S.playlists,sort:S.sort});
     ask("Export settings",data,()=>{navigator.clipboard?.writeText(data).then(()=>toast("Copied"),()=>toast("Select the text and copy it"));return false},{multiline:true,ok:"Copy",readonly:true})});
-  on("sImport","onclick",()=>ask("Import settings","",v=>{try{const d=JSON.parse(v);if(d.app!=="pulse")throw 0;S.settings=Object.assign({},DEFAULTS,d.settings,{rv:Object.assign({},DEFAULTS.rv,d.settings?.rv)});if(Array.isArray(d.playlists))S.playlists=d.playlists;if(d.sort)S.sort=d.sort;saveSettings();savePlaylists();store.set("sort",S.sort);applyDsp();applyLook();toast("Settings imported");render()}catch{toast("That text isn't a Pulse export");return false}},{multiline:true,ok:"Import"}));
+  on("sImport","onclick",()=>ask("Import settings","",v=>{try{const d=JSON.parse(v);if(d.app!=="pulse")throw 0;S.settings=Object.assign({},DEFAULTS,d.settings,{rv:Object.assign({},DEFAULTS.rv,d.settings?.rv)});if(Array.isArray(d.playlists))S.playlists=d.playlists;if(d.sort)S.sort=d.sort;saveSettings();savePlaylists();store.set("sort",S.sort);applyDsp();applyLook();toast("Settings imported");render()}catch{toast("That text isn't a PowerBeat X export");return false}},{multiline:true,ok:"Import"}));
   P.querySelectorAll('input[type=range]').forEach(paintRange);
 }
 function applyLook(){
@@ -1129,7 +1130,7 @@ function onTrackChange(){
   setArt($("art"),t,t?t.album:"♪");setArt($("mArt"),t,t?t.album:"♪");
   const bg=t&&t.art?`url("${t.art}")`:meshBg(t?t.album:"pulse");
   for(const id of ["bgArt","pBg"])$(id).style.backgroundImage=bg;
-  document.title=t?`${t.title} · ${t.artist}`:"Pulse music player";
+  document.title=t?`${t.title} · ${t.artist}`:"PowerBeat X";
   loadLyrics(t);
   if("mediaSession" in navigator)navigator.mediaSession.metadata=t?new MediaMetadata({title:t.title,artist:t.artist,album:t.album,artwork:t.art?[{src:t.art,sizes:"512x512"}]:[]}):null;
   document.querySelectorAll("#page .row[data-i]").forEach(r=>{const list=S.route.page==="queue"?S.queue:null;r.classList.toggle("playing",false)});

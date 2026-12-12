@@ -1,7 +1,7 @@
 {
   "name": "pulse-player",
   "version": "0.1.1",
-  "description": "Pulse: a local music player with a 10-band EQ, crossfade, lyrics and visualizer",
+  "description": "PowerBeat X: a local music player with a 10-band EQ, crossfade, lyrics and visualizer",
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",
@@ -13,13 +13,15 @@
   },
   "build": {
     "appId": "app.pulse.player",
-    "productName": "Pulse",
+    "productName": "PowerBeat X",
     "files": [
       "index.html",
       "vendor/**",
+      "icons/**",
       "desktop/**"
     ],
     "win": {
+      "icon": "icons/icon.ico",
       "target": [
         "nsis",
         "portable"

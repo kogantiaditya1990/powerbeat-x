@@ -1,4 +1,4 @@
-// Windows desktop shell for Pulse. Loads the same index.html as the web version
+// Windows desktop shell for PowerBeat X. Loads the same index.html as the web version
 // and gives it native file/folder access through preload.js.
 const { app, BrowserWindow, ipcMain, dialog, globalShortcut, Menu } = require("electron");
 const path = require("path");
@@ -42,7 +42,7 @@ async function tagLength(read) {
 function createWindow() {
   win = new BrowserWindow({
     width: 1320, height: 840, minWidth: 420, minHeight: 600,
-    backgroundColor: "#0a0b0e", title: "Pulse", autoHideMenuBar: true,
+    backgroundColor: "#0a0b0e", title: "PowerBeat X", icon: path.join(__dirname, "..", "icons", "icon.ico"), autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,

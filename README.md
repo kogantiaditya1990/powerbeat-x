@@ -1,4 +1,4 @@
-# Pulse music player
+# PowerBeat X music player
 
 One app, two targets: open `index.html` in a browser (web version), or run it as a Windows desktop app with Electron.
 
