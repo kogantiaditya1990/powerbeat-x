@@ -19,6 +19,26 @@ async function scan(dir, out = []) {
   return out;
 }
 
+const MAX_HEAD = 32 * 1024 * 1024; // upper limit for one file's tags; FLACs with large scans reach 17 MB
+async function tagLength(read) {
+  const h = await read(0, 10);
+  if (h.length === 10 && h.toString("latin1", 0, 3) === "ID3") { // MP3: the header states the tag size
+    const size = ((h[6] & 127) << 21) | ((h[7] & 127) << 14) | ((h[8] & 127) << 7) | (h[9] & 127);
+    return Math.min(MAX_HEAD, size + 10 + 4096);
+  }
+  if (h.toString("latin1", 0, 4) === "fLaC") { // FLAC: walk the metadata blocks up to the last one
+    let pos = 4;
+    while (pos < MAX_HEAD) {
+      const b = await read(pos, 4);
+      if (b.length < 4) break;
+      pos += 4 + b.readUIntBE(1, 3);
+      if (b[0] & 128) break;
+    }
+    return Math.min(MAX_HEAD, pos + 4096);
+  }
+  return 2 * 1024 * 1024; // MP4 and others: tags sit near the start
+}
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1320, height: 840, minWidth: 420, minHeight: 600,
@@ -53,10 +73,12 @@ ipcMain.handle("pick-folder", async () => {
 });
 ipcMain.handle("scan-folder", (_e, dir) => scan(dir));
 ipcMain.handle("read-head", async (_e, p) => {
-  // Tags (ID3, FLAC, MP4) live near the start of the file; 2 MB covers embedded cover art.
+  // Returns only the part of the file that holds the tags, not the audio after it.
   const fh = await fs.open(p, "r");
-  try { const buf = Buffer.alloc(2 * 1024 * 1024); const { bytesRead } = await fh.read(buf, 0, buf.length, 0); return buf.subarray(0, bytesRead); }
-  finally { await fh.close(); }
+  try {
+    const read = async (pos, len) => { const b = Buffer.allocUnsafeSlow(len); const { bytesRead } = await fh.read(b, 0, len, pos); return b.subarray(0, bytesRead); };
+    return await read(0, await tagLength(read));
+  } finally { await fh.close(); }
 });
 ipcMain.handle("read-text", (_e, p) => fs.readFile(p, "utf8"));
 

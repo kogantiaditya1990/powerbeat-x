@@ -542,20 +542,27 @@ function tick(){
 function fadeOutAndPause(){if(!A.ctx)return;A.master.gain.setTargetAtTime(0,A.ctx.currentTime,1.5);setTimeout(()=>{deck().el.pause();applyDsp();toast("Sleep timer: paused")},6000)}
 
 /* ---------- Tag reading & adding music ---------- */
-function readTags(blob){return new Promise(res=>{if(!window.jsmediatags||!blob)return res({});window.jsmediatags.read(blob,{onSuccess:r=>res(r.tags||{}),onError:()=>res({})})})}
+// jsmediatags can throw on damaged or cut-off tags without calling back, so never wait for it longer than 5 s.
+function readTags(blob){return new Promise(res=>{if(!window.jsmediatags||!blob)return res({});setTimeout(()=>res({}),5000);window.jsmediatags.read(blob,{onSuccess:r=>res(r.tags||{}),onError:()=>res({})})})}
 function pictureUrl(pic){try{if(!pic||!pic.data)return null;return URL.createObjectURL(new Blob([new Uint8Array(pic.data)],{type:pic.format||"image/jpeg"}))}catch{return null}}
 const AUDIO_RE=/\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba)$/i;
 const baseName=(n)=>n.replace(/\.[^.]+$/,"");
 const frame=(tags,...ids)=>{for(const id of ids){const f=tags[id];if(f!=null){const v=typeof f==="object"&&"data"in f?f.data:f;if(v!=null&&v!=="")return String(v)}}return ""};
-async function addTrack({name,path,file,url,headBlob}){
+const trackKeys=new Set(),artCache=new Map();
+// Desktop files are read one at a time here, never all up front: a big library would not fit in memory.
+async function tagSource(path,file){if(file)return file;if(!desktop||!path)return null;try{return new Blob([await desktop.readHead(path)])}catch{return null}}
+// Songs of one album usually embed the same cover, so keep a single copy of it.
+function albumArt(t,pic){if(!pic||!pic.data)return null;const d=pic.data,n=d.length;let k=t.dir+"|"+t.album+"|"+n;for(let i=1;i<=16;i++)k+=","+d[Math.floor(n*i/17)];
+  if(!artCache.has(k))artCache.set(k,pictureUrl(pic));return artCache.get(k)}
+async function addTrack({name,path,file,url}){
   const p=(path||name).replace(/\\/g,"/");
   const key=p+"|"+(file?file.size:"");
-  if(S.tracks.some(t=>t.key===key))return null;
+  if(trackKeys.has(key))return null;trackKeys.add(key);
   const dir=(p.includes("/")?p.split("/").slice(0,-1).join("/"):"").replace(/^\/+/,"")||"Added files";
   const t={id:nextId++,key,file,url,path:p,dir,title:baseName(name),artist:"Unknown artist",albumArtist:"",album:"Unknown album",genre:"Unknown genre",composer:"Unknown composer",year:"Unknown year",track:0,duration:0,art:null,lyrics:""};
   S.tracks.push(t);S.byId.set(t.id,t);
   if(!S.stats[key]){S.stats[key]={added:Date.now(),plays:0};saveStats()}
-  const tags=await readTags(headBlob||file);
+  const tags=await readTags(await tagSource(path,file));
   if(tags.title)t.title=String(tags.title);
   if(tags.artist)t.artist=String(tags.artist);
   if(tags.album)t.album=String(tags.album);
@@ -565,7 +572,7 @@ async function addTrack({name,path,file,url,headBlob}){
   t.albumArtist=frame(tags,"TPE2","aART","ALBUMARTIST","albumartist")||t.artist;
   const comp=frame(tags,"TCOM","©wrt","COMPOSER","composer");if(comp)t.composer=comp;
   if(tags.lyrics)t.lyrics=typeof tags.lyrics==="string"?tags.lyrics:(tags.lyrics.lyrics||"");
-  t.art=pictureUrl(tags.picture);
+  t.art=albumArt(t,tags.picture);
   return t;
 }
 async function ingest(items){
@@ -574,8 +581,10 @@ async function ingest(items){
   for(const l of lrc){try{const text=l.file?await l.file.text():await desktop.readText(l.path);S.lyricsFiles.set(baseName(l.name).toLowerCase(),text)}catch{}}
   if(!audio.length){toast(lrc.length?`Loaded ${lrc.length} lyrics file${lrc.length>1?"s":""}`:"No audio files found");if(lrc.length)loadLyrics(S.queue[S.qi]);return}
   toast(`Adding ${audio.length} track${audio.length>1?"s":""}…`);
-  let added=0,i=0;
-  const work=async()=>{while(i<audio.length){const it=audio[i++];if(await addTrack(it)){added++;if(added%60===0)render()}}};
+  let added=0,i=0,shown=performance.now(),gap=2000;
+  // Show progress every 2 s (less often if the page is slow to draw), only on pages that list the library, and never under an active selection.
+  const progress=()=>{const n=performance.now();if(n-shown<gap)return;if((S.route.page==="library"||S.route.page==="cat")&&!S.sel)render();shown=performance.now();gap=Math.max(2000,(shown-n)*40)};
+  const work=async()=>{while(i<audio.length){const it=audio[i++];if(await addTrack(it)){added++;progress()}}};
   await Promise.all([work(),work(),work(),work()]);
   render();toast(`Added ${added} track${added===1?"":"s"}`);fillDurations();
 }
@@ -587,10 +596,9 @@ async function fillDurations(){
   probe.removeAttribute("src");durBusy=false;if(S.route.page!=="eq")render();
 }
 const fromFileList=(list)=>[...list].map(f=>({name:f.name,path:f.webkitRelativePath||f.name,file:f}));
-async function addFiles(){if(desktop){const items=await desktop.pickFiles();if(items)ingest(await desktopItems(items))}else $("fileIn").click()}
-async function addFolder(){if(desktop){const r=await desktop.pickFolder();if(r){const f=store.get("folders",[]);if(!f.includes(r.folder)){f.push(r.folder);store.set("folders",f)}ingest(await desktopItems(r.items))}}else $("dirIn").click()}
-async function rescan(){if(!desktop)return;for(const f of store.get("folders",[])){const items=await desktop.scanFolder(f);if(items&&items.length)await ingest(await desktopItems(items))}}
-async function desktopItems(items){return Promise.all(items.map(async it=>({name:it.name,path:it.path,url:it.url,headBlob:AUDIO_RE.test(it.name)?new Blob([await desktop.readHead(it.path)]):null})))}
+async function addFiles(){if(desktop){const items=await desktop.pickFiles();if(items)ingest(items)}else $("fileIn").click()}
+async function addFolder(){if(desktop){const r=await desktop.pickFolder();if(r){const f=store.get("folders",[]);if(!f.includes(r.folder)){f.push(r.folder);store.set("folders",f)}ingest(r.items)}}else $("dirIn").click()}
+async function rescan(){if(!desktop)return;for(const f of store.get("folders",[])){const items=await desktop.scanFolder(f);if(items&&items.length)await ingest(items)}}
 $("fileIn").onchange=e=>{ingest(fromFileList(e.target.files));e.target.value=""};
 $("dirIn").onchange=e=>{ingest(fromFileList(e.target.files));e.target.value=""};
 let dragDepth=0;
@@ -614,12 +622,13 @@ const CATS=[
  ["playlists","Playlists","list","#7a3f39"],["recent","Recently Added","newbox","#a8622e"],["history","Recently Played","history","#86702c"],["top","Most Played","trend","#a13d5d"]];
 const FIELD={folders:"dir",albums:"album",artists:"artist",albumartists:"albumArtist",genres:"genre",years:"year",composers:"composer"};
 const catName=(c)=>(CATS.find(x=>x[0]===c)||[0,c])[1];
+const byName=new Intl.Collator(undefined,{sensitivity:"base",numeric:true}).compare,byNumber=new Intl.Collator(undefined,{numeric:true}).compare; // reused: far faster than localeCompare with options
 function groupBy(field,tracks=S.tracks){const m=new Map();for(const t of tracks){const k=t[field]||"Unknown";if(!m.has(k))m.set(k,[]);m.get(k).push(t)}
-  return [...m.entries()].sort((a,b)=>field==="year"?String(b[0]).localeCompare(String(a[0])):a[0].localeCompare(b[0],undefined,{sensitivity:"base",numeric:true}))}
-const SORTS={title:["Title",(a,b)=>a.title.localeCompare(b.title,undefined,{sensitivity:"base",numeric:true})],artist:["Artist",(a,b)=>a.artist.localeCompare(b.artist)||a.album.localeCompare(b.album)||(a.track-b.track)],album:["Album",(a,b)=>a.album.localeCompare(b.album)||(a.track-b.track)],year:["Year",(a,b)=>String(b.year).localeCompare(String(a.year))||a.album.localeCompare(b.album)||(a.track-b.track)],added:["Date added",(a,b)=>(S.stats[b.key]?.added||0)-(S.stats[a.key]?.added||0)],duration:["Duration",(a,b)=>b.duration-a.duration],file:["File name",(a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true})]};
+  return [...m.entries()].sort((a,b)=>field==="year"?String(b[0]).localeCompare(String(a[0])):byName(a[0],b[0]))}
+const SORTS={title:["Title",(a,b)=>byName(a.title,b.title)],artist:["Artist",(a,b)=>a.artist.localeCompare(b.artist)||a.album.localeCompare(b.album)||(a.track-b.track)],album:["Album",(a,b)=>a.album.localeCompare(b.album)||(a.track-b.track)],year:["Year",(a,b)=>String(b.year).localeCompare(String(a.year))||a.album.localeCompare(b.album)||(a.track-b.track)],added:["Date added",(a,b)=>(S.stats[b.key]?.added||0)-(S.stats[a.key]?.added||0)],duration:["Duration",(a,b)=>b.duration-a.duration],file:["File name",(a,b)=>byNumber(a.path,b.path)]};
 const sortList=(l)=>l.slice().sort(SORTS[S.sort]?.[1]||SORTS.title[1]);
-const trackOrder=(l)=>l.slice().sort((x,y)=>(x.track||999)-(y.track||999)||x.title.localeCompare(y.title,undefined,{numeric:true}));
-const catCount=(c)=>{if(c==="songs")return S.tracks.length;if(c==="playlists")return S.playlists.length;if(c==="tree")return treeChildren("").folders.length||"";if(FIELD[c])return groupBy(FIELD[c]).length;if(c==="history")return S.tracks.filter(t=>S.stats[t.key]?.last).length;if(c==="top")return S.tracks.filter(t=>S.stats[t.key]?.plays).length;if(c==="recent")return Math.min(100,S.tracks.length);return ""};
+const trackOrder=(l)=>l.slice().sort((x,y)=>(x.track||999)-(y.track||999)||byNumber(x.title,y.title));
+const catCount=(c)=>{if(c==="songs")return S.tracks.length;if(c==="playlists")return S.playlists.length;if(c==="tree")return treeChildren("").folders.length||"";if(FIELD[c])return new Set(S.tracks.map(t=>t[FIELD[c]]||"Unknown")).size;if(c==="history")return S.tracks.filter(t=>S.stats[t.key]?.last).length;if(c==="top")return S.tracks.filter(t=>S.stats[t.key]?.plays).length;if(c==="recent")return Math.min(100,S.tracks.length);return ""};
 function treeChildren(prefix){
   const folders=new Map(),tracks=[];
   for(const t of S.tracks){const d=t.dir;
@@ -628,7 +637,7 @@ function treeChildren(prefix){
       if(!folders.has(full))folders.set(full,[]);folders.get(full).push(t)}}
   // collapse single-child chains at root so absolute desktop paths don't start with C:/Users/...
   if(prefix===""&&folders.size===1&&!tracks.length){const [only]=folders.keys();if(!only)return {folders:[],tracks:[]};if(!only)return {folders:[],tracks:[]};const deeper=treeChildren(only);if(deeper.folders.length&&!deeper.tracks.length)return deeper}
-  return {folders:[...folders.entries()].sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true})),tracks:trackOrder(tracks)};
+  return {folders:[...folders.entries()].sort((a,b)=>byNumber(a[0],b[0])),tracks:trackOrder(tracks)};
 }
 function catTracks(cat,key){
   if(cat==="songs")return sortList(S.tracks);
