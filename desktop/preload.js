@@ -5,5 +5,6 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   scanFolder: (dir) => ipcRenderer.invoke("scan-folder", dir),
   readHead: (p) => ipcRenderer.invoke("read-head", p),
   readText: (p) => ipcRenderer.invoke("read-text", p),
+  trashPlaylist: (p) => ipcRenderer.invoke("trash-playlist", p),
   onMediaKey: (cb) => ipcRenderer.on("media-key", (_e, k) => cb(k))
 });

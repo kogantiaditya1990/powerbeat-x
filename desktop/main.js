@@ -1,6 +1,6 @@
 // Windows desktop shell for PowerBeat X. Loads the same index.html as the web version
 // and gives it native file/folder access through preload.js.
-const { app, BrowserWindow, ipcMain, dialog, globalShortcut, Menu } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, globalShortcut, Menu, shell } = require("electron");
 const path = require("path");
 const fs = require("fs/promises");
 const { pathToFileURL } = require("url");
@@ -83,6 +83,14 @@ ipcMain.handle("read-head", async (_e, p) => {
 ipcMain.handle("read-text", async (_e, p) => {
   const b = await fs.readFile(p);
   try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { return new TextDecoder("windows-1252").decode(b); } // older .m3u and .lrc files
+});
+
+// Moves a playlist file to the Recycle Bin. Playlist files only, never music.
+ipcMain.handle("trash-playlist", async (_e, p) => {
+  if (!path.isAbsolute(p) || !/\.m3u8?$/i.test(p)) throw new Error("Not a playlist file");
+  try { await fs.access(p); } catch (e) { if (e.code === "ENOENT") return "missing"; throw e; }
+  await shell.trashItem(path.normalize(p));
+  return "deleted";
 });
 
 app.whenReady().then(() => {

@@ -247,6 +247,12 @@ select{background:#2a2a2c;border:0;border-radius:12px;padding:10px 14px;font-siz
 #modal h4{margin:0;font-size:22px;font-weight:700}
 #modal input,#modal textarea{background:#0f0f10;border:1px solid #3a3a3e;border-radius:14px;padding:12px 14px;outline:0;user-select:text;font-size:15px}
 #modal textarea{height:180px;resize:vertical;font:13px/1.4 ui-monospace,Consolas,monospace}
+#modal p{margin:0;color:var(--muted);line-height:1.45}
+#modalBody{display:grid;gap:10px}
+#modal .opt{display:grid;grid-template-columns:22px 1fr;gap:12px;align-items:start;padding:14px;border:1px solid #3a3a3e;border-radius:16px;cursor:pointer}
+#modal .opt:has(input:checked){border-color:var(--accent);background:#ffffff0a}
+#modal .opt input{width:18px;height:18px;margin:2px 0 0;padding:0;accent-color:var(--accent)}
+#modal .opt small{display:block;color:var(--muted);font-size:13.5px;margin-top:3px;overflow-wrap:anywhere}
 #modal .acts{display:flex;justify-content:flex-end;gap:8px}
 #toast{position:fixed;left:50%;top:22px;transform:translateX(-50%);background:#fff;color:#000;padding:11px 20px;border-radius:999px;font-weight:600;z-index:70;transition:opacity .3s;max-width:90vw}
 .drop-hint{position:fixed;inset:12px;border-radius:30px;background:#000c;display:grid;place-items:center;z-index:50;font-size:30px;font-weight:700;border:3px dashed var(--accent);pointer-events:none}
@@ -324,7 +330,7 @@ select{background:#2a2a2c;border:0;border-radius:12px;padding:10px 14px;font-siz
 <input type="file" id="fileIn" accept="audio/*,.lrc,.m3u,.m3u8,.flac,.m4a,.opus,.ogg" multiple hidden>
 <input type="file" id="dirIn" webkitdirectory multiple hidden>
 <div id="menu" class="hidden" role="menu"></div>
-<div id="modal" class="hidden"><form id="modalForm"><h4 id="modalTitle"></h4><input id="modalInput" autocomplete="off"><textarea id="modalText" class="hidden" spellcheck="false"></textarea><div class="acts"><button type="button" class="btn" id="modalCancel">Cancel</button><button class="btn pri" id="modalOk">Save</button></div></form></div>
+<div id="modal" class="hidden"><form id="modalForm"><h4 id="modalTitle"></h4><input id="modalInput" autocomplete="off"><textarea id="modalText" class="hidden" spellcheck="false"></textarea><div id="modalBody" class="hidden"></div><div class="acts"><button type="button" class="btn" id="modalCancel">Cancel</button><button class="btn pri" id="modalOk">Save</button></div></form></div>
 <div id="toast" class="hidden"></div>
 <div id="dropHint" class="drop-hint hidden">Drop music to add it</div>
 
@@ -364,6 +370,8 @@ const P={
  addFolder:"M20 6h-8l-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm-1 8h-3v3h-2v-3h-3v-2h3V9h2v3h3z",
  queueAdd:"M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm14-4v3h-3v2h3v3h2v-3h3v-2h-3v-3z",
  del:"M6 19c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z",
+ hide:"M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z",
+ show:"M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z",
  edit:"M3 17.2V21h3.8L17.8 9.9l-3.7-3.7zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7z",
  save:"M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zm3-10H5V5h10z",
  sort:"M3 18h6v-2H3zM3 6v2h18V6zm0 7h12v-2H3z",
@@ -414,7 +422,7 @@ const S={
   sort:store.get("sort","title"),search:{q:"",cat:"all"},sel:null,sleepAt:0
 };
 const saveSettings=()=>store.set("settings",S.settings);
-const savePlaylists=()=>store.set("playlists",S.playlists);
+const savePlaylists=()=>store.set("playlists",S.playlists),shownPlaylists=()=>S.playlists.filter(p=>!p.hidden);
 let statsTimer=0;const saveStats=()=>{clearTimeout(statsTimer);statsTimer=setTimeout(()=>store.set("stats",S.stats),800)};
 let nextId=1;
 
@@ -681,7 +689,7 @@ function groupBy(field,tracks=S.tracks){const m=new Map();for(const t of tracks)
 const SORTS={title:["Title",(a,b)=>byName(a.title,b.title)],artist:["Artist",(a,b)=>a.artist.localeCompare(b.artist)||a.album.localeCompare(b.album)||(a.track-b.track)],album:["Album",(a,b)=>a.album.localeCompare(b.album)||(a.track-b.track)],year:["Year",(a,b)=>String(b.year).localeCompare(String(a.year))||a.album.localeCompare(b.album)||(a.track-b.track)],added:["Date added",(a,b)=>(S.stats[b.key]?.added||0)-(S.stats[a.key]?.added||0)],duration:["Duration",(a,b)=>b.duration-a.duration],file:["File name",(a,b)=>byNumber(a.path,b.path)]};
 const sortList=(l)=>l.slice().sort(SORTS[S.sort]?.[1]||SORTS.title[1]);
 const trackOrder=(l)=>l.slice().sort((x,y)=>(x.track||999)-(y.track||999)||byNumber(x.title,y.title));
-const catCount=(c)=>{if(c==="songs")return S.tracks.length;if(c==="playlists")return S.playlists.length;if(c==="tree")return treeChildren("").folders.length||"";if(FIELD[c])return new Set(S.tracks.map(t=>t[FIELD[c]]||"Unknown")).size;if(c==="history")return S.tracks.filter(t=>S.stats[t.key]?.last).length;if(c==="top")return S.tracks.filter(t=>S.stats[t.key]?.plays).length;if(c==="recent")return Math.min(100,S.tracks.length);return ""};
+const catCount=(c)=>{if(c==="songs")return S.tracks.length;if(c==="playlists")return shownPlaylists().length;if(c==="tree")return treeChildren("").folders.length||"";if(FIELD[c])return new Set(S.tracks.map(t=>t[FIELD[c]]||"Unknown")).size;if(c==="history")return S.tracks.filter(t=>S.stats[t.key]?.last).length;if(c==="top")return S.tracks.filter(t=>S.stats[t.key]?.plays).length;if(c==="recent")return Math.min(100,S.tracks.length);return ""};
 function treeChildren(prefix){
   const folders=new Map(),tracks=[];
   for(const t of S.tracks){const d=t.dir;
@@ -780,7 +788,7 @@ function renderCat(P,r){
     P.innerHTML=`<div class="wrap">${headerHtml(title,{back:true,sub})}${actionPills(list,title)}<div id="tl"></div></div>`;
     bindActions(P,list,title);
     bindHeader(P,()=>{const items=[];if(["songs"].includes(cat)||(key!=null&&!["albums","folders"].includes(cat)))items.push(...sortMenuItems());
-      if(pl)items.push(["edit","Rename playlist",()=>ask("Rename playlist",pl.name,n=>{pl.name=n;savePlaylists();render()})],["del","Delete playlist",()=>{S.playlists=S.playlists.filter(p=>p!==pl);savePlaylists();back()}]);
+      if(pl)items.push(...playlistItems(pl,back));
       items.push(["playlist","Add all to playlist…",()=>playlistMenu(P.querySelector('[data-act="more"]'),list)],["queueAdd","Add all to queue",()=>{enqueue(list)}]);return items});
     trackRows($("tl"),list,{label:title,playlist:pl});
     if(!list.length)$("tl").innerHTML=`<div class="empty">${cat==="history"?"Nothing played yet.":cat==="top"?"Play some music and your most played tracks show up here.":pl?"This playlist is empty. Use the ⋮ menu on any song to add it.":"No music yet. Add files or a folder from the Library menu."}</div>`;
@@ -789,11 +797,13 @@ function renderCat(P,r){
   // group lists
   const title=catName(cat);
   if(cat==="playlists"){
-    P.innerHTML=`<div class="wrap">${headerHtml(title,{back:true,sub:`${S.playlists.length} playlists`})}<div class="pills" style="margin:0 0 16px"><button class="opill" data-act="new">${icon("add")}New playlist</button></div><div id="gl"></div></div>`;
+    const shown=shownPlaylists(),hid=S.playlists.length-shown.length;if(!hid)S.showHidden=false;
+    P.innerHTML=`<div class="wrap">${headerHtml(title,{back:true,sub:`${shown.length} playlist${shown.length===1?"":"s"}${hid?` · ${hid} hidden`:""}`})}<div class="pills" style="margin:0 0 16px"><button class="opill" data-act="new">${icon("add")}New playlist</button>${hid?`<button class="opill" data-act="hidden" aria-pressed="${!!S.showHidden}">${icon(S.showHidden?"hide":"show")}${S.showHidden?"Don't show hidden":`Show hidden (${hid})`}</button>`:""}</div><div id="gl"></div></div>`;
     bindHeader(P,()=>[["add","New playlist",()=>newPlaylist()]]);P.querySelector('[data-act="new"]').onclick=()=>newPlaylist();
-    const m=tracksByKey(),gs=S.playlists.map(p=>{const ts=playlistTracks(p,m);return {key:p.id,name:p.name,sub:`${p.keys.length} tracks${p.missing?` · ${p.missing} not found`:""}`,tracks:ts,icon:"list"}});
+    if(hid)P.querySelector('[data-act="hidden"]').onclick=()=>{S.showHidden=!S.showHidden;render()};
+    const m=tracksByKey(),gs=(S.showHidden?S.playlists:shown).map(p=>{const ts=playlistTracks(p,m);return {key:p.id,pl:p,name:p.name,sub:`${p.hidden?"Hidden · ":""}${p.keys.length} tracks${p.missing?` · ${p.missing} not found`:""}`,tracks:ts,icon:"list"}});
     groupRows($("gl"),gs,g=>go({page:"cat",cat:"playlists",key:g.key}));
-    if(!gs.length)$("gl").innerHTML=`<div class="empty">No playlists yet. Create one, or use the ⋮ menu on any song.</div>`;return;
+    if(!gs.length)$("gl").innerHTML=`<div class="empty">${hid?"All your playlists are hidden.":"No playlists yet. Create one, or use the ⋮ menu on any song."}</div>`;return;
   }
   const groups=groupBy(FIELD[cat]);
   P.innerHTML=`<div class="wrap">${headerHtml(title,{back:true,sub:`${groups.length} ${title.toLowerCase()}`})}<div id="gl"></div></div>`;
@@ -819,7 +829,31 @@ function groupGrid(L,groups,open){
     c.onclick=()=>open(g);c.onkeydown=e=>{if(e.key==="Enter")open(g)};c.oncontextmenu=e=>{e.preventDefault();groupMenu(c,g)};grid.appendChild(c)}
   L.appendChild(grid);
 }
-function groupMenu(anchor,g){const list=trackOrder(g.tracks);showMenu(anchor,[["play","Play",()=>setQueue(list,0,g.name)],["shuffle","Shuffle",()=>{S.shuffle=true;store.set("shuffle",true);updateModes();setQueue(list,Math.floor(Math.random()*list.length),g.name)}],["queueAdd","Add to queue",()=>enqueue(list)],["playlist","Add to playlist…",()=>playlistMenu(anchor,list)]])}
+function groupMenu(anchor,g){const list=trackOrder(g.tracks);showMenu(anchor,[["play","Play",()=>setQueue(list,0,g.name)],["shuffle","Shuffle",()=>{S.shuffle=true;store.set("shuffle",true);updateModes();setQueue(list,Math.floor(Math.random()*list.length),g.name)}],["queueAdd","Add to queue",()=>enqueue(list)],["playlist","Add to playlist…",()=>playlistMenu(anchor,list)],...(g.pl?playlistItems(g.pl,render):[])])}
+// Menu entries that manage one playlist. after: where to go once it is hidden or removed.
+function playlistItems(pl,after){return [
+  ["edit","Rename playlist",()=>ask("Rename playlist",pl.name,n=>{pl.name=n;savePlaylists();render()})],
+  pl.hidden?["show","Unhide playlist",()=>{delete pl.hidden;savePlaylists();toast(`${pl.name} is visible again`);render()}]
+    :["hide","Hide playlist",()=>{pl.hidden=true;savePlaylists();toast(`${pl.name} is hidden. Use Show hidden to see it.`);after()}],
+  ["del","Remove playlist…",()=>removePlaylist(pl,after)]]}
+// Removing keeps the songs. A playlist that came from a file can also have that file moved to the Recycle Bin.
+function removePlaylist(pl,after){
+  const file=desktop&&pl.src,opt=(v,t,s)=>`<label class="opt"><input type="radio" name="rm" value="${v}"${v==="app"?" checked":""}><span><b>${t}</b><small>${s}</small></span></label>`;
+  $("modalTitle").textContent=`Remove "${pl.name}"?`;$("modalInput").classList.add("hidden");$("modalText").classList.add("hidden");
+  const B=$("modalBody"),ok=$("modalOk");B.classList.remove("hidden");
+  B.innerHTML=file?opt("app","Only from PowerBeat X","The playlist file stays on your PC, so you can add it again later.")+opt("disk","From PowerBeat X and from storage",`Also moves this file to the Recycle Bin:<br>${esc(pl.src)}`)+`<p>Your songs are not deleted either way.</p>`
+    :`<p>This playlist is only in PowerBeat X, so there is no file to delete. Your songs are not deleted.</p>`;
+  const disk=()=>!!B.querySelector('input[value="disk"]:checked'),label=()=>{ok.textContent=disk()?"Remove and delete file":"Remove"};label();B.onchange=label;
+  $("modal").classList.remove("hidden");(B.querySelector("input")||ok).focus();
+  $("modalCancel").onclick=()=>$("modal").classList.add("hidden");
+  $("modalForm").onsubmit=async e=>{e.preventDefault();if(ok.disabled)return;let res="";
+    if(disk()){ok.disabled=true;ok.textContent="Removing…";try{res=await desktop.trashPlaylist(pl.src)}catch{res="failed"}ok.disabled=false}
+    $("modal").classList.add("hidden");
+    if(res==="failed"){toast("The file couldn't be deleted, so the playlist was kept. It may be open in another app.");return}
+    S.playlists=S.playlists.filter(p=>p!==pl);savePlaylists();
+    if(res==="deleted")store.set("playlistFiles",store.get("playlistFiles",[]).filter(f=>f!==pl.src)); // a new file with this name may be imported later
+    toast(res==="deleted"?`Removed ${pl.name} and moved its file to the Recycle Bin`:res==="missing"?`Removed ${pl.name}. Its file was not found on this PC.`:`Removed ${pl.name} from PowerBeat X`);after()};
+}
 
 const ROW_LIMIT=500;
 function trackRows(L,list,opt={}){
@@ -915,7 +949,7 @@ function trackMenu(anchor,t,opt={}){
   showMenu(anchor,items);
 }
 function playlistMenu(anchor,tracks,after){
-  const items=S.playlists.map(p=>["list",p.name,()=>{let n=0;for(const t of tracks)if(!p.keys.includes(t.key)){p.keys.push(t.key);n++}savePlaylists();toast(`Added ${n} to ${p.name}`);after&&after()}]);
+  const items=shownPlaylists().map(p=>["list",p.name,()=>{let n=0;for(const t of tracks)if(!p.keys.includes(t.key)){p.keys.push(t.key);n++}savePlaylists();toast(`Added ${n} to ${p.name}`);after&&after()}]);
   items.push(["add","New playlist…",()=>newPlaylist(tracks,after)]);
   setTimeout(()=>showMenu(anchor,items),0);
 }
@@ -932,7 +966,7 @@ addEventListener("pointerdown",e=>{if(!e.target.closest("#menu"))hideMenu()});
 $("menu").addEventListener("keydown",e=>{const bs=[...$("menu").querySelectorAll("button")],i=bs.indexOf(document.activeElement);if(e.key==="ArrowDown"){e.preventDefault();bs[(i+1)%bs.length].focus()}else if(e.key==="ArrowUp"){e.preventDefault();bs[(i-1+bs.length)%bs.length].focus()}});
 function ask(title,value,cb,{multiline=false,ok="Save",readonly=false}={}){
   $("modalTitle").textContent=title;const inp=$("modalInput"),ta=$("modalText");
-  inp.classList.toggle("hidden",multiline);ta.classList.toggle("hidden",!multiline);
+  $("modalBody").classList.add("hidden");inp.classList.toggle("hidden",multiline);ta.classList.toggle("hidden",!multiline);
   const f=multiline?ta:inp;f.value=value;f.readOnly=readonly;$("modalOk").textContent=ok;$("modal").classList.remove("hidden");f.focus();f.select();
   $("modalForm").onsubmit=e=>{e.preventDefault();const v=f.value.trim();if(!v&&!readonly)return;if(cb(v)!==false)$("modal").classList.add("hidden")};
   $("modalCancel").onclick=()=>$("modal").classList.add("hidden");
