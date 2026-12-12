@@ -107,7 +107,7 @@ function createEdge({ win, options, getRest, setRest, onChange }) {
   function start() {
     if (active || !opt.side) return;
     active = true; out = true; pos = 1; entered = false; awaySince = 0;
-    win.setAlwaysOnTop(true);
+    win.setAlwaysOnTop(true, "pop-up-menu"); // the default level sits just below the taskbar, so it fails when another app (a dock) moved that
     win.setMinimizable(false); // it hides at the edge instead
     place(1);
     poll = setInterval(check, POLL);

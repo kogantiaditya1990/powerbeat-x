@@ -72,16 +72,26 @@
 }
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{background:var(--scene) var(--bg);color:var(--text);font:500 15px/1.4 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased;user-select:none}
+body{background:var(--scene) var(--bg);color:var(--text);font:500 calc(15px*var(--ts))/1.4 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased;user-select:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{background:none;border:0;cursor:pointer;padding:0}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 svg{width:24px;height:24px;fill:currentColor;flex:none}
 .hidden{display:none!important}
 
+:root{--ts:1;--bgb:1;--bgs:1;--bgl:1}
+/* A setting found with the settings search */
+@keyframes found{0%,60%{background:color-mix(in srgb,var(--accent) 26%,transparent)}to{background:transparent}}
+.setrow.found{animation:found 2.2s ease-out}
+#eqViz{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.bgs{display:grid;grid-template-columns:auto minmax(80px,240px) 3.2em;gap:10px 14px;align-items:center}
+.bgs label{white-space:nowrap}
+#setList .ic{flex-shrink:0}
+#setList small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.bgs b{font-variant-numeric:tabular-nums;text-align:right}
 /* Background: blurred album art */
 .artbg{position:absolute;inset:0;overflow:hidden;z-index:0;pointer-events:none;transition:opacity .5s}
-.artbg i{position:absolute;inset:-25%;background-size:cover;background-position:center;filter:blur(90px) saturate(1.5);opacity:var(--bgo,.8);transition:background .8s}
+.artbg i{position:absolute;inset:-25%;background-size:cover;background-position:center;filter:blur(calc(90px*var(--bgb))) saturate(calc(1.5*var(--bgs))) brightness(var(--bgl));opacity:var(--bgo,.8);transition:background .8s}
 .artbg::after{content:"";position:absolute;inset:0;background:var(--veil)}
 body[data-page="eq"] #bg{opacity:0}
 body.bg-black #bg{opacity:0}
@@ -93,8 +103,8 @@ body.bg-black #bg{opacity:0}
 
 /* Page header */
 .ph{display:flex;align-items:center;gap:14px;margin:6px 0 18px}
-.ph h1{font-size:34px;font-weight:700;margin:0;letter-spacing:.2px;text-wrap:balance;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ph .sub{color:var(--soft);opacity:.75;font-size:14px;margin-top:2px}
+.ph h1{font-size:calc(34px*var(--ts));font-weight:700;margin:0;letter-spacing:.2px;text-wrap:balance;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ph .sub{color:var(--soft);opacity:.75;font-size:calc(14px*var(--ts));margin-top:2px}
 .ph .grow{flex:1}
 .circ{width:52px;height:52px;border-radius:50%;border:2px solid rgb(var(--fg)/25%);display:grid;place-items:center;color:var(--text);flex:none}
 .circ:hover{background:rgb(var(--fg)/8%)}
@@ -103,22 +113,22 @@ body.bg-black #bg{opacity:0}
 
 /* Pills */
 .pills{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.chip{height:46px;padding:0 22px;border-radius:var(--pill);background:var(--chip);font-weight:600;font-size:16px;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.chip{height:46px;padding:0 22px;border-radius:var(--pill);background:var(--chip);font-weight:600;font-size:calc(16px*var(--ts));display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
 .chip:hover{background:var(--chip-h)}
 .chip.on{background:var(--pri);color:var(--pri-ink)}
 .chiprow{display:flex;gap:9px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
-.opill{height:58px;min-width:96px;padding:0 24px;border-radius:var(--pill);border:2px solid rgb(var(--fg)/19%);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:16px;color:var(--text);background:#0000}
+.opill{height:58px;min-width:96px;padding:0 24px;border-radius:var(--pill);border:2px solid rgb(var(--fg)/19%);display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:calc(16px*var(--ts));color:var(--text);background:#0000}
 .opill:hover{background:rgb(var(--fg)/7%)}
 .opill[disabled]{opacity:.35;pointer-events:none}
 .opill svg{width:26px;height:26px}
-.tog{height:56px;min-width:120px;padding:0 24px;border-radius:var(--pill);font-weight:600;font-size:17px;border:2px solid var(--edge);color:var(--soft);background:#0000}
+.tog{height:56px;min-width:120px;padding:0 24px;border-radius:var(--pill);font-weight:600;font-size:calc(17px*var(--ts));border:2px solid var(--edge);color:var(--soft);background:#0000}
 .tog[aria-pressed="true"]{background:var(--thumb);border-color:var(--tog-on,var(--thumb));color:var(--text)}
 .tog:hover{border-color:var(--dim)}
 
 /* Search */
 .searchbar{display:flex;align-items:center;gap:14px;height:78px;border-radius:var(--pill);background:var(--search);padding:0 26px}
 .searchbar svg{width:30px;height:30px}
-.searchbar input{flex:1;background:none;border:0;outline:0;font-size:24px;font-weight:500;min-width:0;user-select:text}
+.searchbar input{flex:1;background:none;border:0;outline:0;font-size:calc(24px*var(--ts));font-weight:500;min-width:0;user-select:text}
 .searchbar input::placeholder{color:rgb(var(--fg)/60%)}
 
 /* Library home list */
@@ -126,10 +136,10 @@ body.bg-black #bg{opacity:0}
 .libitem:hover{background:rgb(var(--fg)/6%)}
 .libitem .ic{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:none;box-shadow:inset 0 0 0 100px #0000}
 .libitem .ic svg{width:30px;height:30px;opacity:.95}
-.libitem .ic.years{font-size:11px;line-height:1;font-weight:700;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px}
-.libitem .ic.years b{font-size:19px}
-.libitem .name{font-size:22px;font-weight:600;flex:1}
-.libitem .cnt{color:rgb(var(--fg)/63%);font-size:15px;font-variant-numeric:tabular-nums}
+.libitem .ic.years{font-size:calc(11px*var(--ts));line-height:1;font-weight:700;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1px}
+.libitem .ic.years b{font-size:calc(19px*var(--ts))}
+.libitem .name{font-size:calc(22px*var(--ts));font-weight:600;flex:1}
+.libitem .cnt{color:rgb(var(--fg)/63%);font-size:calc(15px*var(--ts));font-variant-numeric:tabular-nums}
 
 /* Track rows */
 .row{display:grid;grid-template-columns:auto 58px minmax(0,1fr) auto 40px;align-items:center;gap:16px;padding:8px 10px;border-radius:16px;cursor:pointer;content-visibility:auto;contain-intrinsic-size:74px}
@@ -140,31 +150,31 @@ body.bg-black #bg{opacity:0}
 .chk span{width:26px;height:26px;border-radius:50%;border:2px solid rgb(var(--fg)/44%);display:grid;place-items:center}
 .row.sel .chk span{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .chk svg{width:18px;height:18px}
-.thumb{width:58px;height:58px;border-radius:13px;background:#2a2a2d center/cover;display:grid;place-items:center;font-weight:700;font-size:20px;color:#fff9;overflow:hidden}
+.thumb{width:58px;height:58px;border-radius:13px;background:#2a2a2d center/cover;display:grid;place-items:center;font-weight:700;font-size:calc(20px*var(--ts));color:#fff9;overflow:hidden}
 .thumb.round{border-radius:50%}
-.t1{font-weight:600;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.t2{color:rgb(var(--fg)/69%);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .dur{color:rgb(var(--fg)/56%);font-size:14px;font-variant-numeric:tabular-nums}
+.t1{font-weight:600;font-size:calc(17px*var(--ts));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2{color:rgb(var(--fg)/69%);font-size:calc(14px*var(--ts));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .dur{color:rgb(var(--fg)/56%);font-size:calc(14px*var(--ts));font-variant-numeric:tabular-nums}
 .row .more{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:rgb(var(--fg)/56%)}
 .row .more:hover{background:rgb(var(--fg)/9%);color:var(--text)}
-.secttl{font-size:14px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:rgb(var(--fg)/56%);margin:22px 10px 8px}
+.secttl{font-size:calc(14px*var(--ts));font-weight:700;letter-spacing:1px;text-transform:uppercase;color:rgb(var(--fg)/56%);margin:22px 10px 8px}
 
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:22px 18px}
 .card{cursor:pointer;min-width:0}
-.card .cover{aspect-ratio:1;border-radius:18px;background:#2a2a2d center/cover;display:grid;place-items:center;font-size:48px;font-weight:700;color:#fff8;box-shadow:0 12px 26px rgb(0 0 0/calc(var(--sh)*0.53));transition:transform .15s}
+.card .cover{aspect-ratio:1;border-radius:18px;background:#2a2a2d center/cover;display:grid;place-items:center;font-size:calc(48px*var(--ts));font-weight:700;color:#fff8;box-shadow:0 12px 26px rgb(0 0 0/calc(var(--sh)*0.53));transition:transform .15s}
 .card:hover .cover{transform:translateY(-3px)}
-.card .t1{margin-top:10px;font-size:16px}
+.card .t1{margin-top:10px;font-size:calc(16px*var(--ts))}
 
 .addcard{display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:var(--card);border-radius:24px;padding:20px 22px;margin-bottom:14px}
-.addcard p{margin:4px 0 0;color:rgb(var(--fg)/66%);font-size:14px;max-width:520px}
-.empty{color:rgb(var(--fg)/63%);text-align:center;padding:40px 10px;font-size:16px}
+.addcard p{margin:4px 0 0;color:rgb(var(--fg)/66%);font-size:calc(14px*var(--ts));max-width:520px}
+.empty{color:rgb(var(--fg)/63%);text-align:center;padding:40px 10px;font-size:calc(16px*var(--ts))}
 
 /* Dock */
 #dock{position:absolute;left:16px;right:16px;bottom:16px;max-width:820px;margin:0 auto;border-radius:var(--rdock);background:var(--dock);backdrop-filter:blur(20px);padding:16px 26px 10px;z-index:5;box-shadow:0 10px 40px rgb(0 0 0/calc(var(--sh)*0.60))}
 #mini{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:20px;align-items:center;cursor:pointer}
 #mini .thumb{width:64px;height:64px;border-radius:15px}
-#mini .t1{font-size:18px}
-#mini .t2{color:var(--text);font-weight:600;font-size:15px}
+#mini .t1{font-size:calc(18px*var(--ts))}
+#mini .t2{color:var(--text);font-weight:600;font-size:calc(15px*var(--ts))}
 .mplay{width:56px;height:56px;display:grid;place-items:center;border-radius:50%}
 .mplay:hover{background:rgb(var(--fg)/8%)}
 .mplay svg{width:36px;height:36px}
@@ -177,27 +187,27 @@ body.bg-black #bg{opacity:0}
 .nbtn:hover{color:var(--soft)}
 
 #selbar{position:absolute;left:16px;right:16px;bottom:206px;max-width:820px;margin:0 auto;z-index:6;display:flex;gap:10px;align-items:center;background:var(--selbar);border-radius:var(--pill);padding:10px 12px 10px 24px;box-shadow:0 10px 30px rgb(0 0 0/calc(var(--sh)*0.60));flex-wrap:wrap}
-#selbar b{flex:1;font-size:16px}
+#selbar b{flex:1;font-size:calc(16px*var(--ts))}
 #selbar .chip{height:42px;background:var(--btn-h)}
 
 /* Player */
 #player{position:relative;display:flex;flex-direction:column;gap:14px;padding:22px 26px 24px;overflow:auto;min-height:0;background:var(--panel);border-left:1px solid rgb(var(--fg)/7%)}
 #player>*:not(.artbg){position:relative;z-index:1}
 .ptop{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.ptop span{font-size:13px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:rgb(var(--fg)/63%);text-align:center;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptop span{font-size:calc(13px*var(--ts));font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:rgb(var(--fg)/63%);text-align:center;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pClose{visibility:hidden}
 body:not(.desk) #pCompact,body:not(.compact) #pEdge{display:none}
 #pEdge.on{color:var(--accent-t)}
 #artWrap{position:relative;width:100%;max-width:420px;aspect-ratio:1;margin:4px auto 0}
-#art{width:100%;height:100%;border-radius:26px;background:#2a2a2d center/cover;box-shadow:0 24px 60px rgb(0 0 0/calc(var(--sh)*0.80));display:grid;place-items:center;font-size:110px;font-weight:700;color:#fff7}
-#lyrics{position:absolute;inset:0;border-radius:26px;background:#000c;backdrop-filter:blur(10px);overflow:auto;padding:26px 20px;text-align:center;font-size:18px;font-weight:600;line-height:1.75;color:#ffffff80;scroll-behavior:smooth}
+#art{width:100%;height:100%;border-radius:26px;background:#2a2a2d center/cover;box-shadow:0 24px 60px rgb(0 0 0/calc(var(--sh)*0.80));display:grid;place-items:center;font-size:calc(110px*var(--ts));font-weight:700;color:#fff7}
+#lyrics{position:absolute;inset:0;border-radius:26px;background:#000c;backdrop-filter:blur(10px);overflow:auto;padding:26px 20px;text-align:center;font-size:calc(18px*var(--ts));font-weight:600;line-height:1.75;color:#ffffff80;scroll-behavior:smooth}
 #lyrics p{margin:0 0 6px}
-#lyrics p.cur{color:#fff;font-size:21px}
+#lyrics p.cur{color:#fff;font-size:calc(21px*var(--ts))}
 .pmeta{min-width:0}
-#pTitle{font-size:28px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pTitle{font-size:calc(28px*var(--ts));font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pSub{font-weight:600;color:rgb(var(--fg)/78%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #viz{width:100%;height:54px;display:block}
-.ptimes{display:flex;justify-content:space-between;font-size:13px;color:rgb(var(--fg)/63%);font-variant-numeric:tabular-nums;margin:-6px 8px 0}
+.ptimes{display:flex;justify-content:space-between;font-size:calc(13px*var(--ts));color:rgb(var(--fg)/63%);font-variant-numeric:tabular-nums;margin:-6px 8px 0}
 .pctl{display:flex;align-items:center;justify-content:space-between}
 .pctl .ib svg{width:34px;height:34px}
 .ib{width:56px;height:56px;display:grid;place-items:center;border-radius:50%;color:var(--text)}
@@ -210,7 +220,7 @@ body:not(.desk) #pCompact,body:not(.compact) #pEdge{display:none}
 .psub .ib svg{width:26px;height:26px}
 .vol{display:flex;align-items:center;gap:8px;color:rgb(var(--fg)/63%);flex:1;max-width:170px}
 .badge{position:relative}
-.badge[data-n]::after{content:attr(data-n);position:absolute;top:9px;right:8px;font-size:10px;font-weight:800;color:var(--accent-t)}
+.badge[data-n]::after{content:attr(data-n);position:absolute;top:9px;right:8px;font-size:calc(10px*var(--ts));font-weight:800;color:var(--accent-t)}
 
 input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;height:24px;cursor:pointer;width:100%}
 input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--range) var(--p,0%),rgb(var(--fg)/16%) var(--p,0%))}
@@ -229,8 +239,8 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radiu
 .bands{display:flex;gap:2px;overflow-x:auto;padding:26px 0 14px;flex:1;scrollbar-width:thin}
 .band{display:flex;flex-direction:column;align-items:center;min-width:76px;flex:1}
 .blabel{text-align:center;margin-top:14px;font-variant-numeric:tabular-nums}
-.blabel b{display:block;font-size:17px;font-weight:600}
-.blabel span{color:rgb(var(--fg)/63%);font-size:15px}
+.blabel b{display:block;font-size:calc(17px*var(--ts));font-weight:600}
+.blabel span{color:rgb(var(--fg)/63%);font-size:calc(15px*var(--ts))}
 .vs{--th:118px;--tw:58px;position:relative;height:clamp(300px,52vh,600px);width:var(--tw);cursor:ns-resize;touch-action:none;outline-offset:6px}
 .vs .trk{position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--edge);transform:translateX(-50%)}
 .vs .tk i{position:absolute;left:-18px;right:-18px;height:2px}
@@ -243,31 +253,31 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radiu
 .vs:active .th{filter:brightness(1.15)}
 .vs.off .fill{background:#555;box-shadow:none}
 #curve{display:block;width:100%;height:124px;border-radius:30px;background:var(--ctl);margin-top:8px}
-.status{display:block;width:max-content;margin:16px auto;padding:7px 18px;border-radius:var(--pill);background:var(--tile);font-weight:600;font-size:15px;letter-spacing:.4px}
+.status{display:block;width:max-content;margin:16px auto;padding:7px 18px;border-radius:var(--pill);background:var(--tile);font-weight:600;font-size:calc(15px*var(--ts));letter-spacing:.4px}
 .eqctl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px 26px;align-items:start}
 .eqctl .togs{display:flex;flex-direction:column;gap:14px}
 .eqctl .topline{display:flex;gap:14px;align-items:center;justify-content:center}
-.presetpill{height:68px;min-width:min(310px,100%);padding:0 26px;border-radius:var(--pill);border:2px solid rgb(var(--fg)/82%);font-weight:600;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.presetpill{height:68px;min-width:min(310px,100%);padding:0 26px;border-radius:var(--pill);border:2px solid rgb(var(--fg)/82%);font-weight:600;font-size:calc(18px*var(--ts));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .presetpill:hover{background:rgb(var(--fg)/7%)}
 .tonerow{display:flex;justify-content:space-around;gap:20px;flex-wrap:wrap;margin-top:18px}
 .tonek{display:flex;align-items:center;gap:26px}
-.tonek .lbl b{display:block;font-size:18px;font-weight:600}
-.tonek .lbl span{color:rgb(var(--fg)/63%);font-size:17px}
+.tonek .lbl b{display:block;font-size:calc(18px*var(--ts));font-weight:600}
+.tonek .lbl span{color:rgb(var(--fg)/63%);font-size:calc(17px*var(--ts))}
 .knob{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
 .kdial{width:var(--ks,160px);height:var(--ks,160px);cursor:grab;touch-action:none;border-radius:50%;outline-offset:6px}
 .kdial svg{width:100%;height:100%;overflow:visible}
 .kbody{fill:var(--thumb);stroke:var(--edge);stroke-width:1.2}
 .kmark{fill:var(--grip)}
 .karc{fill:none;stroke:var(--accent);stroke-width:4.5;stroke-linecap:round;filter:drop-shadow(0 0 4px var(--accent))}
-.knob b{font-size:18px;font-weight:600}
-.knob .kv{color:rgb(var(--fg)/63%);font-size:16px;font-variant-numeric:tabular-nums;margin-top:-4px}
+.knob b{font-size:calc(18px*var(--ts));font-weight:600}
+.knob .kv{color:rgb(var(--fg)/63%);font-size:calc(16px*var(--ts));font-variant-numeric:tabular-nums;margin-top:-4px}
 .dimmed{opacity:.3}
 .dimmed .tog,.dimmed .opill{opacity:1}
 .knobgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px 10px;justify-items:center;margin:20px 0}
 .tonegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));justify-items:center;gap:20px;margin:14px 0 24px}
 .lineup{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0}
 .stepper{display:flex;flex-direction:column;gap:10px}
-.stepper button{width:100px;height:64px;border-radius:var(--pill);background:var(--well);font-size:22px;font-weight:700}
+.stepper button{width:100px;height:64px;border-radius:var(--pill);background:var(--well);font-size:calc(22px*var(--ts));font-weight:700}
 .stepper button[disabled]{opacity:.3}
 
 /* Settings */
@@ -276,20 +286,21 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radiu
 .sitem:hover{background:rgb(var(--fg)/6%)}
 .sitem .ic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center}
 .sitem .ic svg{width:26px;height:26px}
-.sitem b{display:block;font-size:18px;font-weight:600}
-.sitem small{display:block;color:rgb(var(--fg)/63%);font-size:14px}
+.sitem b{display:block;font-size:calc(18px*var(--ts));font-weight:600}
+.sitem small{display:block;color:rgb(var(--fg)/63%);font-size:calc(14px*var(--ts))}
 .setrow{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:16px 18px;border-top:1px solid rgb(var(--fg)/8%);flex-wrap:wrap}
 .setrow:first-child{border-top:0}
-.setrow small{display:block;color:rgb(var(--fg)/63%);font-size:14px;max-width:560px}
+.setrow>div{min-width:0;overflow-wrap:anywhere}
+.setrow small{display:block;color:rgb(var(--fg)/63%);font-size:calc(14px*var(--ts));max-width:560px}
 .swatches{display:flex;gap:12px;flex-wrap:wrap}
 .swatch{width:42px;height:42px;border-radius:50%;border:3px solid transparent}
 .swatch[aria-pressed="true"]{border-color:var(--text)}
-select{background:var(--ctl);border:0;border-radius:12px;padding:10px 14px;font-size:15px}
+select{background:var(--ctl);border:0;border-radius:12px;padding:10px 14px;font-size:calc(15px*var(--ts))}
 .btn{height:44px;padding:0 20px;border-radius:var(--pill);font-weight:600;background:var(--btn)}
 .btn:hover{background:var(--btn-h)}
 .btn.pri{background:var(--pri);color:var(--pri-ink)}
-.kbd{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:14px;color:rgb(var(--fg)/75%)}
-.kbd kbd{font:600 13px var(--font);background:var(--ctl);border-radius:6px;padding:2px 8px;color:var(--text);justify-self:start}
+.kbd{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:calc(14px*var(--ts));color:rgb(var(--fg)/75%)}
+.kbd kbd{font:600 calc(13px*var(--ts)) var(--font);background:var(--ctl);border-radius:6px;padding:2px 8px;color:var(--text);justify-self:start}
 
 /* Menu, modal, toast */
 #menu{position:fixed;z-index:40;background:var(--menu);border-radius:18px;padding:6px;min-width:230px;max-height:70vh;overflow:auto;box-shadow:0 18px 50px rgb(0 0 0/calc(var(--sh)*0.87))}
@@ -300,23 +311,23 @@ select{background:var(--ctl);border:0;border-radius:12px;padding:10px 14px;font-
 #menu .cur svg{color:var(--accent-t)}
 #modal{position:fixed;inset:0;background:#000b;display:grid;place-items:center;z-index:60}
 #modal form{background:var(--modal);border-radius:26px;padding:24px;width:min(440px,92vw);display:grid;gap:14px}
-#modal h4{margin:0;font-size:22px;font-weight:700}
-#modal input,#modal textarea{background:var(--field);border:1px solid var(--line);border-radius:14px;padding:12px 14px;outline:0;user-select:text;font-size:15px}
-#modal textarea{height:180px;resize:vertical;font:13px/1.4 ui-monospace,Consolas,monospace}
+#modal h4{margin:0;font-size:calc(22px*var(--ts));font-weight:700}
+#modal input,#modal textarea{background:var(--field);border:1px solid var(--line);border-radius:14px;padding:12px 14px;outline:0;user-select:text;font-size:calc(15px*var(--ts))}
+#modal textarea{height:180px;resize:vertical;font:calc(13px*var(--ts))/1.4 ui-monospace,Consolas,monospace}
 #modal p{margin:0;color:var(--muted);line-height:1.45}
 #picker{position:fixed;inset:0;background:#0009;display:grid;place-items:center;z-index:35}
 #picker .box{background:var(--modal);border-radius:26px;width:min(540px,94vw);height:min(680px,88vh);display:flex;flex-direction:column;gap:12px;padding:14px;overflow:hidden}
-#picker .searchbar{height:54px;padding:0 6px 0 18px;flex:none}#picker .searchbar svg{width:24px;height:24px}#picker .searchbar input{font-size:17px}
-#picker .chiprow{flex:none}#picker .chip{height:36px;padding:0 15px;font-size:14px}
-.pfor{padding:6px 8px 0;font-size:17px;overflow-wrap:anywhere}.pfor small{display:block;color:var(--muted);font-size:13.5px;margin-top:2px}
+#picker .searchbar{height:54px;padding:0 6px 0 18px;flex:none}#picker .searchbar svg{width:24px;height:24px}#picker .searchbar input{font-size:calc(17px*var(--ts))}
+#picker .chiprow{flex:none}#picker .chip{height:36px;padding:0 15px;font-size:calc(14px*var(--ts))}
+.pfor{padding:6px 8px 0;font-size:calc(17px*var(--ts));overflow-wrap:anywhere}.pfor small{display:block;color:var(--muted);font-size:calc(13.5px*var(--ts));margin-top:2px}
 .plist{overflow:auto;flex:1;min-height:0;scrollbar-width:thin;scrollbar-color:rgb(var(--fg)/28%) #0000}
-.psec{font-size:13px;font-weight:700;color:rgb(var(--fg)/60%);padding:12px 8px 6px;display:flex;align-items:center;gap:12px}
+.psec{font-size:calc(13px*var(--ts));font-weight:700;color:rgb(var(--fg)/60%);padding:12px 8px 6px;display:flex;align-items:center;gap:12px}
 .psec::after{content:"";flex:1;height:1px;background:rgb(var(--fg)/14%)}
 .prow{display:flex;align-items:center;border-radius:16px}.prow:hover{background:rgb(var(--fg)/6%)}.prow.cur{background:rgb(var(--fg)/9%)}
 .pmain{flex:1;min-width:0;display:flex;align-items:center;gap:16px;padding:9px 10px;text-align:left;border-radius:16px}
 .pmain:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.pmain>span{flex:1;min-width:0}.pmain b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pmain small{display:block;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pmain>span{flex:1;min-width:0}.pmain b{display:block;font-size:calc(16px*var(--ts));font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pmain small{display:block;color:var(--muted);font-size:calc(13px*var(--ts));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pmain>svg:last-child:not(.ppic){width:22px;height:22px;color:var(--accent-t);flex:none}
 .ppic{width:84px;height:42px;border-radius:9px;background:rgb(var(--fg)/5%);flex:none;overflow:hidden}
 .prow .pmore{flex:none;width:40px;height:40px}.prow .pmore svg{width:20px;height:20px}
@@ -324,10 +335,10 @@ select{background:var(--ctl);border:0;border-radius:12px;padding:10px 14px;font-
 #modal .opt{display:grid;grid-template-columns:22px 1fr;gap:12px;align-items:start;padding:14px;border:1px solid var(--line);border-radius:16px;cursor:pointer}
 #modal .opt:has(input:checked){border-color:var(--accent);background:rgb(var(--fg)/4%)}
 #modal .opt input{width:18px;height:18px;margin:2px 0 0;padding:0;accent-color:var(--accent)}
-#modal .opt small{display:block;color:var(--muted);font-size:13.5px;margin-top:3px;overflow-wrap:anywhere}
+#modal .opt small{display:block;color:var(--muted);font-size:calc(13.5px*var(--ts));margin-top:3px;overflow-wrap:anywhere}
 #modal .acts{display:flex;justify-content:flex-end;gap:8px}
 #toast{position:fixed;left:50%;top:22px;transform:translateX(-50%);background:var(--pri);color:var(--pri-ink);padding:11px 20px;border-radius:999px;font-weight:600;z-index:70;transition:opacity .3s;max-width:90vw}
-.drop-hint{color:#fff;position:fixed;inset:12px;border-radius:30px;background:#000c;display:grid;place-items:center;z-index:50;font-size:30px;font-weight:700;border:3px dashed var(--accent);pointer-events:none}
+.drop-hint{color:#fff;position:fixed;inset:12px;border-radius:30px;background:#000c;display:grid;place-items:center;z-index:50;font-size:calc(30px*var(--ts));font-weight:700;border:3px dashed var(--accent);pointer-events:none}
 
 /* Theme details */
 body[data-theme="classic"] .kbody{fill:#232325}
@@ -352,8 +363,8 @@ body[data-theme="hifi"] #pPlay{background:radial-gradient(circle at 35% 25%,#fff
 body[data-theme="hifi"] .kbody{stroke-width:2.4}
 
 /* Liquid Glass: glass sits on the floating controls only. The lens (see fitLens) bends what is behind the rim of the dock. */
-body[data-glass] .artbg i{filter:blur(64px) saturate(1.8)}
-body[data-theme="glass-light"] .artbg i{filter:blur(64px) saturate(1.9) brightness(1.7)}
+body[data-glass] .artbg i{filter:blur(calc(64px*var(--bgb))) saturate(calc(1.8*var(--bgs))) brightness(var(--bgl))}
+body[data-theme="glass-light"] .artbg i{filter:blur(calc(64px*var(--bgb))) saturate(calc(1.9*var(--bgs))) brightness(calc(1.7*var(--bgl)))}
 body[data-glass][data-page="eq"] #bg{opacity:1}
 body[data-glass] #player .artbg{display:none}
 body[data-glass] :is(#dock,#selbar){backdrop-filter:blur(7px) saturate(1.6)}
@@ -376,8 +387,8 @@ body[data-theme="glass-light"]{--rim1:#fff;--rim2:#ffffffd9;--rim3:#ffffff66}
 .tcard{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left;border-radius:20px;padding:7px 7px 11px;border:2px solid #0000;min-width:0}
 .tcard:hover{background:rgb(var(--fg)/6%)}
 .tcard[aria-pressed="true"]{border-color:var(--accent-t);background:rgb(var(--fg)/6%)}
-.tcard b{display:block;margin:9px 5px 1px;font-size:15.5px;font-weight:600}
-.tcard small{display:block;margin:0 5px;color:rgb(var(--fg)/66%);font-size:12.5px;line-height:1.35}
+.tcard b{display:block;margin:9px 5px 1px;font-size:calc(15.5px*var(--ts));font-weight:600}
+.tcard small{display:block;margin:0 5px;color:rgb(var(--fg)/66%);font-size:calc(12.5px*var(--ts));line-height:1.35}
 .tprev{position:relative;display:block;flex:none;height:104px;border-radius:14px;overflow:hidden;background:var(--scene) var(--bg);color:var(--text);box-shadow:inset 0 0 0 1px rgb(var(--fg)/16%)}
 .tprev[data-theme^="glass"]{--scene:radial-gradient(60% 70% at 15% 20%,#ff5fa2,#0000),radial-gradient(60% 80% at 85% 15%,#37c8ff,#0000),radial-gradient(80% 70% at 60% 100%,#8a5bff,#0000)}
 .tprev[data-theme="glass-light"]{--scene:radial-gradient(60% 70% at 15% 20%,#ffb9d6,#0000),radial-gradient(60% 80% at 85% 15%,#a9e6ff,#0000),radial-gradient(80% 70% at 60% 100%,#cdbcff,#0000)}
@@ -404,9 +415,9 @@ body[data-theme="glass-light"]{--rim1:#fff;--rim2:#ffffffd9;--rim3:#ffffff66}
 @media (min-width:1100px){body.desk #pClose{display:none}#pCompact{order:-1}#mini,#dock .pbar{display:none}#dock{padding-top:8px}#page{padding-bottom:150px}#selbar{bottom:110px}}
 @media (max-width:640px){
   #page{padding:16px 14px 220px}
-  .ph h1{font-size:28px}
-  .searchbar{height:64px}.searchbar input{font-size:20px}
-  .libitem{gap:22px;padding:10px 10px}.libitem .name{font-size:19px}
+  .ph h1{font-size:calc(28px*var(--ts))}
+  .searchbar{height:64px}.searchbar input{font-size:calc(20px*var(--ts))}
+  .libitem{gap:22px;padding:10px 10px}.libitem .name{font-size:calc(19px*var(--ts))}
   .row{grid-template-columns:auto 52px minmax(0,1fr) 36px;gap:12px}.row .dur{display:none}.thumb{width:52px;height:52px}
   #dock{left:10px;right:10px;bottom:10px;padding:12px 18px 6px}
   .nbtn svg{width:38px;height:38px}
@@ -420,7 +431,7 @@ body[data-theme="glass-light"]{--rim1:#fff;--rim2:#ffffffd9;--rim3:#ffffff66}
 body.compact #player{padding:14px 20px 14px;gap:12px;scrollbar-width:none}
 body.compact #player>*{flex:none}
 body.compact #artWrap{max-width:min(100%,max(140px,100vh - 452px))}
-body.compact #pTitle{font-size:24px}
+body.compact #pTitle{font-size:calc(24px*var(--ts))}
 body.compact:has(#player.open) #main{visibility:hidden;transition:visibility 0s .32s}
 body.compact[data-glass] #player{margin:8px;border-radius:28px;backdrop-filter:blur(34px) saturate(1.7)}
 body.compact[data-glass] #player:not(.open){transform:translateY(calc(100% + 16px))}
@@ -429,19 +440,19 @@ body.compact #page{padding-bottom:196px;scrollbar-width:none}
 body.compact #dock{padding:10px 14px 4px;border-radius:min(30px,var(--rdock))}
 body.compact #mini{grid-template-columns:50px minmax(0,1fr) auto;gap:14px}
 body.compact #mini .thumb{width:50px;height:50px;border-radius:12px}
-body.compact #mini .t1{font-size:16px}
-body.compact #mini .t2{font-size:13.5px}
+body.compact #mini .t1{font-size:calc(16px*var(--ts))}
+body.compact #mini .t2{font-size:calc(13.5px*var(--ts))}
 body.compact .mplay{width:46px;height:46px}
 body.compact #dock .pbar{height:14px;margin:10px 4px 2px}
 body.compact .nbtn{height:50px}
 body.compact .nbtn svg{width:30px;height:30px}
 body.compact .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}
-body.compact .card .t1{font-size:15px}
+body.compact .card .t1{font-size:calc(15px*var(--ts))}
 body.compact .tgrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:4px 6px 14px}
 body.compact .ptop{gap:3px}
 body.compact .setrow .pills{gap:7px}
-body.compact .setrow .chip{height:40px;padding:0 14px;font-size:14.5px}
-body.compact .opill{height:46px;min-width:0;padding:0 18px;font-size:15px}
+body.compact .setrow .chip{height:40px;padding:0 14px;font-size:calc(14.5px*var(--ts))}
+body.compact .opill{height:46px;min-width:0;padding:0 18px;font-size:calc(15px*var(--ts))}
 body.compact .opill svg{width:22px;height:22px}
 /* Compact equalizer, tone and reverb: all ten bands side by side, and each tab fits without scrolling. */
 body.compact[data-page="eq"] #page{padding-bottom:176px}
@@ -459,25 +470,25 @@ body.compact .vs .tk i{left:1px;right:1px;height:1.5px}
 body.compact .vs .tk i::before,body.compact .vs .tk i::after{width:3px;height:1.5px}
 body.compact .vs .fill{width:3px;box-shadow:0 0 6px var(--c)}
 body.compact .blabel{margin-top:8px;line-height:1.3}
-body.compact .blabel b{font-size:11.5px}
-body.compact .blabel span{font-size:10.5px}
-body.compact .precol .blabel b{font-size:10.5px}
+body.compact .blabel b{font-size:calc(11.5px*min(var(--ts),1.05))}
+body.compact .blabel span{font-size:calc(10.5px*min(var(--ts),1.05))}
+body.compact .precol .blabel b{font-size:calc(10.5px*min(var(--ts),1.05))}
 body.compact #curve{height:64px;border-radius:min(18px,var(--pill));margin-top:6px}
 body.compact .status{display:none}
 body.compact .eqctl{display:block;margin-top:12px}
 body.compact .eqctl .togs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
-body.compact .tog{height:40px;min-width:0;padding:0 16px;font-size:14.5px;border-width:1.5px}
+body.compact .tog{height:40px;min-width:0;padding:0 16px;font-size:calc(14.5px*var(--ts));border-width:1.5px}
 body.compact .eqctl .topline{gap:8px}
-body.compact .presetpill{height:40px;min-width:0;flex:1;font-size:15px;border-width:1.5px}
+body.compact .presetpill{height:40px;min-width:0;flex:1;font-size:calc(15px*var(--ts));border-width:1.5px}
 body.compact .eqctl .circ{width:40px;height:40px;border-width:1.5px}
 body.compact .kdial{--ks:76px!important}
 body.compact .knob{gap:5px}
-body.compact .knob b,body.compact .tonek .lbl b{font-size:14px}
-body.compact .knob .kv,body.compact .tonek .lbl span{font-size:13px}
+body.compact .knob b,body.compact .tonek .lbl b{font-size:calc(14px*var(--ts))}
+body.compact .knob .kv,body.compact .tonek .lbl span{font-size:calc(13px*var(--ts))}
 body.compact .tonerow{flex-wrap:nowrap;gap:8px;margin-top:14px}
 body.compact .tonek{gap:12px}
 body.compact #page :is(.knobgrid,.tonegrid,.lineup){margin:0}
-body.compact #page .lineup .opill{height:40px;padding:0 14px;font-size:14.5px;border-width:1.5px}
+body.compact #page .lineup .opill{height:40px;padding:0 14px;font-size:calc(14.5px*var(--ts));border-width:1.5px}
 /* Tone: balance and width, a tempo card, volume, then mono and reset. */
 body.compact #ap[data-tab="tone"]{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center}
 body.compact :where(#ap[data-tab="tone"]>*){grid-column:1/-1}
@@ -485,29 +496,29 @@ body.compact #ap[data-tab="tone"]::before{content:"";grid-area:2/1/4/3;align-sel
 body.compact .tonegrid{grid-row:1;gap:10px;padding:10px 0 18px}
 body.compact .tonegrid .kdial{--ks:96px!important}
 body.compact #ap[data-tab="tone"]>.lineup:has(#tempoTog){grid-area:2/1;padding:14px 0 0 16px}
-body.compact #tempoV{grid-area:3/1;margin:0!important;padding:6px 0 14px 16px;font-size:14px!important}
+body.compact #tempoV{grid-area:3/1;margin:0!important;padding:6px 0 14px 16px;font-size:calc(14px*var(--ts))!important}
 body.compact #tempoRow{grid-area:2/2/4/3;justify-content:space-between!important;flex-wrap:nowrap;padding:12px 14px 12px 6px}
 body.compact .stepper{position:static!important;transform:none!important;flex-direction:row-reverse;gap:8px}
-body.compact .stepper button{width:50px;height:40px;font-size:19px}
+body.compact .stepper button{width:50px;height:40px;font-size:calc(19px*var(--ts))}
 body.compact #ap[data-tab="tone"]>div:has(#kVol){grid-row:4;margin:18px 0 0!important}
 body.compact .knob.big .kdial{--ks:clamp(104px,100vh - 648px,180px)!important}
 body.compact #ap[data-tab="tone"]>.lineup:has(#monoTog){grid-row:5;padding-top:8px}
 /* Reverb */
 body.compact .knobgrid{gap:18px 6px;padding:10px 0 20px}
 body.compact .knobgrid .kdial{--ks:clamp(80px,50vh - 298px,104px)!important}
-body.compact .knobgrid .knob b{font-size:13px;white-space:nowrap}
+body.compact .knobgrid .knob b{font-size:calc(13px*var(--ts));white-space:nowrap}
 body.compact #ap[data-tab="reverb"] .lineup{flex-wrap:nowrap;gap:7px}
 body.compact #ap[data-tab="reverb"] .lineup .pills{flex:1;min-width:0;flex-wrap:nowrap;gap:7px}
 body.compact #rvPreset{flex:1;min-width:0!important;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.compact #rvMix{gap:26px!important;margin-top:18px!important}
-body.compact #rvMix b{font-size:15px!important}
+body.compact #rvMix b{font-size:calc(15px*var(--ts))!important}
 body.compact #rvMix .kdial{--ks:clamp(90px,100vh - 660px,130px)!important}
 body.compact #picker .box{width:calc(100vw - 20px);height:calc(100vh - 20px);border-radius:min(26px,var(--rdock))}
 body.compact .ppic{width:72px;height:36px}
 body.compact .psub .ib{width:46px;height:46px}
 body.compact #selbar{left:10px;right:10px;bottom:172px;border-radius:24px;padding:10px 12px}
 body.compact #selbar b{flex-basis:100%}
-body.compact #selbar .chip{padding:0 13px;font-size:14px;height:38px}
+body.compact #selbar .chip{padding:0 13px;font-size:calc(14px*var(--ts));height:38px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -643,6 +654,7 @@ const desktop=window.pulseDesktop||null; // provided by the Windows (Electron) s
 /* ---------- State ---------- */
 const DEFAULTS={v:2,accent:"#35e35f",crossfade:0,volume:80,eqOn:true,toneOn:true,limitOn:false,preset:"Flat",userPresets:{},gains:Array(10).fill(0),preamp:0,bass:50,treble:50,balance:0,expand:0,mono:false,tempoOn:false,tempo:1,
   reverbOn:false,rv:{damp:.35,filter:.1,fade:.45,preDelay:.08,preDelayMix:.25,size:.4,mix:.25},rvPreset:"Medium Room",rvUserPresets:{},vizMode:"bars",bgStyle:"art",bgIntensity:.8,theme:"classic",accents:{},assign:{song:{},album:{},folder:{}},auto:null,
+  themeAuto:false,themeLight:"daylight",themeDark:"classic",bgBlur:1,bgColor:1,bgBright:1,textSize:1,eqViz:true,
   level:"off",output:null,pauseUnplug:true,resumeLong:20,skipShort:0};
 const saved=store.get("settings",{});
 if(saved&&saved.v!==2&&Object.keys(saved).length){ // migrate v1 (bass/treble in dB, balance -100..100)
@@ -880,7 +892,7 @@ if(navigator.mediaDevices)applyOutput();
 let lastTick=0;
 function tick(){
   lastTick=performance.now();tickPlayback();
-  if(!S.edge.hidden){updateProgress();drawViz()} // nothing to draw while hidden at the screen edge
+  if(!S.edge.hidden){updateProgress();drawViz();drawEqViz()} // nothing to draw while hidden at the screen edge
   requestAnimationFrame(tick);
 }
 setInterval(()=>{if(performance.now()-lastTick>400)tickPlayback()},500);
@@ -1151,6 +1163,7 @@ function catTracks(cat,key){
 
 /* ---------- Routing ---------- */
 function go(route,push=true){
+  if(push&&route.page==="settings"&&!route.sub)setBack=false; // opened again, not gone back to: start with an empty search
   if(push&&JSON.stringify(route)!==JSON.stringify(S.route))S.hist.push(S.route);
   if(S.hist.length>60)S.hist.shift();
   S.route=route;S.sel=null;$("page").scrollTop=0;render();
@@ -1182,7 +1195,7 @@ function libMenu(){return [["add","Add files",addFiles],["addFolder","Add folder
 
 function renderLibrary(P){
   P.innerHTML=`<div class="wrap">${headerHtml("Library")}
-  ${S.tracks.length?"":`<div class="addcard"><div><b style="font-size:19px">Add your music</b><p>Pick audio files or a whole folder: MP3, FLAC, M4A/AAC, OGG, Opus, WAV. You can also drop files or folders anywhere on this window. Add matching .lrc files for synced lyrics, and .m3u or .m3u8 files for playlists.</p></div><div class="pills"><button class="chip on" data-act="files">${icon("add")}Add files</button><button class="chip" data-act="folder">${icon("addFolder")}Add folder</button></div></div>`}
+  ${S.tracks.length?"":`<div class="addcard"><div><b style="font-size:calc(19px*var(--ts))">Add your music</b><p>Pick audio files or a whole folder: MP3, FLAC, M4A/AAC, OGG, Opus, WAV. You can also drop files or folders anywhere on this window. Add matching .lrc files for synced lyrics, and .m3u or .m3u8 files for playlists.</p></div><div class="pills"><button class="chip on" data-act="files">${icon("add")}Add files</button><button class="chip" data-act="folder">${icon("addFolder")}Add folder</button></div></div>`}
   <div id="libList"></div></div>`;
   bindHeader(P,libMenu);
   const a=P.querySelector('[data-act="files"]');if(a){a.onclick=addFiles;P.querySelector('[data-act="folder"]').onclick=addFolder}
@@ -1461,7 +1474,7 @@ function renderAudio(P,tab){
 function renderEq(AP){
   const s=S.settings;
   AP.innerHTML=`<div class="eqwrap"><div class="precol">${sliderHtml("preamp",s.preamp,"Preamp")}<div class="blabel"><b>Preamp</b><span id="pv">${s.preamp.toFixed(1)}</span></div></div>
-   <div class="bands">${FREQS.map((f,i)=>`<div class="band">${sliderHtml("b"+i,s.gains[i],f+" hertz")}<div class="blabel"><b>${f>=1000?f/1000+"K":f}</b><span id="bv${i}">${s.gains[i].toFixed(1)}</span></div></div>`).join("")}</div></div>
+   <div class="bands" style="position:relative"><canvas id="eqViz"></canvas>${FREQS.map((f,i)=>`<div class="band">${sliderHtml("b"+i,s.gains[i],f+" hertz")}<div class="blabel"><b>${f>=1000?f/1000+"K":f}</b><span id="bv${i}">${s.gains[i].toFixed(1)}</span></div></div>`).join("")}</div></div>
    <canvas id="curve"></canvas><span class="status" id="status">${statusText()}</span>
    <div class="eqctl"><div class="togs"><button class="tog" data-t="eqOn" aria-pressed="${s.eqOn}">Equ</button><button class="tog" data-t="toneOn" aria-pressed="${s.toneOn}">Tone</button><button class="tog" data-t="limitOn" aria-pressed="${s.limitOn}">Limit</button></div>
    <div><div class="topline"><button class="presetpill" id="presetBtn" aria-haspopup="dialog">${esc(presetLabel())}</button><button class="circ" id="eqMore" aria-label="Equalizer options">${icon("more")}</button></div>
@@ -1512,7 +1525,7 @@ function renderTone(AP){
     ${knobHtml({id:"kTempo",label:"Tempo",hideLabel:true,size:200,min:.5,max:2,step:.01,def:1,arc:"none",get:()=>S.settings.tempo,set:v=>{S.settings.tempo=v;dspChanged();$("tempoV").textContent=v.toFixed(2)+"x"},fmt:v=>v.toFixed(2)+"x",wheel:5,disabled:()=>!S.settings.tempoOn})}
     <div class="stepper" style="position:absolute;right:0;top:50%;transform:translateY(-50%)"><button id="tPlus" aria-label="Faster">+</button><button id="tMinus" aria-label="Slower">−</button></div>
   </div>
-  <div style="text-align:center;color:rgb(var(--fg)/63%);font-size:16px;margin-top:-4px" id="tempoV">${s.tempo.toFixed(2)}x</div>
+  <div style="text-align:center;color:rgb(var(--fg)/63%);font-size:calc(16px*var(--ts));margin-top:-4px" id="tempoV">${s.tempo.toFixed(2)}x</div>
   <div class="lineup"><button class="tog" id="monoTog" aria-pressed="${s.mono}">Mono</button><button class="opill" id="toneReset">Reset</button></div>
   <div style="display:flex;justify-content:center;margin-top:6px">${knobHtml({id:"kVol",label:"Volume",big:true,size:290,min:0,max:100,step:1,def:80,arc:"min",get:()=>S.settings.volume,set:v=>{S.settings.volume=v;dspChanged();$("vol").value=v;paintRange($("vol"))},fmt:v=>Math.round(v)+"%",wheel:3})}</div>`;
   bindKnobs(AP);
@@ -1529,7 +1542,7 @@ function renderReverb(AP){
   const rk=(id,label,key)=>knobHtml({id,label,size:170,min:0,max:1,step:.01,def:DEFAULTS.rv[key],arc:"min",get:()=>S.settings.rv[key],set:v=>{S.settings.rv[key]=v;S.settings.rvPreset="Custom";$("rvPreset").textContent="Preset: Custom";dspChanged()},fmt:v=>v.toFixed(2),wheel:2,disabled:()=>!S.settings.reverbOn});
   AP.innerHTML=`<div id="rvBody"><div class="knobgrid">${rk("rDamp","Damp","damp")}${rk("rFilter","Filter","filter")}${rk("rFade","Fade","fade")}${rk("rPre","Pre-Delay","preDelay")}${rk("rPreMix","Pre-Delay Mix","preDelayMix")}${rk("rSize","Size","size")}</div></div>
   <div class="lineup"><button class="tog" id="rvTog" aria-pressed="${s.reverbOn}">Reverb</button><div class="pills"><button class="opill" id="rvPreset" style="min-width:200px">${esc(s.rvPreset==="Custom"?"Preset: Custom":s.rvPreset)}</button><button class="opill" id="rvSave">Save</button><button class="opill" id="rvReset">Reset</button></div></div>
-  <div id="rvMix" style="display:flex;align-items:center;justify-content:center;gap:40px;margin-top:20px"><div style="text-align:left"><b style="font-size:18px">Mix</b><div class="kv" id="rMix_v" style="color:rgb(var(--fg)/63%)">${r.mix.toFixed(2)}</div></div>${knobHtml({id:"rMix",label:"Mix",hideLabel:true,size:240,min:0,max:1,step:.01,def:DEFAULTS.rv.mix,arc:"min",get:()=>S.settings.rv.mix,set:v=>{S.settings.rv.mix=v;dspChanged()},fmt:v=>v.toFixed(2),wheel:2,disabled:()=>!S.settings.reverbOn})}</div>`;
+  <div id="rvMix" style="display:flex;align-items:center;justify-content:center;gap:40px;margin-top:20px"><div style="text-align:left"><b style="font-size:calc(18px*var(--ts))">Mix</b><div class="kv" id="rMix_v" style="color:rgb(var(--fg)/63%)">${r.mix.toFixed(2)}</div></div>${knobHtml({id:"rMix",label:"Mix",hideLabel:true,size:240,min:0,max:1,step:.01,def:DEFAULTS.rv.mix,arc:"min",get:()=>S.settings.rv.mix,set:v=>{S.settings.rv.mix=v;dspChanged()},fmt:v=>v.toFixed(2),wheel:2,disabled:()=>!S.settings.reverbOn})}</div>`;
   bindKnobs(AP);
   const sync=()=>{$("rvBody").classList.toggle("dimmed",!S.settings.reverbOn);$("rvMix").classList.toggle("dimmed",!S.settings.reverbOn)};
   const load=(p,name)=>{Object.assign(S.settings.rv,p);S.settings.rvPreset=name;dspChanged();renderReverb(AP)};
@@ -1661,7 +1674,7 @@ function openPicker(kind,target){
 }
 
 /* ---------- Settings ---------- */
-const SETS=[["look","Look and Feel","Themes, accent color, background","palette","#6f5fd6"],["audio","Audio","Volume leveling, speakers, crossfade, sleep timer","vol","#c0506a"],["viz","Visualization","Spectrum bars, waveform, off","viz","#8f5fd0"],["library","Library","Add music, music folders, rescan, clear","folder","#3f78d0"],["misc","Misc","Keyboard shortcuts, export and import settings","keyboard","#2f8ca8"],...(desktop?[["edge","Auto-hide","Hide at the screen edge, show on hover","edgeR","#4f8f5a"]]:[]),["about","About","Version and credits","info","#6b6b70"]];
+const SETS=[["look","Look and Feel","Themes, text size, accent color, background","palette","#6f5fd6"],["audio","Audio","Volume leveling, speakers, crossfade, sleep timer","vol","#c0506a"],["viz","Visualization","Spectrum bars, waveform, off","viz","#8f5fd0"],["library","Library","Add music, music folders, rescan, clear","folder","#3f78d0"],["misc","Misc","Keyboard shortcuts, export and import settings","keyboard","#2f8ca8"],...(desktop?[["edge","Auto-hide","Hide at the screen edge, show on hover","edgeR","#4f8f5a"]]:[]),["about","About","Version and credits","info","#6b6b70"]];
 const ACCENTS=[["Green","#35e35f"],["Lime","#c6f21e"],["Cyan","#2fd4ff"],["Blue","#4d8dff"],["Violet","#a78bff"],["Pink","#ff4fa3"],["Red","#ff453a"],["Amber","#ff9f1c"],["White","#f2f2f2"]];
 // accent: the theme's own accent color, used until the user picks another one for it. art: shows blurred album art.
 const THEMES=[
@@ -1673,24 +1686,28 @@ const THEMES=[
  {id:"daylight",name:"Daylight",desc:"Clean and bright",accent:"#4d8dff",light:true},
  {id:"neon",name:"Neon",desc:"Eighties synthwave glow",accent:"#2fe6ff"},
  {id:"hifi",name:"Hi‑Fi",desc:"Wood, metal and amber lights",accent:"#ffb02e"}];
-const theme=()=>THEMES.find(t=>t.id===S.settings.theme)||THEMES[0];
+// The theme in use. With "Follow Windows" there is one for light and one for dark.
+const sysDark=matchMedia("(prefers-color-scheme: dark)");
+const themeKey=()=>S.settings.themeAuto?sysDark.matches?"themeDark":"themeLight":"theme";
+const theme=()=>THEMES.find(t=>t.id===S.settings[themeKey()])||THEMES[0];
+sysDark.addEventListener("change",()=>{if(S.settings.themeAuto){applyLook();if(S.route.page==="settings"&&S.route.sub==="look")render()}});
 const accentOf=t=>t.id==="album"?S.tint.accent:t.id==="classic"?S.settings.accent:S.settings.accents[t.id]||t.accent;
 function setAccent(c){const t=theme();if(t.id==="classic")S.settings.accent=c;else S.settings.accents={...S.settings.accents,[t.id]:c};saveSettings();applyLook()}
-function renderSettings(P,sub){
-  const s=S.settings;
-  if(!sub){
-    P.innerHTML=`<div class="wrap" style="max-width:820px">${headerHtml("Settings",{back:true,more:false})}<div class="slist">${SETS.map(([k,n,d,ic,c])=>`<button class="sitem" data-s="${k}"><span class="ic" style="background:${c}">${icon(ic)}</span><span><b>${n}</b><small>${d}</small></span></button>`).join("")}</div></div>`;
-    bindHeader(P);P.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>go({page:"settings",sub:b.dataset.s}));return;
-  }
-  const name=SETS.find(x=>x[0]===sub)[1];let body="";
+// The rows of one settings page. The settings search reads them too, so every new setting can be found.
+function settingsBody(sub){
+  const s=S.settings;let body="";
+  const pick=(k,list,cur)=>`<div class="pills">${list.map(([v,n])=>`<button class="chip${v===cur?" on":""}" data-set="${k}" data-v="${v}" aria-pressed="${v===cur}">${n}</button>`).join("")}</div>`;
   const left=S.sleepAt?Math.max(1,Math.round((S.sleepAt-Date.now())/60000)):0;
   const th=theme(),ac=accentOf(th);
-  if(sub==="look")body=`<div class="setrow" style="padding-bottom:8px"><div>Theme<small>Changes right away, and is kept for next time.</small></div></div>
+  const sys=sysDark.matches?"dark":"light",names=k=>THEMES.map(t=>`<option value="${t.id}"${t.id===s[k]?" selected":""}>${t.name}</option>`).join("");
+  const bgRow=(k,n,min,max)=>`<label for="bg_${k}">${n}</label><input type="range" id="bg_${k}" data-bg="${k}" min="${min}" max="${max}" step="0.05" value="${s[k]}"><b>${Math.round(s[k]*100)}%</b>`,bgBase=["bgIntensity","bgBlur","bgColor","bgBright"].every(k=>s[k]===DEFAULTS[k]);
+  if(sub==="look")body=`<div class="setrow" style="padding-bottom:8px"><div>Theme<small>${s.themeAuto?`Windows is ${sys} now. A theme you pick here is used whenever it is ${sys}.`:"Changes right away, and is kept for next time."}</small></div></div>
     <div class="tgrid">${THEMES.map(t=>`<button class="tcard" data-th="${t.id}" aria-pressed="${t===th}"><span class="tprev" data-theme="${t.id}" style="--ac:${accentOf(t)}"><i class="r" style="top:14px;width:46%"></i><i class="r s" style="top:27px;width:64%"></i><i class="r s" style="top:40px;width:34%"></i><i class="d"></i><i class="p"></i><i class="b"></i></span><b>${t.name}</b><small>${t.desc}</small></button>`).join("")}</div>
+    <div class="setrow"><div>Follow Windows<small>One theme while Windows is light, another while it is dark.</small></div>${pick("themeAuto",[["true","On"],["false","Off"]],String(s.themeAuto))}${s.themeAuto?`<div class="pills" style="width:100%"><label>Light <select data-theme-for="themeLight">${names("themeLight")}</select></label><label>Dark <select data-theme-for="themeDark">${names("themeDark")}</select></label></div>`:""}</div>
+    <div class="setrow"><div>Text size<small>For all text in the app.</small></div>${pick("textSize",[[.9,"Small"],[1,"Normal"],[1.1,"Large"],[1.2,"Extra large"]],s.textSize)}</div>
     <div class="setrow"><div>Accent color<small>${th.id==="album"?"Taken from the album cover in this theme.":"Used for the EQ glow, knobs and highlights. Each theme keeps its own."}</small></div>${th.id==="album"?"":`<div class="swatches">${[...(ACCENTS.some(a=>a[1]===(th.accent))?[]:[["Theme color",th.accent]]),...ACCENTS].map(([n,c])=>`<button class="swatch" style="background:${c}" aria-label="${n}" aria-pressed="${ac===c}" data-c="${c}"></button>`).join("")}</div>`}</div>
     ${th.id==="classic"?`<div class="setrow"><div>Background<small>Blurred colors from the current album art, or plain black.</small></div><select id="bgStyle"><option value="art">Album art blur</option><option value="black">Black</option></select></div>`:""}
-    ${th.art?`<div class="setrow"><div>Background intensity<small>How strong the blurred art colors are.</small></div><input type="range" id="bgInt" min="0.2" max="1" step="0.05" value="${s.bgIntensity}" style="max-width:240px"></div>`:""}`;
-  const pick=(k,list,cur)=>`<div class="pills">${list.map(([v,n])=>`<button class="chip${v===cur?" on":""}" data-set="${k}" data-v="${v}" aria-pressed="${v===cur}">${n}</button>`).join("")}</div>`;
+    ${th.art&&!(th.id==="classic"&&s.bgStyle==="black")?`<div class="setrow"><div>Background look<small>For the album art behind the app.</small></div><div class="bgs">${bgRow("bgIntensity","Intensity",.2,1)}${bgRow("bgBlur","Blur",.1,1.5)}${bgRow("bgColor","Color",0,1.6)}${bgRow("bgBright","Brightness",.5,1.4)}<span></span><button class="btn" id="bgReset"${bgBase?" disabled":""}>Reset</button></div></div>`:""}`;
   if(sub==="audio")body=`${desktop?`<div class="setrow"><div>Volume leveling<small>Plays every song at about the same loudness. Each song is measured once, while the one before it plays.</small></div>${pick("level",[["off","Off"],["quiet","Quiet"],["normal","Normal"],["loud","Loud"]],s.level)}</div>`:""}
     <div class="setrow"><div>Play through<small>${A.ctx&&!A.ctx.setSinkId?"Not supported here.":"Speakers or headphones for this app only. Windows default follows your choice in Windows."}</small></div><select id="outSel" style="max-width:320px"><option value="">Windows default</option>${s.output?`<option value="${esc(s.output.id)}" selected>${esc(s.output.label)}</option>`:""}</select></div>
     <div class="setrow"><div>Pause when headphones disconnect<small>Also when the speakers you play through are unplugged or switched off. Not every headphone jack tells Windows.</small></div>${pick("pauseUnplug",[["true","On"],["false","Off"]],String(s.pauseUnplug))}</div>
@@ -1699,7 +1716,8 @@ function renderSettings(P,sub){
     <div class="setrow"><div>Crossfade<small>Blend the end of one track into the next. Off keeps playback gapless.</small></div><div style="display:flex;align-items:center;gap:12px;min-width:260px"><input type="range" id="cf" min="0" max="12" step="1" value="${s.crossfade}"><b id="cfv" style="min-width:110px">${s.crossfade?s.crossfade+" s":"Off (gapless)"}</b></div></div>
     <div class="setrow"><div>Sleep timer<small>${left?`Pausing in about ${left} min.`:"Fade out and pause after a set time."}</small></div><div class="pills">${[15,30,45,60,90].map(m=>`<button class="chip" data-sleep="${m}">${m} min</button>`).join("")}${S.sleepAt?`<button class="chip on" data-sleep="0">Cancel</button>`:""}</div></div>
     <div class="setrow"><div>Equalizer, tone, limiter and reverb<small>Open the audio screen from the second tab in the dock.</small></div><button class="btn" id="goEq">Open</button></div>`;
-  if(sub==="viz")body=`<div class="setrow"><div>Visualizer style<small>Shown under the album art in the player.</small></div><select id="vizMode"><option value="bars">Spectrum bars</option><option value="wave">Waveform</option><option value="off">Off</option></select></div>`;
+  if(sub==="viz")body=`<div class="setrow"><div>Visualizer style<small>Shown under the album art in the player.</small></div><select id="vizMode"><option value="bars">Spectrum bars</option><option value="wave">Waveform</option><option value="off">Off</option></select></div>
+    <div class="setrow"><div>Spectrum behind the equalizer<small>Shows the sound live behind the sliders, each slider over its own frequencies.</small></div>${pick("eqViz",[["true","On"],["false","Off"]],String(s.eqViz))}</div>`;
   if(sub==="library")body=`<div class="setrow"><div>${S.tracks.length} tracks loaded<small>${desktop?"Your library opens right away. Your folders are then checked for new, changed and deleted songs.":"In the browser, files stay loaded until you close the tab. Playlists, play counts, EQ and settings are remembered."}</small></div><div class="pills"><button class="btn" id="sAdd">Add files</button><button class="btn" id="sDir">Add folder</button></div></div>
     ${desktop?`<div class="setrow"><div>Music folders<small>${esc(store.get("folders",[]).join(" · ")||"None yet")}</small></div><div class="pills"><button class="btn" id="sRescan">Rescan</button><button class="btn" id="sForget">Forget folders</button></div></div>`:""}
     <div class="setrow"><div>Default sort for song lists<small>Also available from the ⋮ menu on each list.</small></div><select id="sortSel">${Object.entries(SORTS).map(([k,[n]])=>`<option value="${k}"${S.sort===k?" selected":""}>${n}</option>`).join("")}</select></div>
@@ -1713,15 +1731,61 @@ function renderSettings(P,sub){
     <div class="setrow"><div>Hide after<small>How long it waits once the mouse moves away.</small></div>${chips("delay",[[300,"Right away"],[1000,"1 second"],[2000,"2 seconds"]],g.delay)}</div>
     <div class="setrow"><div>Good to know<small>Drag the player up or down to choose its place, or across to the other side of the screen. To keep it open for a while, use the side button at the top of the player.</small></div></div>`;
   }
-  if(sub==="about")body=`<div class="setrow"><img src="icons/icon.svg" alt="" width="64" height="64"><div style="flex:1"><b style="font-size:20px">PowerBeat X</b> ${desktop?.version||""}<small>A local music player for Windows and the web. Tags are read with jsmediatags. All audio processing (EQ, tone, stereo, reverb, limiter) runs on your device.</small></div></div>`;
+  if(sub==="about")body=`<div class="setrow"><img src="icons/icon.svg" alt="" width="64" height="64"><div style="flex:1"><b style="font-size:calc(20px*var(--ts))">PowerBeat X</b> ${desktop?.version||""}<small>A local music player for Windows and the web. Tags are read with jsmediatags. All audio processing (EQ, tone, stereo, reverb, limiter) runs on your device.</small></div></div>`;
+  return body;
+}
+// Other words people may search for, by the name of the setting.
+const SET_WORDS={"Theme":"dark mode light skin design colour classic glass black daylight neon hifi","Follow Windows":"automatic system dark mode light theme","Accent color":"colour highlight","Background":"art blur black wallpaper","Background look":"blur brightness saturation colour strength intensity dim","Text size":"font bigger larger smaller zoom","Volume leveling":"loudness normalize replay gain replaygain quiet loud","Play through":"output device speaker headphones bluetooth sound card audio","Pause when headphones disconnect":"unplug bluetooth headset","Continue long tracks":"resume audiobook podcast mix position remember","Skip short songs":"ringtone length duration","Crossfade":"gapless blend fade transition","Sleep timer":"stop night bedtime","Visualizer style":"spectrum waveform bars","Spectrum behind the equalizer":"visualizer eq bars","Music folders":"directory scan library","Play history":"most played recently played counts reset","Keyboard shortcuts":"keys hotkeys","Export settings":"backup copy save","Import settings":"restore backup","Hide at the screen edge":"auto-hide dock side collapse","Hide after":"auto-hide delay"};
+const EQ_ITEMS=[["Equalizer","Ten bands, preamp and presets","eq","eq bands bass treble sound preset"],["Bass and treble","Tone knobs below the equalizer","eq","tone"],["Limiter","Keeps boosted sound from distorting","eq","limit clip"],["Tempo","Play faster or slower","tone","speed pitch"],["Balance, stereo and mono","Left, right and stereo width","tone","pan expand volume knob"],["Reverb","Room and hall effects","reverb","echo hall room"]];
+function settingsIndex(){
+  const out=[],box=document.createElement("template");
+  for(const [sub,n,,ic,c] of SETS){
+    box.innerHTML=settingsBody(sub);
+    box.content.querySelectorAll(".setrow").forEach((r,i)=>{
+      const d=r.querySelector("div"),first=d&&[...d.childNodes].find(x=>x.nodeType===3&&x.textContent.trim());if(!first)return;
+      let name=first.textContent.trim();if(name==="Good to know")return;if(sub==="library"&&!i)name="Add music";
+      out.push({name,info:d.querySelector("small")?.textContent||"",words:SET_WORDS[name]||"",labels:[...r.querySelectorAll("button,option")].map(b=>b.textContent.trim()).join(" "),page:n,ic,c,route:{page:"settings",sub,row:i}});
+    });
+  }
+  for(const [name,info,tab,words] of EQ_ITEMS)out.push({name,info,words,page:"Audio screen",ic:"navEq",c:"#c0506a",route:{page:"eq",tab}});
+  return out;
+}
+let setQ="",setBack=false; // the search text stays while you look at a result
+function settingsHits(q){
+  const words=q.toLowerCase().split(/\s+/).filter(Boolean);
+  return settingsIndex().map(x=>{const n=x.name.toLowerCase(),all=(n+" "+x.words+" "+x.page+" "+x.info+" "+(x.labels||"")).toLowerCase();
+    return {x,score:words.every(w=>all.includes(w))?words.reduce((a,w)=>a+(n.startsWith(w)?4:n.includes(w)?3:x.words.toLowerCase().includes(w)?2:1),0):0}}).filter(h=>h.score).sort((a,b)=>b.score-a.score).map(h=>h.x);
+}
+function renderSettingsList(P){
+  const typing=document.activeElement?.id==="setQ",caret=typing?$("setQ").selectionStart:0;if(!setBack&&!typing)setQ="";setBack=false;
+  P.innerHTML=`<div class="wrap" style="max-width:820px">${headerHtml("Settings",{back:true,more:false})}<label class="searchbar" style="margin:0 0 16px">${icon("navSearch")}<input id="setQ" type="search" placeholder="Search settings" aria-label="Search settings" autocomplete="off" spellcheck="false" value="${esc(setQ)}"></label><div class="slist" id="setList"></div></div>`;
+  bindHeader(P);const q=$("setQ");
+  const item=(ic,c,n,d,at)=>`<button class="sitem" ${at}><span class="ic" style="background:${c}">${icon(ic)}</span><span><b>${esc(n)}</b><small>${esc(d)}</small></span></button>`;
+  const fill=()=>{
+    const L=$("setList");setQ=q.value;
+    if(!setQ.trim()){L.innerHTML=SETS.map(([k,n,d,ic,c])=>item(ic,c,n,d,`data-s="${k}"`)).join("");L.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>go({page:"settings",sub:b.dataset.s}));return}
+    const hits=settingsHits(setQ);L.innerHTML=hits.length?hits.map((x,i)=>item(x.ic,x.c,x.name,x.page+(x.info?" · "+x.info:""),`data-hit="${i}"`)).join(""):`<div class="setrow"><div>Nothing found<small>Try another word, for example “theme”, “speaker” or “timer”.</small></div></div>`;
+    L.querySelectorAll("[data-hit]").forEach(b=>b.onclick=()=>{setBack=true;go({...hits[+b.dataset.hit].route})});
+  };
+  q.oninput=fill;q.onkeydown=e=>{if(e.key==="Enter")$("setList").querySelector("[data-hit]")?.click();else if(e.key==="Escape"&&q.value){e.stopPropagation();e.preventDefault();q.value="";fill()}};
+  fill();if(typing){q.focus();q.setSelectionRange(caret,caret)}
+}
+function renderSettings(P,sub){
+  const s=S.settings;
+  if(!sub){renderSettingsList(P);return}
+  const name=SETS.find(x=>x[0]===sub)[1],body=settingsBody(sub);
   P.innerHTML=`<div class="wrap" style="max-width:820px">${headerHtml(name,{back:true,more:false})}<div class="slist">${body}</div></div>`;
   bindHeader(P);
   const on=(id,ev,fn)=>{const e=$(id);if(e)e[ev]=fn};
   P.querySelectorAll(".swatch").forEach(b=>b.onclick=()=>{setAccent(b.dataset.c);renderSettings(P,sub)});
-  P.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{s.theme=b.dataset.th;saveSettings();applyLook();renderSettings(P,sub);P.querySelector(`[data-th="${s.theme}"]`).focus({preventScroll:true})});
-  if($("bgStyle")){$("bgStyle").value=s.bgStyle;$("bgStyle").onchange=e=>{s.bgStyle=e.target.value;saveSettings();applyLook()}}
-  on("bgInt","oninput",e=>{s.bgIntensity=+e.target.value;saveSettings();applyLook()});
+  P.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{s[themeKey()]=b.dataset.th;saveSettings();applyLook();renderSettings(P,sub);P.querySelector(`[data-th="${b.dataset.th}"]`).focus({preventScroll:true})});
+  if($("bgStyle")){$("bgStyle").value=s.bgStyle;$("bgStyle").onchange=e=>{s.bgStyle=e.target.value;saveSettings();applyLook();renderSettings(P,sub)}}
+  P.querySelectorAll("[data-bg]").forEach(r=>r.oninput=()=>{s[r.dataset.bg]=+r.value;r.nextElementSibling.textContent=Math.round(r.value*100)+"%";$("bgReset").disabled=false;saveSettings();applyLook()});
+  on("bgReset","onclick",()=>{for(const k of ["bgIntensity","bgBlur","bgColor","bgBright"])s[k]=DEFAULTS[k];saveSettings();applyLook();renderSettings(P,sub)});
+  P.querySelectorAll("[data-theme-for]").forEach(x=>x.onchange=()=>{s[x.dataset.themeFor]=x.value;saveSettings();applyLook();renderSettings(P,sub)});
   P.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>{const k=b.dataset.set,v=b.dataset.v;s[k]=typeof DEFAULTS[k]==="number"?+v:typeof DEFAULTS[k]==="boolean"?v==="true":v;saveSettings();
+    if(k==="themeAuto"){if(s.themeAuto){const t=THEMES.find(x=>x.id===s.theme)||THEMES[0];s[t.light?"themeLight":"themeDark"]=t.id}saveSettings();applyLook()} // keeps the theme you have for its kind
+    if(k==="textSize")applyLook();
     if(k==="level"){applyLevel();const d=deck();measureLoudness(d.track,true);measureLoudness(S.queue[nextIndex(true)])}
     renderSettings(P,sub);P.querySelector(`[data-set="${k}"][data-v="${v}"]`)?.focus({preventScroll:true})});
   if($("outSel")){const sel=$("outSel");outputs().then(l=>{if(!sel.isConnected)return;const c=chosenOutput(l);
@@ -1740,17 +1804,19 @@ function renderSettings(P,sub){
     ask("Export settings",data,()=>{navigator.clipboard?.writeText(data).then(()=>toast("Copied"),()=>toast("Select the text and copy it"));return false},{multiline:true,ok:"Copy",readonly:true})});
   on("sImport","onclick",()=>ask("Import settings","",v=>{try{const d=JSON.parse(v);if(d.app!=="pulse")throw 0;S.settings=Object.assign({},DEFAULTS,d.settings,{rv:Object.assign({},DEFAULTS.rv,d.settings?.rv)});if(Array.isArray(d.playlists))S.playlists=d.playlists;if(d.sort)S.sort=d.sort;saveSettings();savePlaylists();store.set("sort",S.sort);applyDsp();applyLook();toast("Settings imported");render()}catch{toast("That text isn't a PowerBeat X export");return false}},{multiline:true,ok:"Import"}));
   P.querySelectorAll('input[type=range]').forEach(paintRange);
+  if(S.route.row!=null){const r=P.querySelectorAll(".setrow")[S.route.row];delete S.route.row;if(r){r.scrollIntoView({block:"center"});r.classList.add("found")}} // opened from the search
 }
 function applyLook(){
   const s=S.settings,t=theme(),B=document.body,root=document.documentElement,set=(k,v)=>root.style.setProperty(k,v);
   B.dataset.theme=t.id;B.toggleAttribute("data-glass",!!t.glass);B.classList.toggle("no-art",!t.art);
   B.classList.toggle("bg-black",t.id==="classic"&&s.bgStyle==="black");set("--bgo",s.bgIntensity);
+  set("--bgb",s.bgBlur);set("--bgs",s.bgColor);set("--bgl",s.bgBright);set("--ts",s.textSize);
   set("--h",S.tint.h);set("--s",S.tint.s+"%");
   // Bright accents fade on light themes, so they are darkened: a little for shapes, more for text.
   const c=hexRgb(accentOf(t)),shape=t.light?darkenTo(c,2.4):c,text=t.light?darkenTo(c,4.6):c,css=x=>`rgb(${x.map(Math.round).join(" ")})`;
   set("--accent",css(shape));set("--accent-t",css(text));set("--accent-ink",shape[0]*.299+shape[1]*.587+shape[2]*.114>150?"#04140a":"#ffffff");
   const cs=getComputedStyle(B);LOOK.accent=css(shape);LOOK.fg=cs.getPropertyValue("--fg").trim();
-  if(desktop?.setLook)desktop.setLook(!!t.light,"#"+cs.backgroundColor.match(/\d+/g).slice(0,3).map(n=>(+n).toString(16).padStart(2,"0")).join(""));
+  if(desktop?.setLook)desktop.setLook(s.themeAuto?null:!!t.light,"#"+cs.backgroundColor.match(/\d+/g).slice(0,3).map(n=>(+n).toString(16).padStart(2,"0")).join(""));
   fitLenses();if($("curve"))drawCurve();
 }
 const LOOK={accent:"#35e35f",fg:"255 255 255"}; // colors the canvases use
@@ -1896,7 +1962,7 @@ function loadLyrics(t){
   const box=$("lyrics");LYR=[];lyrIdx=-1;
   if(!t){box.innerHTML="<p>No track playing</p>";return}
   const raw=S.lyricsFiles.get(baseName(t.path.split("/").pop()).toLowerCase())||S.lyricsFiles.get(t.title.toLowerCase())||t.lyrics||"";
-  if(!raw){box.innerHTML=`<p>No lyrics for this track.</p><p style="font-size:14px;font-weight:500">Add a .lrc file with the same name as the audio file to see synced lyrics.</p>`;return}
+  if(!raw){box.innerHTML=`<p>No lyrics for this track.</p><p style="font-size:calc(14px*var(--ts));font-weight:500">Add a .lrc file with the same name as the audio file to see synced lyrics.</p>`;return}
   const lines=[];for(const ln of raw.split(/\r?\n/)){const tags=[...ln.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];const text=ln.replace(/\[[^\]]*\]/g,"").trim();
     if(tags.length)for(const m of tags)lines.push({t:+m[1]*60+ +m[2],text});else if(text&&!/^\[/.test(ln))lines.push({t:-1,text})}
   const synced=lines.some(l=>l.t>=0);LYR=synced?lines.filter(l=>l.t>=0).sort((a,b)=>a.t-b.t):[];
@@ -1921,6 +1987,23 @@ function drawViz(){
     const bh=Math.max(3,Math.pow(m/255,1.6)*h);vctx.fillStyle=acc;vctx.globalAlpha=.35+.65*(m/255);
     vctx.beginPath();vctx.roundRect?vctx.roundRect(i*bw+1.5,h-bh,bw-3,bh,3):vctx.rect(i*bw+1.5,h-bh,bw-3,bh);vctx.fill()}
   vctx.globalAlpha=1;
+}
+
+// Live spectrum behind the equalizer sliders. Each slider stands over its own frequencies: one octave per slider, 31 Hz to 16 kHz.
+let ebuf=null,eqVizOn=false;
+function drawEqViz(){
+  const c=$("eqViz");if(!c)return;const on=S.settings.eqViz&&A.analyser&&!deck().el.paused;
+  if(!on){if(eqVizOn){eqVizOn=false;c.getContext("2d").clearRect(0,0,c.width,c.height)}return}
+  const wide=c.parentElement.scrollWidth;if(wide>c.parentElement.clientWidth)c.style.width=wide+"px"; // narrow window: the sliders scroll sideways
+  const dpr=devicePixelRatio||1,w=c.clientWidth,first=c.parentElement.querySelector(".vs"),h=first?first.offsetTop+first.offsetHeight:c.clientHeight;if(!w)return;
+  const W=Math.round(w*dpr),H=Math.round(c.clientHeight*dpr);if(c.width!==W||c.height!==H){c.width=W;c.height=H}
+  const g=c.getContext("2d"),top=first?first.offsetTop:0;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,c.clientHeight);eqVizOn=true;
+  if(!ebuf||ebuf.length!==A.analyser.frequencyBinCount)ebuf=new Uint8Array(A.analyser.frequencyBinCount);A.analyser.getByteFrequencyData(ebuf);
+  // The analyser hears the volume too. It is taken out here, so the picture doesn't shrink when you turn the volume down.
+  const ny=A.ctx.sampleRate/2,up=S.settings.volume>0?Math.min(110,-40*Math.log10(S.settings.volume/100)*255/70):0,n=60,bw=w/n;g.fillStyle=LOOK.accent;
+  for(let i=0;i<n;i++){const f=x=>31.25*Math.pow(2,x/n*10-.5),a=Math.floor(f(i)/ny*ebuf.length),b=Math.max(a+1,Math.ceil(f(i+1)/ny*ebuf.length));let m=0;for(let k=a;k<b;k++)m=Math.max(m,ebuf[k]);
+    if(!m)continue;m=Math.min(255,m+up)/255;const bh=Math.pow(m,1.7)*(h-top);g.globalAlpha=.07+.2*m;g.beginPath();g.roundRect(i*bw+1,h-bh,Math.max(1,bw-2),bh,Math.min(3,bw/3));g.fill()}
+  g.globalAlpha=1;
 }
 
 /* Keyboard & media keys */

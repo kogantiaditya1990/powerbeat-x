@@ -215,7 +215,7 @@ ipcMain.handle("trash-playlist", async (_e, p) => {
 
 // Matches the title bar and window color to the theme picked in the app.
 ipcMain.on("set-look", (_e, light, bg) => {
-  nativeTheme.themeSource = light ? "light" : "dark";
+  nativeTheme.themeSource = light === null ? "system" : light ? "light" : "dark"; // null: the app follows Windows
   if (win && /^#[0-9a-f]{6}$/i.test(bg)) win.setBackgroundColor(bg);
 });
 
