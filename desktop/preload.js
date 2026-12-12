@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer } = require("electron");
 contextBridge.exposeInMainWorld("pulseDesktop", {
+  version: (process.argv.find((a) => a.startsWith("--app-version=")) || "").slice(14),
   pickFiles: () => ipcRenderer.invoke("pick-files"),
   pickFolder: () => ipcRenderer.invoke("pick-folder"),
   scanFolder: (dir) => ipcRenderer.invoke("scan-folder", dir),

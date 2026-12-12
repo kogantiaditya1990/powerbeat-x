@@ -11,7 +11,7 @@ Formerly Pulse. Keep `name` (`pulse-player`) and `appId` in `package.json` as th
 ## Release
 After a build, copy the installer and the portable exe for the current version into:
 
-`$env:RELEASES_DIR\Free Installers\Pulse Player`
+`$env:RELEASES_DIR\Free Installers\PowerBeat X`
 
 - Create the folder if it's missing.
 - `RELEASES_DIR` is the base folder. On this PC it is `D:\01.Personal-Work\Projects\GIT-Repos\02.Releases`.

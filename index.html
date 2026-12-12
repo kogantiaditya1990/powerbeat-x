@@ -1127,7 +1127,7 @@ function renderSettings(P,sub){
   if(sub==="misc")body=`<div class="setrow"><div>Keyboard shortcuts<div class="kbd" style="margin-top:10px"><kbd>Space</kbd><span>Play or pause</span><kbd>← →</kbd><span>Seek 10 seconds</span><kbd>Ctrl + ← →</kbd><span>Previous or next track</span><kbd>↑ ↓</kbd><span>Volume</span><kbd>Ctrl + F</kbd><span>Search</span><kbd>Esc</kbd><span>Back or close</span><kbd>Media keys</kbd><span>Play, pause, next, previous</span></div></div></div>
     <div class="setrow"><div>Export settings<small>EQ, presets, effects, playlists and sort, as text you can copy.</small></div><button class="btn" id="sExport">Export</button></div>
     <div class="setrow"><div>Import settings<small>Paste text from an export.</small></div><button class="btn" id="sImport">Import</button></div>`;
-  if(sub==="about")body=`<div class="setrow"><img src="icons/icon.svg" alt="" width="64" height="64"><div style="flex:1"><b style="font-size:20px">PowerBeat X</b> 0.2<small>A local music player for Windows and the web. Tags are read with jsmediatags. All audio processing (EQ, tone, stereo, reverb, limiter) runs on your device.</small></div></div>`;
+  if(sub==="about")body=`<div class="setrow"><img src="icons/icon.svg" alt="" width="64" height="64"><div style="flex:1"><b style="font-size:20px">PowerBeat X</b> ${desktop?.version||""}<small>A local music player for Windows and the web. Tags are read with jsmediatags. All audio processing (EQ, tone, stereo, reverb, limiter) runs on your device.</small></div></div>`;
   P.innerHTML=`<div class="wrap" style="max-width:820px">${headerHtml(name,{back:true,more:false})}<div class="slist">${body}</div></div>`;
   bindHeader(P);
   const on=(id,ev,fn)=>{const e=$(id);if(e)e[ev]=fn};

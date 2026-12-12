@@ -45,6 +45,7 @@ function createWindow() {
     backgroundColor: "#0a0b0e", title: "PowerBeat X", icon: path.join(__dirname, "..", "icons", "icon.ico"), autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
+      additionalArguments: ["--app-version=" + app.getVersion()], // shown on the About screen
       contextIsolation: true,
       // Local file:// audio must feed the Web Audio graph (EQ, visualizer).
       // Chromium treats each file:// URL as cross-origin, which would mute it, so web security is off.
