@@ -5,9 +5,10 @@ const path = require("path");
 const fs = require("fs/promises");
 const { readFileSync, writeFileSync } = require("fs");
 const { pathToFileURL } = require("url");
+const { createEdge, cleanEdge } = require("./edge");
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
-let win;
+let win, edge;
 
 async function scan(dir, out = []) {
   let entries;
@@ -48,7 +49,7 @@ function loadState() {
   let s = {};
   try { s = JSON.parse(readFileSync(stateFile(), "utf8")) || {}; } catch {}
   const bounds = (b) => (b && ["x", "y", "width", "height"].every((k) => Number.isInteger(b[k])) ? b : undefined); // ignore damaged values
-  state = { compact: s.compact === true, maximized: s.maximized === true, small: bounds(s.small), full: bounds(s.full) };
+  state = { compact: s.compact === true, maximized: s.maximized === true, small: bounds(s.small), full: bounds(s.full), edge: cleanEdge(s.edge) };
 }
 const saveState = () => { try { writeFileSync(stateFile(), JSON.stringify(state)); } catch {} };
 // Keeps a window inside the screen it is on, also when that screen changed or was unplugged.
@@ -72,6 +73,7 @@ function setCompact(on) {
     setLimits(true);
     win.setBounds(onScreen(state.small || { ...SMALL, x: f.x + f.width - SMALL.width, y: f.y })); // first time: at the right edge, where the player was
   } else {
+    edge.stop();
     state.small = win.getBounds();
     setLimits(false);
     const s = state.small;
@@ -79,6 +81,7 @@ function setCompact(on) {
     if (state.maximized) win.maximize();
   }
   state.compact = on;
+  if (on) edge.start();
   saveState();
 }
 
@@ -99,7 +102,14 @@ function createWindow() {
     }
   });
   if (compact) setLimits(true);
-  win.on("close", () => { if (state.compact) { state.small = win.getBounds(); saveState(); } });
+  edge = createEdge({
+    win, options: state.edge,
+    getRest: () => onScreen(state.small || win.getBounds()),
+    setRest: (b) => { state.small = b; },
+    onChange: () => { state.edge = edge.options(); saveState(); win.webContents.send("edge", edge.info()); }
+  });
+  if (compact) edge.start();
+  win.on("close", () => { if (state.compact) { state.small = edge.isActive() ? edge.rest() : win.getBounds(); saveState(); } });
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, "..", "index.html"));
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -107,15 +117,15 @@ function createWindow() {
 }
 
 ipcMain.handle("pick-files", async () => {
-  const r = await dialog.showOpenDialog(win, {
+  const r = await edge.during(() => dialog.showOpenDialog(win, {
     properties: ["openFile", "multiSelections"],
     filters: [{ name: "Audio", extensions: ["mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav", "webm", "weba", "mp4", "lrc", "m3u", "m3u8"] }]
-  });
+  }));
   if (r.canceled) return null;
   return r.filePaths.map((p) => ({ name: path.basename(p), path: p, url: pathToFileURL(p).href }));
 });
 ipcMain.handle("pick-folder", async () => {
-  const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"] });
+  const r = await edge.during(() => dialog.showOpenDialog(win, { properties: ["openDirectory"] }));
   if (r.canceled) return null;
   return { folder: r.filePaths[0] }; // the page scans it next, so it can show a message first
 });
@@ -148,6 +158,17 @@ ipcMain.on("set-look", (_e, light, bg) => {
 });
 
 ipcMain.handle("set-compact", (_e, on) => setCompact(!!on));
+// Auto-hide at a screen edge, see edge.js. It works in compact mode only.
+ipcMain.handle("set-edge", (_e, o) => {
+  if (edge.isActive()) state.small = edge.rest();
+  else if (state.compact) state.small = win.getBounds();
+  const info = edge.set(o || {}, !!state.compact);
+  state.edge = edge.options();
+  saveState();
+  return info;
+});
+ipcMain.handle("get-edge", () => edge.info());
+ipcMain.on("edge-hold", (_e, on) => edge.hold(on));
 
 app.whenReady().then(() => {
   createWindow();
