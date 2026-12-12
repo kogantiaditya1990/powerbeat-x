@@ -1,0 +1,71 @@
+// Windows desktop shell for Pulse. Loads the same index.html as the web version
+// and gives it native file/folder access through preload.js.
+const { app, BrowserWindow, ipcMain, dialog, globalShortcut, Menu } = require("electron");
+const path = require("path");
+const fs = require("fs/promises");
+const { pathToFileURL } = require("url");
+
+const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc)$/i;
+let win;
+
+async function scan(dir, out = []) {
+  let entries;
+  try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { return out; }
+  for (const e of entries) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) await scan(p, out);
+    else if (AUDIO.test(e.name)) out.push({ name: e.name, path: p, url: pathToFileURL(p).href });
+  }
+  return out;
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1320, height: 840, minWidth: 420, minHeight: 600,
+    backgroundColor: "#0a0b0e", title: "Pulse", autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      // Local file:// audio must feed the Web Audio graph (EQ, visualizer).
+      // Chromium treats each file:// URL as cross-origin, which would mute it, so web security is off.
+      // The window only ever loads this app's own local index.html.
+      webSecurity: false
+    }
+  });
+  Menu.setApplicationMenu(null);
+  win.loadFile(path.join(__dirname, "..", "index.html"));
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.webContents.on("will-navigate", (e) => e.preventDefault());
+}
+
+ipcMain.handle("pick-files", async () => {
+  const r = await dialog.showOpenDialog(win, {
+    properties: ["openFile", "multiSelections"],
+    filters: [{ name: "Audio", extensions: ["mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "webm", "lrc"] }]
+  });
+  if (r.canceled) return null;
+  return r.filePaths.map((p) => ({ name: path.basename(p), path: p, url: pathToFileURL(p).href }));
+});
+ipcMain.handle("pick-folder", async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"] });
+  if (r.canceled) return null;
+  return { folder: r.filePaths[0], items: await scan(r.filePaths[0]) };
+});
+ipcMain.handle("scan-folder", (_e, dir) => scan(dir));
+ipcMain.handle("read-head", async (_e, p) => {
+  // Tags (ID3, FLAC, MP4) live near the start of the file; 2 MB covers embedded cover art.
+  const fh = await fs.open(p, "r");
+  try { const buf = Buffer.alloc(2 * 1024 * 1024); const { bytesRead } = await fh.read(buf, 0, buf.length, 0); return buf.subarray(0, bytesRead); }
+  finally { await fh.close(); }
+});
+ipcMain.handle("read-text", (_e, p) => fs.readFile(p, "utf8"));
+
+app.whenReady().then(() => {
+  createWindow();
+  const send = (k) => win && win.webContents.send("media-key", k);
+  globalShortcut.register("MediaPlayPause", () => send("play"));
+  globalShortcut.register("MediaNextTrack", () => send("next"));
+  globalShortcut.register("MediaPreviousTrack", () => send("prev"));
+});
+app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("window-all-closed", () => app.quit());

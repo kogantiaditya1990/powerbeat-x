@@ -1,0 +1,21 @@
+{
+  "name": "pulse-player",
+  "version": "0.1.0",
+  "description": "Pulse: a local music player with a 10-band EQ, crossfade, lyrics and visualizer",
+  "main": "desktop/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis portable"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "app.pulse.player",
+    "productName": "Pulse",
+    "files": ["index.html", "vendor/**", "desktop/**"],
+    "win": { "target": ["nsis", "portable"] },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true }
+  }
+}

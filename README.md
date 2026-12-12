@@ -1,0 +1,19 @@
+# Pulse music player
+
+One app, two targets: open `index.html` in a browser (web version), or run it as a Windows desktop app with Electron.
+
+## Run on Windows
+1. Install Node.js 20 or newer from nodejs.org.
+2. In this folder run `npm install`.
+   If npm warns that `electron` has install scripts "not yet covered by allowScripts", run
+   `npm install-scripts approve electron`, then `node node_modules\electron\install.js`.
+3. Run `npm start`.
+4. To build an installer and a portable .exe: `npm run dist` (output in `dist/`).
+
+## Features
+Library (songs, albums, artists, genres, folders) from embedded tags and cover art · playlists · queue with play next ·
+shuffle and repeat · 10-band EQ with presets, preamp and a live response curve · bass, treble, balance ·
+crossfade (0–12 s) or gapless · spectrum or waveform visualizer · synced lyrics from .lrc files or embedded tags ·
+accent colors · sleep timer · media keys and keyboard shortcuts · drag and drop.
+
+The desktop app remembers the folders you add and rescans them at startup.
