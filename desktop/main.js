@@ -8,6 +8,7 @@ const { pathToFileURL } = require("url");
 const { createEdge, cleanEdge } = require("./edge");
 const library = require("./library");
 const online = require("./online");
+const backup = require("./backup");
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
 let win, edge;
@@ -102,7 +103,7 @@ function createWindow() {
     backgroundColor: "#0a0b0e", title: "PowerBeat X", icon: path.join(__dirname, "..", "icons", "icon.ico"), autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
-      additionalArguments: ["--app-version=" + app.getVersion(), ...(compact ? ["--compact"] : [])],
+      additionalArguments: ["--app-version=" + app.getVersion()],
       contextIsolation: true,
       // Local file:// audio must feed the Web Audio graph (EQ, visualizer).
       // Chromium treats each file:// URL as cross-origin, which would mute it, so web security is off.
@@ -140,6 +141,7 @@ ipcMain.handle("pick-folder", async () => {
 });
 ipcMain.handle("scan-folder", (_e, dir) => scan(dir));
 online.register(ipcMain);
+backup.register(ipcMain, { during: (fn) => edge.during(fn), getWindow: () => win, setEdge: (o) => setEdge(o) });
 ipcMain.handle("load-library", () => library.load());
 ipcMain.handle("save-library", (_e, tracks) => library.save(tracks));
 ipcMain.handle("save-cover", (_e, bytes, type) => library.saveCover(bytes, type));
@@ -223,14 +225,16 @@ ipcMain.on("set-look", (_e, light, bg) => {
 
 ipcMain.handle("set-compact", (_e, on) => setCompact(!!on));
 // Auto-hide at a screen edge, see edge.js. It works in compact mode only.
-ipcMain.handle("set-edge", (_e, o) => {
+function setEdge(o) {
   if (edge.isActive()) state.small = edge.rest();
   else if (state.compact) state.small = win.getBounds();
   const info = edge.set(o || {}, !!state.compact);
   state.edge = edge.options();
   saveState();
   return info;
-});
+}
+ipcMain.handle("set-edge", (_e, o) => setEdge(o));
+ipcMain.on("is-compact", (e) => { e.returnValue = !!state.compact; });
 ipcMain.handle("get-edge", () => edge.info());
 ipcMain.on("edge-hold", (_e, on) => edge.hold(on));
 

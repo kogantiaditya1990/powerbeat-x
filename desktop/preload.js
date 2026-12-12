@@ -15,6 +15,8 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   missingFiles: (paths) => ipcRenderer.invoke("missing-files", paths),
   // A dropped file with its place on disk, so it can be found again at the next start.
   droppedFile: (f) => { const p = webUtils.getPathForFile(f); return p ? { name: f.name, path: p, url: pathToFileURL(p).href, size: f.size, mtime: Math.floor(f.lastModified) } : null; },
+  // Export and import (backup.js). Each answers { ok } or { error }.
+  backup: (what, ...args) => (["save", "open", "prepare", "apply"].includes(what) ? ipcRenderer.invoke("backup-" + what, ...args) : null),
   // Online extras (online.js). Each answers { ok } or { error }.
   findCovers: (words) => ipcRenderer.invoke("find-covers", words),
   getCover: (url) => ipcRenderer.invoke("get-cover", url),
@@ -26,7 +28,7 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   readText: (p) => ipcRenderer.invoke("read-text", p),
   trashPlaylist: (p) => ipcRenderer.invoke("trash-playlist", p),
   setLook: (light, bg) => ipcRenderer.send("set-look", light, bg),
-  compact: process.argv.includes("--compact"),
+  compact: ipcRenderer.sendSync("is-compact"),
   setCompact: (on) => ipcRenderer.invoke("set-compact", on),
   getEdge: () => ipcRenderer.invoke("get-edge"),
   setEdge: (o) => ipcRenderer.invoke("set-edge", o),

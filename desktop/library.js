@@ -15,16 +15,18 @@ const EXT = { "image/png": "png", "image/gif": "gif", "image/webp": "webp" };
 const coverUrl = (name) => pathToFileURL(path.join(covers(), name)).href;
 
 // Written next to the old file first, so a crash or full disk never leaves half a file.
-let writing = Promise.resolve();
+let writing = Promise.resolve(), locked = false; // locked: an import was written, the page must not save over it before it starts again
 function write(name, text) {
+  if (locked) return Promise.resolve();
   const job = writing.then(async () => { await fs.writeFile(file(name) + ".tmp", text); await fs.rename(file(name) + ".tmp", file(name)); });
   writing = job.catch(() => {});
   return job;
 }
-function writeNow(name, text) { try { writeFileSync(file(name) + ".now", text); renameSync(file(name) + ".now", file(name)); } catch {} }
+function writeNow(name, text) { if (locked) return; try { writeFileSync(file(name) + ".now", text); renameSync(file(name) + ".now", file(name)); } catch {} }
 const library = (tracks) => `{"v":${VERSION},"tracks":${tracks}}`; // tracks: JSON text from the page
 
 async function load() {
+  locked = false;
   let tracks = [], have = [];
   try { const d = JSON.parse(await fs.readFile(file("library.json"), "utf8")); if (d.v === VERSION && Array.isArray(d.tracks)) tracks = d.tracks; } catch {}
   try { have = (await fs.readdir(covers())).filter((n) => COVER.test(n)); } catch {}
@@ -64,8 +66,32 @@ async function missing(paths) {
   }
   return out;
 }
+// For export: the covers that were picked in the app, which are not in the music files. tracks: JSON text from the page
+async function pickedCovers(tracks) {
+  const out = {};
+  for (const t of JSON.parse(tracks || "[]")) if (t.ownCover && COVER.test(t.cover) && !out[t.cover]) try { out[t.cover] = (await fs.readFile(path.join(covers(), t.cover))).toString("base64"); } catch {}
+  return out;
+}
+// For import: replaces the saved files. Parts that are not in the backup stay as they are.
+async function restore(d) {
+  await writing;
+  const parts = [];
+  if (Array.isArray(d.library)) parts.push(["library.json", library(JSON.stringify(d.library.filter((t) => t && typeof t === "object").map(({ art, url, ...t }) => t)))]);
+  if ("queue" in d) parts.push(["session.json", JSON.stringify(d.queue ?? null)]);
+  if ("position" in d) parts.push(["position.json", JSON.stringify(d.position ?? null)]);
+  locked = true;
+  try {
+    for (const [name, data] of Object.entries(d.covers && typeof d.covers === "object" ? d.covers : {})) {
+      if (!COVER.test(name) || typeof data !== "string") continue;
+      await fs.mkdir(covers(), { recursive: true });
+      await fs.writeFile(path.join(covers(), name), Buffer.from(data, "base64"));
+    }
+    for (const [name, text] of parts) await fs.writeFile(file(name) + ".new", text); // all of them first, so a full disk changes nothing
+    for (const [name] of parts) await fs.rename(file(name) + ".new", file(name));
+  } catch (e) { locked = false; throw e; }
+}
 module.exports = {
-  load, saveCover, loadSession, missing,
+  pickedCovers, restore, load, saveCover, loadSession, missing,
   save: (tracks) => write("library.json", library(tracks)),
   saveSession: (text) => write("session.json", text),
   savePosition: (text) => write("position.json", text),

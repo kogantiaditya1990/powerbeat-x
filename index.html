@@ -347,6 +347,7 @@ select :is(option,optgroup){background-color:color-mix(in srgb,var(--bg) 88%,rgb
 .ppic{width:84px;height:42px;border-radius:9px;background:rgb(var(--fg)/5%);flex:none;overflow:hidden}
 .prow .pmore{flex:none;width:40px;height:40px}.prow .pmore svg{width:20px;height:20px}
 #modalBody{display:grid;gap:10px}
+#modalBody .lost{display:flex;align-items:center;gap:12px;background:var(--field);border-radius:14px;padding:10px 12px}#modalBody .lost span{flex:1;min-width:0}#modalBody .lost :is(b,small){display:block;overflow-wrap:anywhere;font-size:calc(14px*var(--ts))}#modalBody .lost small{color:var(--dim);font-size:calc(13px*var(--ts))}#modalBody .lost .btn{flex:none}
 #modal .opt{display:grid;grid-template-columns:22px 1fr;gap:12px;align-items:start;padding:14px;border:1px solid var(--line);border-radius:16px;cursor:pointer}
 #modal .opt:has(input:checked){border-color:var(--accent);background:rgb(var(--fg)/4%)}
 #modal .opt input{width:18px;height:18px;margin:2px 0 0;padding:0;accent-color:var(--accent)}
@@ -591,6 +592,7 @@ body.compact #selbar .chip{padding:0 13px;font-size:calc(14px*var(--ts));height:
 <input type="file" id="dirIn" webkitdirectory multiple hidden>
 <div id="menu" class="hidden" role="menu"></div>
 <div id="picker" class="hidden"></div>
+<input type="file" id="backupIn" accept=".json,.txt" hidden>
 <div id="modal" class="hidden"><form id="modalForm"><h4 id="modalTitle"></h4><input id="modalInput" autocomplete="off"><textarea id="modalText" class="hidden" spellcheck="false"></textarea><div id="modalBody" class="hidden"></div><div class="acts"><button type="button" class="btn" id="modalCancel">Cancel</button><button class="btn pri" id="modalOk">Save</button></div></form></div>
 <div id="toast" class="hidden"></div>
 <div id="dropHint" class="drop-hint hidden">Drop music to add it</div>
@@ -662,7 +664,7 @@ const $=(id)=>document.getElementById(id);
 const esc=(s)=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const fmt=(s)=>{if(!isFinite(s)||s<0)s=0;s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,"0");return h?`${h}:${String(m).padStart(2,"0")}:${x}`:`${m}:${x}`};
-const store={get(k,d){try{const v=localStorage.getItem("pulse."+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem("pulse."+k,JSON.stringify(v))}catch{}}};
+const store={get(k,d){try{const v=localStorage.getItem("pulse."+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){if(this.locked)return;try{localStorage.setItem("pulse."+k,JSON.stringify(v))}catch{}}};
 function hue(str){let h=0;for(const c of String(str))h=(h*31+c.charCodeAt(0))>>>0;return h%360}
 function fallbackBg(key){const h=hue(key);return `linear-gradient(135deg,hsl(${h} 50% 34%),hsl(${(h+50)%360} 55% 14%))`}
 function meshBg(key){const h=hue(key||"pulse");return `radial-gradient(60% 50% at 15% 10%,hsl(${(h+70)%360} 70% 30%),#0000),radial-gradient(55% 45% at 85% 5%,hsl(${(h+110)%360} 80% 28%),#0000),radial-gradient(50% 40% at 70% 45%,hsl(${(h+180)%360} 45% 30%),#0000),radial-gradient(60% 50% at 20% 45%,hsl(${(h+230)%360} 25% 35%),#0000),radial-gradient(70% 50% at 50% 95%,hsl(${(h+30)%360} 50% 15%),#0000)`}
@@ -1445,11 +1447,11 @@ function showMenu(anchor,items){
 function hideMenu(){$("menu").classList.add("hidden")}
 addEventListener("pointerdown",e=>{if(!e.target.closest("#menu"))hideMenu()});
 $("menu").addEventListener("keydown",e=>{const bs=[...$("menu").querySelectorAll("button")],i=bs.indexOf(document.activeElement);if(e.key==="ArrowDown"){e.preventDefault();bs[(i+1)%bs.length].focus()}else if(e.key==="ArrowUp"){e.preventDefault();bs[(i-1+bs.length)%bs.length].focus()}});
-function ask(title,value,cb,{multiline=false,ok="Save",readonly=false}={}){
+function ask(title,value,cb,{multiline=false,ok="Save"}={}){
   $("modalTitle").textContent=title;const inp=$("modalInput"),ta=$("modalText");
   $("modalBody").classList.add("hidden");inp.classList.toggle("hidden",multiline);ta.classList.toggle("hidden",!multiline);
-  const f=multiline?ta:inp;f.value=value;f.readOnly=readonly;$("modalOk").textContent=ok;$("modal").classList.remove("hidden");f.focus();f.select();
-  $("modalForm").onsubmit=e=>{e.preventDefault();const v=f.value.trim();if(!v&&!readonly)return;if(cb(v)!==false)$("modal").classList.add("hidden")};
+  const f=multiline?ta:inp;f.value=value;$("modalOk").textContent=ok;$("modal").classList.remove("hidden");f.focus();f.select();
+  $("modalForm").onsubmit=e=>{e.preventDefault();const v=f.value.trim();if(!v)return;if(cb(v)!==false)$("modal").classList.add("hidden")};
   $("modalCancel").onclick=()=>$("modal").classList.add("hidden");
 }
 
@@ -1524,6 +1526,60 @@ function renderEq(AP){
       ...(isUser?[["del",`Delete preset “${n}”`,()=>deletePreset("eq",n)]]:[]),
       ["history","Reset to Flat",()=>useEq("Flat")]])};
   syncEqDim();drawCurve();
+}
+/* ---------- Export and import ---------- */
+// The file holds the saved values below and, on the desktop, also the library, the queue and the covers that were picked (desktop/backup.js).
+const isList=v=>Array.isArray(v),isObj=v=>!!v&&typeof v==="object"&&!isList(v);
+const BACKUP={settings:isObj,stats:isObj,playlists:isList,folders:isList,playlistFiles:isList,coverTried:isList,
+  sort:v=>has(SORTS,v),repeat:v=>["off","all","one"].includes(v),eqTab:v=>["eq","peq","tone","reverb"].includes(v),shuffle:v=>typeof v==="boolean"};
+function backupNow(){
+  notePlace(deck());const s={};for(const k in BACKUP)s[k]=store.get(k);
+  Object.assign(s,{settings:S.settings,stats:S.stats,playlists:S.playlists,sort:S.sort,repeat:S.repeat,shuffle:S.shuffle});
+  return {store:JSON.stringify(s),...(desktop?{edge:JSON.stringify({side:S.edge.side,delay:S.edge.delay}),queue:queueText(),position:positionText(),library:libraryText()}:{})};
+}
+async function exportAll(){
+  if(desktop){const r=await desktop.backup("save",backupNow());if(r.error)toast(r.error);else if(r.ok)toast(`Saved ${r.ok}`);return}
+  const a=document.createElement("a"),url=URL.createObjectURL(new Blob([`{"app":"powerbeat-x","kind":"backup","v":1,"made":${JSON.stringify(new Date())},"store":${backupNow().store}}`],{type:"application/json"}));
+  a.href=url;a.download="PowerBeat X.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);
+}
+// Puts the saved values in place, or leaves all of them as they were. Returns a function that takes them back.
+function storeAll(s){
+  const old={},back=()=>{for(const k in old)try{old[k]==null?localStorage.removeItem(k):localStorage.setItem(k,old[k])}catch{}store.locked=false};
+  if(isList(s.playlists))s.playlists=s.playlists.filter(p=>isObj(p)&&typeof p.name==="string"&&isList(p.keys)).map((p,i)=>({...p,id:String(p.id||"p"+Date.now()+"-"+i)}));
+  store.locked=true; // nothing may save the old values again before the restart
+  try{for(const k in BACKUP)if(BACKUP[k](s[k])){const n="pulse."+k;old[n]=localStorage.getItem(n);localStorage.setItem(n,JSON.stringify(s[k]))}}catch{back();return null}
+  return back;
+}
+const countOf=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`;
+async function importAll(){
+  if(!desktop){$("backupIn").click();return}
+  const r=await desktop.backup("open");if(r.error){toast(r.error);return}if(!r.ok)return;
+  const f=r.ok,moves=new Map();
+  askImport(f.made,[f.songs!=null&&countOf(f.songs,"song"),countOf(f.playlists,"playlist"),f.folders.length&&countOf(f.folders.length,"music folder")].filter(Boolean).join(", "),
+    f.lost.map((p,i)=>`<div class="lost"><span><b>${esc(p)}</b><small data-lost="${i}">Not found on this PC</small></span><button type="button" class="btn" data-find="${i}">Find…</button></div>`).join("")+(f.lost.length?`<p>If this music is in another place now, choose that folder. Otherwise its songs come back when the drive is connected.</p>`:"")+
+    `<p>This replaces what is in PowerBeat X now. A copy of that is saved next to the file first. Your music files are not touched.</p>`,
+    async()=>{
+      const p=await desktop.backup("prepare",[...moves],backupNow());if(p.error)throw Error(p.error);
+      const back=storeAll(p.ok);if(!back)throw Error("There is not enough room to import this file");
+      try{sessionStorage.setItem("pulse.imported",f.songs!=null?`Everything is back: ${countOf(f.songs,"song")}, ${countOf(f.playlists,"playlist")}`:"Settings and playlists are imported")}catch{}
+      const a=await desktop.backup("apply");if(a.error){back();sessionStorage.removeItem("pulse.imported");throw Error(a.error)}
+    });
+  $("modalBody").onclick=async e=>{const b=e.target.closest("[data-find]");if(!b)return;const i=+b.dataset.find,d=await desktop.pickFolder();if(!d||!b.isConnected)return;
+    moves.set(f.lost[i],d.folder);document.querySelector(`[data-lost="${i}"]`).textContent="Now in "+d.folder;b.textContent="Change…"};
+}
+// The browser version keeps no library, so the file holds only the saved values.
+$("backupIn").onchange=async e=>{
+  const file=e.target.files[0];e.target.value="";if(!file)return;let d;try{d=JSON.parse(await file.text())}catch{}
+  const s=d?.app==="powerbeat-x"&&isObj(d.store)?d.store:d?.app==="pulse"&&isObj(d.settings)?d:null;if(!s){toast("This file isn't a PowerBeat X export");return}
+  askImport(d.made,countOf(isList(s.playlists)?s.playlists.length:0,"playlist"),"<p>This replaces your settings and playlists.</p>",async()=>{if(!storeAll({...s}))throw Error("There is not enough room to import this file");location.reload()});
+};
+function askImport(made,what,html,go){
+  const B=$("modalBody"),ok=$("modalOk"),when=new Date(made||NaN);$("modalTitle").textContent="Import this file?";$("modalInput").classList.add("hidden");$("modalText").classList.add("hidden");B.classList.remove("hidden");B.onchange=B.onclick=null;
+  B.innerHTML=`<p>${isNaN(when)?"":`Saved on ${esc(when.toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"}))}. `}${esc(what)}.</p>`+html;
+  ok.textContent="Import";ok.disabled=false;const close=()=>{$("modal").classList.add("hidden");B.onclick=null};$("modal").classList.remove("hidden");ok.focus();
+  $("modalCancel").onclick=()=>{if(!ok.disabled)close()};
+  $("modalForm").onsubmit=async e=>{e.preventDefault();if(ok.disabled)return;ok.disabled=true;ok.textContent="Importing…";
+    try{await go()}catch(x){ok.disabled=false;ok.textContent="Import";toast(x.message)}};
 }
 /* Parametric equalizer: up to ten filters after the ten bands, also used for headphone corrections (AutoEq). */
 const PEQ_DB=20,peqX=(f,w)=>Math.log(f/20)/Math.log(1000)*w,peqY=(db,h)=>h/2-db/PEQ_DB*(h/2-14);
@@ -1899,8 +1955,8 @@ function settingsBody(sub){
     <div class="setrow"><div>Default sort for song lists<small>Also available from the ⋮ menu on each list.</small></div><select id="sortSel">${Object.entries(SORTS).map(([k,[n]])=>`<option value="${k}"${S.sort===k?" selected":""}>${n}</option>`).join("")}</select></div>
     <div class="setrow"><div>Play history<small>Clears Recently Played and Most Played.</small></div><button class="btn" id="sClearStats">Clear history</button></div>`;
   if(sub==="misc")body=`<div class="setrow"><div>Keyboard shortcuts<div class="kbd" style="margin-top:10px"><kbd>Space</kbd><span>Play or pause</span><kbd>← →</kbd><span>Seek 10 seconds</span><kbd>Ctrl + ← →</kbd><span>Previous or next track</span><kbd>↑ ↓</kbd><span>Volume</span><kbd>Ctrl + F</kbd><span>Search</span>${desktop?"<kbd>Ctrl + M</kbd><span>Compact mode or full window</span>":""}<kbd>Esc</kbd><span>Back or close</span><kbd>Media keys</kbd><span>Play, pause, next, previous</span></div></div></div>
-    <div class="setrow"><div>Export settings<small>EQ, presets, effects, playlists and sort, as text you can copy.</small></div><button class="btn" id="sExport">Export</button></div>
-    <div class="setrow"><div>Import settings<small>Paste text from an export.</small></div><button class="btn" id="sImport">Import</button></div>`;
+    <div class="setrow"><div>Export everything<small>Saves everything in one file where you choose: settings, presets, playlists, play counts and history, music folders, the queue and covers you picked. Your music files and Last.fm are not in it.</small></div><button class="btn" id="sExport">Export</button></div>
+    <div class="setrow"><div>Import<small>Choose an exported file to get everything back, also on another PC.</small></div><button class="btn" id="sImport">Import</button></div>`;
   if(sub==="lastfm")body=FM.user?`<div class="setrow"><div>Connected as ${esc(FM.user)}<small>Songs longer than 30 seconds are sent once you heard half of them.${FM.waiting?` ${FM.waiting} waiting to be sent.`:""}</small></div><button class="btn" id="fmOff">Disconnect</button></div>`
     :`<div class="setrow"><div>Connect Last.fm<small>${FM.ended?"Last.fm ended the connection. Connect again to go on. ":""}Off now. Once connected, the artist, title and album of what you play are sent to your Last.fm account. Last.fm needs a key of your own: create one on their page (only a name for the app is needed), then paste both values here.</small></div><button class="btn" id="fmPage">Get a key</button></div>
     <div class="setrow"><form class="fmform" id="fmForm"><input id="fmKey" placeholder="API key" aria-label="API key" autocomplete="off" spellcheck="false" value="${esc(FM.key)}"><input id="fmSecret" type="password" placeholder="Shared secret" aria-label="Shared secret" autocomplete="off"><div class="pills"><button class="btn" id="fmGo">Connect</button>${fmStep?`<button class="btn" type="button" id="fmDone">I allowed it</button>`:""}</div><small>${fmStep?"Last.fm opened in your browser. Choose “Yes, allow access” there, then press “I allowed it”.":"The secret is kept encrypted on this PC and is not part of an export."}</small></form></div>`;
@@ -1914,7 +1970,7 @@ function settingsBody(sub){
   return body;
 }
 // Other words people may search for, by the name of the setting.
-const SET_WORDS={"Theme":"dark mode light skin design colour classic glass black daylight neon hifi","Follow Windows":"automatic system dark mode light theme","Accent color":"colour highlight","Background":"art blur black wallpaper","Background look":"blur brightness saturation colour strength intensity dim","Text size":"font bigger larger smaller zoom","Volume leveling":"loudness normalize replay gain replaygain quiet loud","Play through":"output device speaker headphones bluetooth sound card audio","Pause when headphones disconnect":"unplug bluetooth headset","Continue long tracks":"resume audiobook podcast mix position remember","Skip short songs":"ringtone length duration","Crossfade":"gapless blend fade transition","Sleep timer":"stop night bedtime","Visualizer style":"spectrum waveform bars","Spectrum behind the equalizer":"visualizer eq bars","Music folders":"directory scan library","Missing covers":"album art artwork picture download","Connect Last.fm":"lastfm scrobble scrobbling history","Play history":"most played recently played counts reset","Keyboard shortcuts":"keys hotkeys","Export settings":"backup copy save","Import settings":"restore backup","Hide at the screen edge":"auto-hide dock side collapse","Hide after":"auto-hide delay"};
+const SET_WORDS={"Theme":"dark mode light skin design colour classic glass black daylight neon hifi","Follow Windows":"automatic system dark mode light theme","Accent color":"colour highlight","Background":"art blur black wallpaper","Background look":"blur brightness saturation colour strength intensity dim","Text size":"font bigger larger smaller zoom","Volume leveling":"loudness normalize replay gain replaygain quiet loud","Play through":"output device speaker headphones bluetooth sound card audio","Pause when headphones disconnect":"unplug bluetooth headset","Continue long tracks":"resume audiobook podcast mix position remember","Skip short songs":"ringtone length duration","Crossfade":"gapless blend fade transition","Sleep timer":"stop night bedtime","Visualizer style":"spectrum waveform bars","Spectrum behind the equalizer":"visualizer eq bars","Music folders":"directory scan library","Missing covers":"album art artwork picture download","Connect Last.fm":"lastfm scrobble scrobbling history","Play history":"most played recently played counts reset","Keyboard shortcuts":"keys hotkeys","Export everything":"export settings backup copy save file","Import":"import settings restore backup file","Hide at the screen edge":"auto-hide dock side collapse","Hide after":"auto-hide delay"};
 const EQ_ITEMS=[["Equalizer","Ten bands, preamp and presets","eq","eq bands bass treble sound preset"],["Bass and treble","Tone knobs below the equalizer","eq","tone"],["Parametric equalizer","Free filters, and corrections for your headphones","peq","autoeq headphones correction peq filter eq"],["Limiter","Keeps boosted sound from distorting","eq","limit clip"],["Tempo","Play faster or slower","tone","speed pitch"],["Balance, stereo and mono","Left, right and stereo width","tone","pan expand volume knob"],["Reverb","Room and hall effects","reverb","echo hall room"]];
 function settingsIndex(){
   const out=[],box=document.createElement("template");
@@ -1984,9 +2040,7 @@ function renderSettings(P,sub){
   on("sForget","onclick",forgetFolders);
   on("sortSel","onchange",e=>{S.sort=e.target.value;store.set("sort",S.sort)});
   on("sClearStats","onclick",()=>{for(const k in S.stats){delete S.stats[k].plays;delete S.stats[k].last;S.stats[k].plays=0}saveStats();toast("Play history cleared")});
-  on("sExport","onclick",()=>{const data=JSON.stringify({app:"pulse",v:2,settings:S.settings,playlists:S.playlists,sort:S.sort});
-    ask("Export settings",data,()=>{navigator.clipboard?.writeText(data).then(()=>toast("Copied"),()=>toast("Select the text and copy it"));return false},{multiline:true,ok:"Copy",readonly:true})});
-  on("sImport","onclick",()=>ask("Import settings","",v=>{try{const d=JSON.parse(v);if(d.app!=="pulse")throw 0;S.settings=Object.assign({},DEFAULTS,d.settings,{rv:Object.assign({},DEFAULTS.rv,d.settings?.rv)});if(Array.isArray(d.playlists))S.playlists=d.playlists;if(d.sort)S.sort=d.sort;saveSettings();savePlaylists();store.set("sort",S.sort);cleanPeq();applyDsp();applyLook();toast("Settings imported");render()}catch{toast("That text isn't a PowerBeat X export");return false}},{multiline:true,ok:"Import"}));
+  on("sExport","onclick",exportAll);on("sImport","onclick",importAll);
   P.querySelectorAll('input[type=range]').forEach(paintRange);
   if(S.route.row!=null){const r=P.querySelectorAll(".setrow")[S.route.row];delete S.route.row;if(r){r.scrollIntoView({block:"center"});r.classList.add("found")}} // opened from the search
 }
@@ -2217,7 +2271,7 @@ $("vol").value=S.settings.volume;paintRange($("vol"));
 document.body.classList.toggle("desk",!!desktop);showCompact(!!desktop?.compact);
 cleanPeq();applyLook();applyDsp();updateModes();onTrackChange();render();requestAnimationFrame(tick);
 addEventListener("resize",()=>{if($("curve"))drawCurve();drawPeq()});
-if(desktop)(async()=>{try{await loadLibrary();render();await restoreSession()}catch(e){sessionReady=true;console.warn(e)}await rescan()})();
+if(desktop)(async()=>{try{await loadLibrary();render();{const m=sessionStorage.getItem("pulse.imported");if(m){sessionStorage.removeItem("pulse.imported");toast(m)}}await restoreSession()}catch(e){sessionReady=true;console.warn(e)}await rescan()})();
 </script>
 </body>
 </html>
