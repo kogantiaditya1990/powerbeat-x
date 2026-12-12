@@ -17,3 +17,5 @@ crossfade (0–12 s) or gapless · spectrum or waveform visualizer · synced lyr
 accent colors · sleep timer · media keys and keyboard shortcuts · drag and drop.
 
 The desktop app remembers the folders you add and rescans them at startup.
+
+Tested from Claude desktop app
