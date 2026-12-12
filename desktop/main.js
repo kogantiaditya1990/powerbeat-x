@@ -61,7 +61,7 @@ function createWindow() {
 ipcMain.handle("pick-files", async () => {
   const r = await dialog.showOpenDialog(win, {
     properties: ["openFile", "multiSelections"],
-    filters: [{ name: "Audio", extensions: ["mp3", "m4a", "aac", "flac", "ogg", "opus", "wav", "webm", "lrc"] }]
+    filters: [{ name: "Audio", extensions: ["mp3", "m4a", "aac", "flac", "ogg", "oga", "opus", "wav", "webm", "weba", "mp4", "lrc"] }]
   });
   if (r.canceled) return null;
   return r.filePaths.map((p) => ({ name: path.basename(p), path: p, url: pathToFileURL(p).href }));
@@ -69,7 +69,7 @@ ipcMain.handle("pick-files", async () => {
 ipcMain.handle("pick-folder", async () => {
   const r = await dialog.showOpenDialog(win, { properties: ["openDirectory"] });
   if (r.canceled) return null;
-  return { folder: r.filePaths[0], items: await scan(r.filePaths[0]) };
+  return { folder: r.filePaths[0] }; // the page scans it next, so it can show a message first
 });
 ipcMain.handle("scan-folder", (_e, dir) => scan(dir));
 ipcMain.handle("read-head", async (_e, p) => {

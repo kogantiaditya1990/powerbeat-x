@@ -550,7 +550,7 @@ const baseName=(n)=>n.replace(/\.[^.]+$/,"");
 const frame=(tags,...ids)=>{for(const id of ids){const f=tags[id];if(f!=null){const v=typeof f==="object"&&"data"in f?f.data:f;if(v!=null&&v!=="")return String(v)}}return ""};
 const trackKeys=new Set(),artCache=new Map();
 // Desktop files are read one at a time here, never all up front: a big library would not fit in memory.
-async function tagSource(path,file){if(file)return file;if(!desktop||!path)return null;try{return new Blob([await desktop.readHead(path)])}catch{return null}}
+async function tagSource(path,file){if(file)return file;if(!desktop||!path)return null;try{const b=new Blob([await desktop.readHead(path)]);return b.size?b:null}catch{return null}}
 // Songs of one album usually embed the same cover, so keep a single copy of it.
 function albumArt(t,pic){if(!pic||!pic.data)return null;const d=pic.data,n=d.length;let k=t.dir+"|"+t.album+"|"+n;for(let i=1;i<=16;i++)k+=","+d[Math.floor(n*i/17)];
   if(!artCache.has(k))artCache.set(k,pictureUrl(pic));return artCache.get(k)}
@@ -562,7 +562,8 @@ async function addTrack({name,path,file,url}){
   const t={id:nextId++,key,file,url,path:p,dir,title:baseName(name),artist:"Unknown artist",albumArtist:"",album:"Unknown album",genre:"Unknown genre",composer:"Unknown composer",year:"Unknown year",track:0,duration:0,art:null,lyrics:""};
   S.tracks.push(t);S.byId.set(t.id,t);
   if(!S.stats[key]){S.stats[key]={added:Date.now(),plays:0};saveStats()}
-  const tags=await readTags(await tagSource(path,file));
+  const src=await tagSource(path,file);t.unreadable=!src||!src.size;
+  const tags=await readTags(src);
   if(tags.title)t.title=String(tags.title);
   if(tags.artist)t.artist=String(tags.artist);
   if(tags.album)t.album=String(tags.album);
@@ -581,12 +582,12 @@ async function ingest(items){
   for(const l of lrc){try{const text=l.file?await l.file.text():await desktop.readText(l.path);S.lyricsFiles.set(baseName(l.name).toLowerCase(),text)}catch{}}
   if(!audio.length){toast(lrc.length?`Loaded ${lrc.length} lyrics file${lrc.length>1?"s":""}`:"No audio files found");if(lrc.length)loadLyrics(S.queue[S.qi]);return}
   toast(`Adding ${audio.length} track${audio.length>1?"s":""}…`);
-  let added=0,i=0,shown=performance.now(),gap=2000;
+  let added=0,bad=0,i=0,shown=performance.now(),gap=2000;
   // Show progress every 2 s (less often if the page is slow to draw), only on pages that list the library, and never under an active selection.
   const progress=()=>{const n=performance.now();if(n-shown<gap)return;if((S.route.page==="library"||S.route.page==="cat")&&!S.sel)render();shown=performance.now();gap=Math.max(2000,(shown-n)*40)};
-  const work=async()=>{while(i<audio.length){const it=audio[i++];if(await addTrack(it)){added++;progress()}}};
+  const work=async()=>{while(i<audio.length){const t=await addTrack(audio[i++]);if(t){added++;if(t.unreadable)bad++;progress()}}};
   await Promise.all([work(),work(),work(),work()]);
-  render();toast(`Added ${added} track${added===1?"":"s"}`);fillDurations();
+  render();toast(!added?"Already in your library":`Added ${added} track${added===1?"":"s"}`+(bad?` (${bad} couldn't be opened)`:""));fillDurations();
 }
 let durBusy=false;
 async function fillDurations(){
@@ -597,7 +598,7 @@ async function fillDurations(){
 }
 const fromFileList=(list)=>[...list].map(f=>({name:f.name,path:f.webkitRelativePath||f.name,file:f}));
 async function addFiles(){if(desktop){const items=await desktop.pickFiles();if(items)ingest(items)}else $("fileIn").click()}
-async function addFolder(){if(desktop){const r=await desktop.pickFolder();if(r){const f=store.get("folders",[]);if(!f.includes(r.folder)){f.push(r.folder);store.set("folders",f)}ingest(r.items)}}else $("dirIn").click()}
+async function addFolder(){if(desktop){const r=await desktop.pickFolder();if(r){const f=store.get("folders",[]);if(!f.includes(r.folder)){f.push(r.folder);store.set("folders",f)}toast("Looking for music…");ingest(await desktop.scanFolder(r.folder))}}else $("dirIn").click()}
 async function rescan(){if(!desktop)return;for(const f of store.get("folders",[])){const items=await desktop.scanFolder(f);if(items&&items.length)await ingest(items)}}
 $("fileIn").onchange=e=>{ingest(fromFileList(e.target.files));e.target.value=""};
 $("dirIn").onchange=e=>{ingest(fromFileList(e.target.files));e.target.value=""};
