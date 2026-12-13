@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' file:; img-src 'self' file: data:; style-src 'self' 'unsafe-inline' file:; script-src 'self' 'unsafe-inline'">
+<title>Video controls</title>
+<link rel="stylesheet" href="../vendor/fonts/outfit.css">
+<style>
+/* The controls over the video, laid out like MX Player. This window is transparent: the video shows through. */
+:root{--accent:#35e35f;--ink:#06120a;--glass:rgb(18 20 26/72%)}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;overflow:hidden;background:transparent;color:#fff;font-family:Outfit,"Segoe UI",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+svg{width:24px;height:24px;fill:currentColor;flex:none}
+body.hide{cursor:none}
+#hit{position:fixed;inset:0}
+.layer{position:fixed;left:0;right:0;transition:opacity .25s,transform .25s}
+body.hide .layer.auto{opacity:0;pointer-events:none}
+#top{top:0;padding:14px 18px 40px;display:flex;align-items:center;gap:10px;background:linear-gradient(#000a,#0000)}
+body.hide #top{transform:translateY(-12px)}
+#title{flex:1;min-width:0;display:grid}
+#title b{font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px #0008}
+#title small{font-size:13px;opacity:.75}
+.ib{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;transition:background .15s}
+.ib:hover{background:#ffffff22}.ib.on{color:var(--accent)}
+.ib:disabled{opacity:.35;cursor:default}.ib:disabled:hover{background:none}
+#bottom{bottom:0;padding:40px 18px 14px;background:linear-gradient(#0000,#000b)}
+body.hide #bottom{transform:translateY(12px)}
+#seekrow{display:flex;align-items:center;gap:14px;font-size:14px;font-variant-numeric:tabular-nums;font-weight:600}
+#cur,#end{min-width:52px;text-shadow:0 1px 3px #0009}#end{text-align:right;cursor:pointer}
+#bar{position:relative;flex:1;height:26px;cursor:pointer;touch-action:none}
+#bar .track{position:absolute;left:0;right:0;top:11px;height:4px;border-radius:4px;background:#ffffff40;transition:height .15s,top .15s}
+#bar .fill{position:absolute;left:0;top:11px;height:4px;border-radius:4px;background:var(--accent);transition:height .15s,top .15s}
+#bar .knob{position:absolute;top:13px;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;background:var(--accent);box-shadow:0 1px 6px #0008;transform:scale(.8);transition:transform .15s}
+#bar:hover .track,#bar:hover .fill,#bar.drag .track,#bar.drag .fill{top:10px;height:6px}
+#bar:hover .knob,#bar.drag .knob{transform:scale(1.1)}
+#tip{position:absolute;bottom:30px;transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+#tip.show{display:flex}
+#tip .pic{width:200px;aspect-ratio:16/9;border-radius:10px;background:#000 center/cover no-repeat;box-shadow:0 0 0 2px #fff,0 6px 20px #000a}
+#tip .pic:not(.has){display:none}
+#tip span{padding:3px 9px;border-radius:8px;background:#000c;font-size:14px;font-weight:700}
+#btnrow{display:flex;align-items:center;gap:6px;margin-top:6px}
+#btnrow .grow{flex:1;display:flex;align-items:center;gap:6px}#btnrow .grow.r{justify-content:flex-end}
+#play{width:60px;height:60px;border-radius:50%;background:var(--accent);color:var(--ink);display:grid;place-items:center;box-shadow:0 4px 18px #0007;transition:transform .12s}
+#play:hover{transform:scale(1.06)}#play svg{width:34px;height:34px}
+.chip{height:32px;padding:0 12px;border-radius:9px;border:1.5px solid #ffffffa0;font-size:13.5px;font-weight:800;letter-spacing:.03em;display:inline-flex;align-items:center}
+.chip:hover{background:#ffffff22}.chip.sw{border-color:var(--accent);color:var(--accent)}
+#mid{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;gap:14px;pointer-events:none;text-align:center}
+#note{padding:10px 20px;border-radius:14px;background:var(--glass);backdrop-filter:blur(12px);font-size:20px;font-weight:700;opacity:0;transition:opacity .2s}
+#note.show{opacity:1}
+#err{display:none;padding:14px 22px;border-radius:14px;background:var(--glass);font-size:18px;font-weight:600}#err.show{display:block}
+#spin{display:none;width:52px;height:52px;border-radius:50%;border:5px solid #ffffff40;border-top-color:var(--accent);animation:spin 1s linear infinite}#spin.show{display:block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ripple{position:fixed;top:0;bottom:0;width:34%;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .35s;font-size:20px;font-weight:800}
+.ripple.l{left:0;border-radius:0 50% 50% 0;background:radial-gradient(circle at 30% 50%,#ffffff26,#fff0 70%)}
+.ripple.r{right:0;border-radius:50% 0 0 50%;background:radial-gradient(circle at 70% 50%,#ffffff26,#fff0 70%)}
+.ripple.show{opacity:1}
+.pill{position:fixed;left:50%;bottom:130px;transform:translateX(-50%);display:none;align-items:center;gap:12px;padding:8px 8px 8px 18px;border-radius:999px;background:var(--glass);backdrop-filter:blur(12px);font-size:15px;font-weight:600;white-space:nowrap}
+.pill.show{display:flex}
+.pill button{padding:8px 16px;border-radius:999px;background:#ffffff22;font-weight:700}.pill button.pri{background:var(--accent);color:var(--ink)}
+#endbox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;gap:16px}#endbox.show{display:flex}
+#endbox button{display:grid;place-items:center;gap:6px;width:110px;padding:16px 0;border-radius:18px;background:var(--glass);backdrop-filter:blur(12px);font-weight:700}
+#endbox button:hover{background:#2a2d36cc}#endbox svg{width:36px;height:36px}
+#menu{position:fixed;top:0;right:0;bottom:0;width:340px;max-width:100%;padding:18px 18px 24px;overflow:auto;background:rgb(14 16 21/88%);backdrop-filter:blur(22px) saturate(1.5);transform:translateX(105%);transition:transform .22s;scrollbar-width:thin}
+#menu.show{transform:none}
+#menu{z-index:5;background:rgb(14 16 21/94%)}
+#menu h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;opacity:.6;margin:18px 2px 9px}
+#menu h3:first-of-type{margin-top:4px}
+#menu .row{display:flex;flex-wrap:wrap;gap:7px}
+#menu .row button{padding:8px 13px;border-radius:10px;background:#ffffff14;font-weight:600;font-size:14.5px}
+#menu .row button:hover{background:#ffffff26}#menu .row button.on{background:var(--accent);color:var(--ink)}
+#menu .head{display:flex;align-items:center;justify-content:space-between}
+#menu .head b{font-size:18px}
+#menu input[type=range]{width:100%;accent-color:var(--accent);margin-top:8px}
+#lockbtn{position:fixed;left:18px;top:18px;display:none}
+body.locked #top,body.locked #bottom,body.locked #menu{display:none}
+body.locked:not(.hide) #lockbtn{display:grid}
+#lockbtn{background:var(--glass)}
+#kids{position:fixed;left:50%;top:24px;transform:translateX(-50%);display:none;padding:10px 18px;border-radius:12px;background:var(--glass);font-weight:600}
+#kids.show{display:block}
+#help{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:none;padding:20px 24px;border-radius:18px;background:rgb(14 16 21/92%);backdrop-filter:blur(20px);min-width:420px}
+#help.show{display:block}
+#help h4{font-size:18px;margin-bottom:12px}
+#help dl{display:grid;grid-template-columns:auto 1fr;gap:6px 18px;font-size:14.5px}
+#help dt{font-weight:700;color:var(--accent)}
+@media (max-width:520px){#btnrow .hide-s{display:none}#play{width:52px;height:52px}#top{padding:10px 10px 30px}#bottom{padding:30px 10px 10px}.ib{width:40px;height:40px}}
+</style>
+</head>
+<body class="hide">
+<div id="hit"></div>
+<div class="ripple l" id="rl"></div><div class="ripple r" id="rr"></div>
+<div id="mid"><div id="spin"></div><div id="err"></div><div id="note"></div></div>
+<div id="endbox"><button id="replay"></button><button id="endNext"></button></div>
+<div class="pill" id="resume"></div>
+<header class="layer auto" id="top">
+  <button class="ib" id="back" title="Back to the videos (Esc)" aria-label="Back"></button>
+  <div id="title"><b id="name"></b><small id="count"></small></div>
+  <button class="ib" id="loop" title="Repeat (L)" aria-label="Repeat"></button>
+  <button class="ib" id="shuffle" title="Shuffle" aria-label="Shuffle"></button>
+  <button class="ib" id="more" title="More" aria-label="More"></button>
+</header>
+<footer class="layer auto" id="bottom">
+  <div id="seekrow"><span id="cur">0:00</span><div id="bar" role="slider" aria-label="Seek"><div class="track"></div><div class="fill"></div><div class="knob"></div><div id="tip"><div class="pic"></div><span></span></div></div><span id="end" title="Click for the time left">0:00</span></div>
+  <div id="btnrow">
+    <div class="grow"><button class="ib" id="lock" title="Lock" aria-label="Lock"></button><button class="ib hide-s" id="rotate" title="Turn (R)" aria-label="Turn"></button></div>
+    <button class="ib" id="prev" title="Previous (P)" aria-label="Previous"></button>
+    <button id="play" title="Play or pause (Space)" aria-label="Play"></button>
+    <button class="ib" id="next" title="Next (N)" aria-label="Next"></button>
+    <div class="grow r"><button class="ib" id="zoomb" title="Fit, fill, stretch, 100 % (Z)" aria-label="Zoom"></button><button class="chip hide-s" id="hw" title="Hardware or software decoding (D)">HW</button><button class="chip hide-s" id="speed" title="Speed ([ and ])">1×</button><button class="ib" id="full" title="Full screen (F)" aria-label="Full screen"></button></div>
+  </div>
+</footer>
+<aside id="menu" aria-label="Video settings"></aside>
+<button class="ib" id="lockbtn" title="Unlock" aria-label="Unlock"></button>
+<div id="kids">Kids lock: click the four corners, top left first, going clockwise</div>
+<div id="help"><h4>Keyboard and mouse</h4><dl>
+  <dt>Space</dt><dd>Play or pause</dd><dt>← →</dt><dd>10 s back or forward (Shift 3 s, Ctrl 1 min)</dd><dt>↑ ↓ · wheel</dt><dd>Volume</dd>
+  <dt>F · double-click</dt><dd>Full screen</dd><dt>Double-click left / right</dt><dd>10 s back or forward</dd><dt>Drag on the video</dt><dd>Seek (move the picture when zoomed)</dd>
+  <dt>Ctrl + wheel</dt><dd>Zoom</dd><dt>[ ] =</dt><dd>Slower, faster, normal speed</dd><dt>N P</dt><dd>Next, previous</dd><dt>Z A R</dt><dd>Fit/fill, shape, turn</dd>
+  <dt>M L D</dt><dd>Mute, repeat, hardware/software</dd><dt>V B</dt><dd>Next subtitle, next audio track</dd><dt>0 – 9</dt><dd>Jump to 0 – 90 %</dd><dt>Esc</dt><dd>Leave full screen, then back</dd>
+</dl></div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const P={back:"M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z",more:"M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
+ play:"M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14z",pause:"M7 5h3a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm7 0h3a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z",
+ next:"M5 6.3v11.4a1 1 0 0 0 1.5.86L15 13v4.5a1 1 0 0 0 1 1h1.5a1 1 0 0 0 1-1v-11a1 1 0 0 0-1-1H16a1 1 0 0 0-1 1V11L6.5 5.44A1 1 0 0 0 5 6.3z",prev:"M19 6.3v11.4a1 1 0 0 1-1.5.86L9 13v4.5a1 1 0 0 1-1 1H6.5a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1H8a1 1 0 0 1 1 1V11l8.5-5.56A1 1 0 0 1 19 6.3z",
+ lock:"M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-5 8a2 2 0 1 1 0-4 2 2 0 0 1 0 4zm2-8h-4V7a2 2 0 0 1 4 0z",
+ unlock:"M17 9H9V7a3 3 0 0 1 5.8-1.1l1.9-.7A5 5 0 0 0 7 7v2a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2zm-5 8a2 2 0 1 1 0-4 2 2 0 0 1 0 4z",
+ rotate:"M7.3 7.3 9 9V4H4l1.9 1.9A9 9 0 0 0 12 21v-2a7 7 0 0 1-4.7-11.7zM18.1 5.9A9 9 0 0 0 13 3.1v2a7 7 0 0 1 3.7 2.2zM19 12a7 7 0 0 1-.6 2.8l1.6 1.2A9 9 0 0 0 21 12zm-2.7 6.2A7 7 0 0 1 13 19v2a9 9 0 0 0 4.6-1.6z",
+ fit:"M19 12h-2v3h-3v2h5zM7 9h3V7H5v5h2zm14-6H3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H3V5h18z",
+ fill:"M3 5v4h2V5h4V3H5a2 2 0 0 0-2 2zm2 10H3v4a2 2 0 0 0 2 2h4v-2H5zm14 4h-4v2h4a2 2 0 0 0 2-2v-4h-2zm0-16h-4v2h4v4h2V5a2 2 0 0 0-2-2z",
+ stretch:"M2 12l4-4v3h12V8l4 4-4 4v-3H6v3z",
+ z100:"M3 5v14h18V5zm16 12H5V7h14zM8 15h2V9H7v2h1zm3 0h4V9h-4zm2-4h0v2h0zm-0.5 0h1v2h-1z",
+ full:"M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z",unfull:"M5 16h3v3h2v-5H5zm3-8H5v2h5V5H8zm6 11h2v-3h3v-2h-5zm2-11V5h-2v5h5V8z",
+ repeat:"M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z",repeat1:"M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2zm-4-2V9h-1l-2 1v1h1.5v4z",
+ shuffle:"M10.6 9.2 5.4 4 4 5.4l5.2 5.2zM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2z",
+ replay:"M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"};
+const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+for(const [id,n] of [["back","back"],["more","more"],["prev","prev"],["next","next"],["lock","lock"],["rotate","rotate"],["lockbtn","unlock"],["shuffle","shuffle"]])$(id).innerHTML=ic(n);
+$("replay").innerHTML=ic("replay")+"Replay";$("endNext").innerHTML=ic("next")+"Next";
+const go=(w,...a)=>vp.do(w,...a);
+const fmt=s=>{if(!isFinite(s)||s<0)s=0;s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,"0");return h?`${h}:${String(m).padStart(2,"0")}:${x}`:`${m}:${x}`};
+let S={time:0,dur:0,pause:true},left=false,drag=null,hideT=0,full=false;
+
+/* ---------- Showing and hiding the controls ---------- */
+const menuOpen=()=>$("menu").classList.contains("show");
+function show(){document.body.classList.remove("hide");clearTimeout(hideT);hideT=setTimeout(autoHide,3000)}
+function autoHide(){if(S.pause&&!S.locked||menuOpen()||drag||document.querySelector("#top:hover,#bottom:hover"))return void(hideT=setTimeout(autoHide,1500));document.body.classList.add("hide")}
+function hideNow(){clearTimeout(hideT);if(!menuOpen())document.body.classList.add("hide")}
+// Only a real move shows the controls: a window appearing under a still pointer also sends mousemove.
+let lastXY="";addEventListener("mousemove",e=>{const xy=e.screenX+","+e.screenY+","+e.clientX+","+e.clientY;if(xy!==lastXY){const first=!lastXY;lastXY=xy;if(!first)show()}});
+
+/* ---------- State from the player ---------- */
+function paint(){
+  const d=S.dur||0,t=drag&&drag.kind==="bar"?drag.t:S.time||0,f=d?Math.min(1,t/d):0;
+  document.querySelector("#bar .fill").style.width=f*100+"%";document.querySelector("#bar .knob").style.left=f*100+"%";
+  $("cur").textContent=fmt(t);$("end").textContent=left?"−"+fmt(d-t):fmt(d);
+}
+function apply(s){
+  Object.assign(S,s);
+  if("title" in s)$("name").textContent=S.title||"";
+  if("pos" in s||"count" in s)$("count").textContent=S.count>1?`${S.pos} / ${S.count}`:"";
+  if("pause" in s||"ended" in s){$("play").innerHTML=ic(S.pause||S.ended?"play":"pause");$("play").setAttribute("aria-label",S.pause?"Play":"Pause");if(S.pause)show()}
+  if("loop" in s){$("loop").innerHTML=ic(S.loop==="one"?"repeat1":"repeat");$("loop").classList.toggle("on",S.loop!=="off");$("loop").title={off:"Repeat: off",all:"Repeat: all",one:"Repeat: this video"}[S.loop]+" (L)"}
+  if("shuffle" in s)$("shuffle").classList.toggle("on",!!S.shuffle);
+  if("next" in s)$("next").disabled=!S.next;
+  if("zoomMode" in s)$("zoomb").innerHTML=ic({fit:"fit",fill:"fill",stretch:"stretch",100:"z100"}[S.zoomMode]||"fit");
+  if("hw" in s||"hwdec" in s){$("hw").textContent=S.hw?"HW":"SW";$("hw").classList.toggle("sw",!S.hw);$("hw").title=(S.hw?`Hardware decoding${S.hwdec?" ("+S.hwdec+")":""}`:"Software decoding")+". Click to switch (D)."}
+  if("speed" in s)$("speed").textContent=(+S.speed||1).toFixed(2).replace(/\.?0+$/,"")+"×";
+  if("buffering" in s||"ready" in s||"error" in s)$("spin").classList.toggle("show",!!(S.buffering||(!S.ready&&!S.error&&S.title)));
+  if("error" in s){$("err").textContent=S.error||"";$("err").classList.toggle("show",!!S.error)}
+  if("resume" in s)resumePill();
+  if("ended" in s){$("endbox").classList.toggle("show",!!S.ended);$("endNext").style.display=S.next?"":"none";if(S.ended)show()}
+  if("locked" in s){document.body.classList.toggle("locked",!!S.locked);$("kids").classList.remove("show");if(S.locked){$("menu").classList.remove("show");hideNow()}}
+  if("full" in s)$("full").innerHTML=ic(S.full?"unfull":"full");
+  paint();if(menuOpen())menu();
+}
+vp.onState(apply);
+vp.onLook(l=>{if(!l)return;const r=document.documentElement.style;if(l.accent)r.setProperty("--accent",l.accent);if(l.ink)r.setProperty("--ink",l.ink)});
+let noteT=0;vp.onNote(t=>{const n=$("note");n.textContent=t;n.classList.add("show");clearTimeout(noteT);noteT=setTimeout(()=>n.classList.remove("show"),900)});
+vp.onHelp(()=>$("help").classList.toggle("show"));
+vp.onClosed(()=>{$("menu").classList.remove("show");$("help").classList.remove("show");$("endbox").classList.remove("show");S={time:0,dur:0,pause:true};document.body.classList.add("hide")});
+addEventListener("resize",()=>{full=innerWidth>=screen.width&&innerHeight>=screen.height;$("full").innerHTML=ic(full?"unfull":"full")});
+$("full").innerHTML=ic("full");
+
+/* ---------- Resume ---------- */
+let resumeT=0;
+function resumePill(){
+  const r=S.resume,p=$("resume");clearTimeout(resumeT);
+  if(!r){p.classList.remove("show");return}
+  if(r.ask){p.innerHTML=`<span>Continue from ${fmt(r.at)}?</span><button id="rNo">Start over</button><button class="pri" id="rYes">Continue</button>`;$("rYes").onclick=()=>go("resume",true);$("rNo").onclick=()=>go("resume",false)}
+  else{p.innerHTML=`<span>Continued from ${fmt(r.at)}</span><button id="rNo">Start over</button>`;$("rNo").onclick=()=>{go("startOver");p.classList.remove("show")};resumeT=setTimeout(()=>p.classList.remove("show"),7000)}
+  p.classList.add("show");show();
+}
+
+/* ---------- Buttons ---------- */
+$("back").onclick=()=>go("close");$("play").onclick=()=>go("toggle");$("next").onclick=()=>go("next");$("prev").onclick=()=>go("prev");
+$("loop").onclick=()=>go("loop");$("shuffle").onclick=()=>go("shuffle");$("rotate").onclick=()=>go("rotate");$("zoomb").onclick=()=>go("zoomCycle");
+$("hw").onclick=()=>go("hw");$("speed").onclick=()=>{menu();$("menu").classList.add("show")};$("full").onclick=()=>go("full");
+$("lock").onclick=()=>go("lock","on");$("lockbtn").onclick=()=>{if(S.locked==="on")go("lock","")};
+$("end").onclick=()=>{left=!left;paint()};
+$("more").onclick=()=>{menu();$("menu").classList.toggle("show");show()};
+$("replay").onclick=()=>go("toggle");$("endNext").onclick=()=>go("next");
+document.addEventListener("mousedown",()=>go("focus"),true);
+
+/* ---------- The side menu ---------- */
+function menu(){
+  const row=(items,cur,fn)=>`<div class="row">${items.map(([v,n])=>`<button data-k="${fn}" data-v="${v}" class="${String(v)===String(cur)?"on":""}">${n}</button>`).join("")}</div>`;
+  $("menu").innerHTML=`<div class="head"><b>Video</b><button class="ib" id="mClose" aria-label="Close">${ic("back")}</button></div>
+  <h3>Speed · ${(+S.speed||1).toFixed(2).replace(/\.?0+$/,"")}×</h3>${row([[0.5,"0.5"],[0.75,"0.75"],[1,"Normal"],[1.25,"1.25"],[1.5,"1.5"],[2,"2"],[3,"3"]],+S.speed||1,"speed")}
+  <input type="range" id="mSpeed" min="0.25" max="4" step="0.05" value="${+S.speed||1}" aria-label="Speed">
+  <h3>Fit the picture</h3>${row([["fit","Fit"],["fill","Fill (crop)"],["stretch","Stretch"],["100","100 %"]],S.zoomMode,"zoomMode")}
+  <h3>Shape</h3>${row([["-1","Original"],["16:9","16:9"],["4:3","4:3"],["21:9","21:9"],["2.35:1","2.35:1"],["1:1","1:1"]],S.aspect||"-1","aspect")}
+  <h3>Picture</h3><div class="row"><button data-k="rotate">Turn 90° (${S.rotate||0}°)</button><button data-k="mirror" class="${S.mirror?"on":""}">Mirror</button><button data-k="zoomReset">Reset zoom</button></div>
+  <h3>Repeat</h3>${row([["off","Off"],["all","All"],["one","This video"]],S.loop,"loop")}
+  <h3>Order</h3><div class="row"><button data-k="shuffle" class="${S.shuffle?"on":""}">Shuffle</button></div>
+  <h3>Decoding</h3>${row([[1,"Hardware"],[0,"Software"]],S.hw?1:0,"hwSet")}
+  <h3>Lock</h3><div class="row"><button data-k="lock" data-v="on">Lock the screen</button><button data-k="lock" data-v="kids">Kids lock</button></div>
+  <h3>Help</h3><div class="row"><button data-k="help">Keyboard and mouse</button></div>`;
+  $("mClose").onclick=()=>$("menu").classList.remove("show");
+  $("mSpeed").oninput=e=>go("speed",+e.target.value);
+  $("menu").querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v;
+    if(k==="help"){$("help").classList.add("show");return}
+    if(k==="hwSet"){if((+v===1)!==!!S.hw)go("hw");return}
+    if(k==="lock"){go("lock",v);return}
+    go(k,v===undefined?undefined:k==="speed"?+v:v)});
+}
+
+/* ---------- The seek bar ---------- */
+const bar=$("bar"),tip=$("tip");
+const barT=e=>{const r=bar.getBoundingClientRect(),f=Math.min(1,Math.max(0,(e.clientX-r.left)/r.width));return {f,t:f*(S.dur||0),x:f*r.width}};
+let pvAsk=0,pvLast=-1;
+function tipAt(e){const {t,x}=barT(e);tip.style.left=Math.min(Math.max(x,104),bar.clientWidth-104)+"px";tip.querySelector("span").textContent=fmt(t);tip.classList.add("show");
+  const now=Date.now();if(S.dur&&Math.abs(t-pvLast)>Math.max(1,S.dur/400)&&now-pvAsk>120){pvAsk=now;pvLast=t;go("preview",t)}}
+vp.onPreview(p=>{const pic=tip.querySelector(".pic");if(Math.abs(p.t-((drag&&drag.t)??pvLast))>Math.max(5,S.dur/50))return;pic.style.backgroundImage=`url("${p.url}")`;pic.classList.add("has")});
+bar.addEventListener("mousemove",e=>{if(!drag)tipAt(e)});
+bar.addEventListener("mouseleave",()=>{if(!drag)tip.classList.remove("show")});
+bar.addEventListener("mousedown",e=>{if(e.button)return;e.preventDefault();drag={kind:"bar",t:barT(e).t};bar.classList.add("drag");tipAt(e);paint()});
+
+/* ---------- Gestures on the video ---------- */
+const hit=$("hit");let down=null,clickT=0,lastClick=0;
+const zone=x=>x<innerWidth/3?"l":x>innerWidth*2/3?"r":"m";
+function ripple(side){const el=$(side==="l"?"rl":"rr");el.textContent=side==="l"?"−10 s":"+10 s";el.classList.add("show");setTimeout(()=>el.classList.remove("show"),450)}
+hit.addEventListener("mousedown",e=>{
+  if(e.button===2)return;
+  if(S.locked==="kids"){kidsTap(e);return}
+  if(S.locked){show();return}
+  if($("help").classList.contains("show")){$("help").classList.remove("show");return}
+  if(menuOpen()){$("menu").classList.remove("show");return}
+  down={x:e.clientX,y:e.clientY,t0:S.time||0,moved:false,zoomed:(S.zoom||0)>0.01};
+});
+addEventListener("mousemove",e=>{
+  if(drag&&drag.kind==="bar"){drag.t=barT(e).t;tipAt(e);paint();return}
+  if(!down)return;
+  const dx=e.clientX-down.x,dy=e.clientY-down.y;
+  if(!down.moved&&Math.hypot(dx,dy)<8)return;
+  if(!down.moved){down.moved=true;down.lx=e.clientX;down.ly=e.clientY;clearTimeout(clickT)}
+  if(down.zoomed){const k=2**(S.zoom||0);go("pan",(e.clientX-down.lx)/innerWidth/k,(e.clientY-down.ly)/innerHeight/k);down.lx=e.clientX;down.ly=e.clientY;return}
+  // Dragging the whole width moves through up to 10 minutes, less for short videos.
+  const span=Math.min(Math.max(S.dur||0,60),600),t=Math.min(Math.max(0,down.t0+dx/innerWidth*span),S.dur||0);
+  down.target=t;drag={kind:"scrub",t};const d=t-down.t0;
+  const n=$("note");n.textContent=`${d<0?"−":"+"}${fmt(Math.abs(d))}  ·  ${fmt(t)}`;n.classList.add("show");clearTimeout(noteT);
+  paint();
+});
+addEventListener("mouseup",e=>{
+  if(drag&&drag.kind==="bar"){go("seekTo",drag.t,true);S.time=drag.t;drag=null;bar.classList.remove("drag");if(!bar.matches(":hover"))tip.classList.remove("show");paint();return}
+  if(!down)return;const d=down;down=null;
+  if(d.moved){if(drag&&drag.kind==="scrub"){go("seekTo",drag.t,true);S.time=drag.t;noteT=setTimeout(()=>$("note").classList.remove("show"),500)}drag=null;paint();return}
+  // One click shows or hides the controls; a second click soon after is a double-click.
+  const now=Date.now();
+  if(now-lastClick<300){clearTimeout(clickT);lastClick=0;const z=zone(e.clientX);if(z==="m")go("full");else{go("seek",z==="l"?-10:10);ripple(z)}return}
+  lastClick=now;
+  clickT=setTimeout(()=>{if(document.body.classList.contains("hide"))show();else hideNow()},300);
+});
+hit.addEventListener("contextmenu",e=>{e.preventDefault();if(!S.locked){menu();$("menu").classList.add("show");show()}});
+addEventListener("wheel",e=>{if(S.locked||e.target.closest("#menu"))return;e.preventDefault();show();
+  if(e.ctrlKey)go("zoom",e.deltaY<0?0.1:-0.1);else go("volume",e.deltaY<0?5:-5)},{passive:false});
+
+/* ---------- Kids lock: the four corners, clockwise ---------- */
+let kids=[],kidsT=0;
+function kidsTap(e){
+  const cx=e.clientX<innerWidth*0.2?"l":e.clientX>innerWidth*0.8?"r":"",cy=e.clientY<innerHeight*0.25?"t":e.clientY>innerHeight*0.75?"b":"";
+  const c=cx&&cy?cy+cx:"",want=["tl","tr","br","bl"][kids.length];
+  $("kids").classList.add("show");clearTimeout(kidsT);kidsT=setTimeout(()=>{$("kids").classList.remove("show");kids=[]},4000);
+  if(c===want){kids.push(c);if(kids.length===4){kids=[];go("lock","")}}else kids=c==="tl"?["tl"]:[];
+}
+vp.hello();
+</script>
+</body>
+</html>

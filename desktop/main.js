@@ -15,6 +15,7 @@ const library = require("./library");
 const online = require("./online");
 const backup = require("./backup");
 const videos = require("./videos");
+const video = require("./video");
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
 let win, edge;
@@ -314,9 +315,10 @@ ipcMain.handle("default-apps", () => shell.openExternal("ms-settings:defaultapps
 app.whenReady().then(() => {
   if (!first) return;
   createWindow();
+  video.register({ win, edge });
   openPaths(fileArgs(process.argv));
   win.webContents.once("did-finish-load", () => setTimeout(videos.start, 1500)); // video folders are looked through after the music
-  const send = (k) => win && win.webContents.send("media-key", k);
+  const send = (k) => { if (video.isOpen()) video.key({ key: { play: "MediaPlayPause", next: "MediaTrackNext", prev: "MediaTrackPrevious" }[k] }); else if (win) win.webContents.send("media-key", k); };
   globalShortcut.register("MediaPlayPause", () => send("play"));
   globalShortcut.register("MediaNextTrack", () => send("next"));
   globalShortcut.register("MediaPreviousTrack", () => send("prev"));

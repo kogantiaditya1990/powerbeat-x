@@ -1,5 +1,6 @@
 // Runs in its own process (Electron's utilityProcess), so a damaged video that upsets mpv can't take the app down.
-// For each video it is sent, it saves a picture from 10 % into the video and reads its length and size.
+// For each video it is sent, it saves a picture (from 10 % into the video unless a start is given) and reads its length and size.
+// The video player uses a second copy of it for the pictures over the seek bar.
 // mpv decodes in software here and jumps to the nearest keyframe: a 4K file takes about half a second.
 const fs = require("fs");
 const path = require("path");
@@ -9,7 +10,7 @@ let player = null, job = null, tmp = null;
 const reply = (m) => process.parentPort.postMessage(m);
 
 function start(dir) {
-  tmp = path.join(dir, ".tmp");
+  tmp = path.join(dir, ".tmp-" + process.pid); // its own folder: two copies can run at once
   fs.mkdirSync(tmp, { recursive: true });
   player = mpv.createPlayer({
     options: {
@@ -42,6 +43,8 @@ process.parentPort.on("message", ({ data }) => {
     if (!player) start(data.dir);
     try { fs.rmSync(path.join(tmp, "00000001.jpg"), { force: true }); } catch {}
     job = { path: data.path, out: data.out };
+    player.set("start", data.start != null ? String(data.start) : "10%");
+    player.set("vf", `scale=w=${data.width || 480}:h=-2`);
     if (player.command("loadfile", data.path) < 0) { job = null; reply({ path: data.path, ok: false }); }
   } catch (e) { reply({ path: data.path, ok: false, error: e.message }); }
 });

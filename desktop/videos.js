@@ -13,6 +13,9 @@ const VIDEO = /\.(mp4|m4v|mkv|avi|wmv|mov|webm|ts|m2ts|mts|flv|f4v|3gp|3g2|vob|m
 const SUBTITLE = /\.(srt|ass|ssa|vtt|sub|idx|sup|smi)$/i;
 const SKIP = /^(\$|\.|System Volume Information$)/i; // the Recycle Bin, hidden and system folders
 const VERSION = 1;
+// The player's settings. resume: auto, ask or off. next: play the next video when one ends. gpu: auto, power or fast.
+// zoom: fit, fill, stretch or 100. loop: off, one or all.
+const PREFS = { volume: 100, mute: false, hw: true, resume: "auto", next: true, gpu: "auto", zoom: "fit", loop: "off", shuffle: false };
 const file = (name) => path.join(app.getPath("userData"), name);
 const thumbs = () => file("thumbs");
 
@@ -24,6 +27,8 @@ function load() {
   try { db = JSON.parse(readFileSync(file("videos.json"), "utf8")); } catch {}
   if (!db || db.v !== VERSION || typeof db.items !== "object") db = { v: VERSION, folders: [], hidden: [], seen: [], items: {} };
   for (const k of ["folders", "hidden", "seen"]) if (!Array.isArray(db[k])) db[k] = [];
+  if (typeof db.state !== "object" || !db.state) db.state = {}; // by path: pos (where it stopped), dur, watched, last (when it was played)
+  db.prefs = { ...PREFS, ...(db.prefs || {}) };
   return db;
 }
 function saveNow() {
@@ -122,20 +127,41 @@ function finish(p, m) {
 }
 function got(m) { if (m && m.path === busy) finish(busy, m); }
 
+/* ---------- Where each video stopped ---------- */
+const getState = (p) => load().state[p] || null;
+function setState(p, patch) {
+  load();
+  const s = { ...(db.state[p] || {}), ...patch };
+  db.state[p] = s;
+  const keys = Object.keys(db.state); // only the last 2000 videos played are remembered
+  if (keys.length > 2000) for (const k of keys.sort((a, b) => (db.state[a].last || 0) - (db.state[b].last || 0)).slice(0, keys.length - 2000)) delete db.state[k];
+  changed();
+}
+const getPrefs = () => ({ ...load().prefs });
+function setPrefs(patch) { load(); for (const k of Object.keys(patch || {})) if (k in PREFS) db.prefs[k] = patch[k]; save(); return getPrefs(); }
+
 /* ---------- For the page ---------- */
+const thumbUrl = (it) => (it && it.thumb ? pathToFileURL(path.join(thumbs(), it.thumb)).href : null);
 function listing() {
   load();
+  const st = (p) => db.state[p] || {};
   const items = Object.entries(db.items).map(([p, it]) => ({
     path: p, name: path.basename(p), dir: path.dirname(p), size: it.size, mtime: it.mtime, added: it.added, sub: !!it.sub,
-    dur: it.dur || 0, w: it.w || 0, h: it.h || 0, bad: !!it.bad, thumb: it.thumb ? pathToFileURL(path.join(thumbs(), it.thumb)).href : null
+    dur: it.dur || 0, w: it.w || 0, h: it.h || 0, bad: !!it.bad, thumb: thumbUrl(it), pos: st(p).pos || 0, watched: !!st(p).watched, last: st(p).last || 0
   }));
-  return { folders: db.folders, hidden: db.hidden, items, scanning: !!scanning, left: todo().length, engine: engine() };
+  // Continue watching: videos left part-way (seen before or not), the last one played first. Videos opened from elsewhere count too.
+  const recent = Object.entries(db.state).filter(([, s]) => s.pos > 0 && s.last).sort((a, b) => b[1].last - a[1].last).slice(0, 12)
+    .map(([p, s]) => { const it = db.items[p]; return { path: p, name: path.basename(p), dir: path.dirname(p), size: it?.size || 0, mtime: it?.mtime || 0, added: it?.added || 0, sub: !!it?.sub, dur: s.dur || it?.dur || 0, w: it?.w || 0, h: it?.h || 0, bad: false, thumb: thumbUrl(it), pos: s.pos, watched: false, last: s.last }; });
+  return { folders: db.folders, hidden: db.hidden, items, recent, scanning: !!scanning, left: todo().length, engine: engine() };
 }
 const cleanName = (s) => String(s || "").trim().replace(/[\\/:*?"<>|]/g, "").replace(/[. ]+$/, "");
 
 function register(ipcMain, opts) {
   getWindow = opts.getWindow; during = opts.during || during;
   ipcMain.handle("videos-get", () => listing());
+  ipcMain.handle("videos-prefs", () => getPrefs());
+  ipcMain.handle("videos-set-prefs", (_e, patch) => setPrefs(patch));
+  ipcMain.handle("videos-forget", (_e, p) => { load(); delete db.state[p]; changed(); return listing(); }); // off Continue watching
   ipcMain.handle("videos-rescan", async () => { await rescan(); return listing(); });
   ipcMain.handle("videos-add-folder", async () => {
     const r = await during(() => dialog.showOpenDialog(getWindow(), { properties: ["openDirectory", "multiSelections"] }));
@@ -182,6 +208,7 @@ function register(ipcMain, opts) {
     } catch {}
     delete db.items[p];
     db.items[to] = it;
+    if (db.state[p]) { db.state[to] = db.state[p]; delete db.state[p]; }
     changed();
     return { ok: true, path: to };
   });
@@ -191,12 +218,16 @@ function register(ipcMain, opts) {
     try { await shell.trashItem(p); } catch (e) { return { error: "It couldn't be moved to the Recycle Bin: " + e.message }; }
     dropThumb(db.items[p]);
     delete db.items[p];
+    delete db.state[p];
     changed();
     return { ok: true };
   });
   app.on("before-quit", () => { saveNow(); if (worker) worker.kill(); });
 }
 // At start: look through the folders once the window is up.
-function start() { if (load().folders.length) rescan(); }
+function start() {
+  try { for (const n of require("fs").readdirSync(thumbs())) if (n.startsWith(".tmp")) require("fs").rmSync(path.join(thumbs(), n), { recursive: true, force: true }); } catch {} // left by closed picture makers
+  if (load().folders.length) rescan();
+}
 
-module.exports = { register, start, rescan, saveNow };
+module.exports = { register, start, rescan, saveNow, getState, setState, getPrefs, setPrefs, thumbs, VIDEO };
