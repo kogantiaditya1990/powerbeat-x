@@ -3,6 +3,7 @@
 // Pictures are made one at a time by thumbs.js in its own process, which closes again when there is nothing to do.
 const { app, utilityProcess, shell, dialog, safeStorage } = require("electron");
 const subs = require("./subs");
+const net = require("./net");
 const path = require("path");
 const crypto = require("crypto");
 const fs = require("fs/promises");
@@ -34,12 +35,13 @@ const thumbs = () => file("thumbs");
 
 let db = null, getWindow = () => null, during = (fn) => fn();
 let scanning = null, saveTimer = 0, sendTimer = 0;
+const missing = new Set(); // folders that couldn't be read at the last look (a shared folder whose PC is off, an unplugged drive)
 
 function load() {
   if (db) return db;
   try { db = JSON.parse(readFileSync(file("videos.json"), "utf8")); } catch {}
   if (!db || db.v !== VERSION || typeof db.items !== "object") db = { v: VERSION, folders: [], hidden: [], seen: [], items: {} };
-  for (const k of ["folders", "hidden", "seen"]) if (!Array.isArray(db[k])) db[k] = [];
+  for (const k of ["folders", "hidden", "seen", "links"]) if (!Array.isArray(db[k])) db[k] = []; // links: [{ url, name, last }], the last played first
   if (typeof db.state !== "object" || !db.state) db.state = {}; // by path: pos (where it stopped), dur, watched, last (when it was played)
   db.prefs = { ...PREFS, ...(db.prefs || {}) };
   return db;
@@ -88,6 +90,7 @@ function rescan() {
     const found = new Set(), now = Date.now();
     for (const dir of db.folders.slice()) {
       const r = await walk(dir);
+      if (r.missing) missing.add(dir); else missing.delete(dir);
       if (!db.folders.includes(dir)) continue; // removed while it was being read
       const first = !db.seen.includes(dir); // videos found the first time count as new by their file date, not as new to the app
       for (const v of r.videos) {
@@ -143,6 +146,7 @@ function got(m) { if (m && m.path === busy) finish(busy, m); }
 /* ---------- Where each video stopped ---------- */
 const getState = (p) => load().state[p] || null;
 function setState(p, patch) {
+  if (net.isUrl(p) && /^[a-z0-9+.-]+:\/\/[^/?#]*@/i.test(p)) return; // nothing is remembered for a link with a password in it
   load();
   const s = { ...(db.state[p] || {}), ...patch };
   db.state[p] = s;
@@ -175,8 +179,29 @@ function listing() {
   }));
   // Continue watching: videos left part-way (seen before or not), the last one played first. Videos opened from elsewhere count too.
   const recent = Object.entries(db.state).filter(([, s]) => s.pos > 0 && s.last).sort((a, b) => b[1].last - a[1].last).slice(0, 12)
-    .map(([p, s]) => { const it = db.items[p]; return { path: p, name: path.basename(p), dir: path.dirname(p), size: it?.size || 0, mtime: it?.mtime || 0, added: it?.added || 0, sub: !!it?.sub, dur: s.dur || it?.dur || 0, w: it?.w || 0, h: it?.h || 0, bad: false, thumb: thumbUrl(it), pos: s.pos, watched: false, last: s.last }; });
-  return { folders: db.folders, hidden: db.hidden, items, recent, scanning: !!scanning, left: todo().length, engine: engine() };
+    .map(([p, s]) => { const it = db.items[p], link = net.isUrl(p); return { path: p, name: link ? s.title || net.nameOf(p) : path.basename(p), dir: link ? "" : path.dirname(p), link, size: it?.size || 0, mtime: it?.mtime || 0, added: it?.added || 0, sub: !!it?.sub, dur: s.dur || it?.dur || 0, w: it?.w || 0, h: it?.h || 0, bad: false, thumb: thumbUrl(it), pos: s.pos, watched: false, last: s.last }; });
+  return { folders: db.folders, hidden: db.hidden, items, recent, scanning: !!scanning, left: todo().length, engine: engine(),
+    links: db.links.map((l) => ({ ...l, pos: st(l.url).pos || 0, dur: st(l.url).dur || 0 })), missing: [...missing].filter((d) => db.folders.includes(d)) };
+}
+// A link that was played: first in the list, the last 30 kept. Links with a password in them aren't kept.
+function addLink(url, name) {
+  const c = net.checkLink(url);
+  if (c.error || c.secret) return;
+  load();
+  const old = db.links.find((l) => l.url === c.url);
+  db.links = [{ url: c.url, name: String(name || old?.name || c.name).slice(0, 200), last: Date.now() }, ...db.links.filter((l) => l.url !== c.url)].slice(0, 30);
+  changed();
+}
+function nameLink(url, name) { load(); const l = db.links.find((x) => x.url === url); if (l && name) { l.name = String(name).slice(0, 200); changed(); } }
+const UNC = /^\\\\[^\\/:*?"<>|]+\\[^\\/:*?"<>|]+/;
+const timeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+function addFolders(dirs) {
+  load();
+  for (const d of dirs) if (!db.folders.some((f) => f === d || inside(d, f))) {
+    db.folders = db.folders.filter((f) => !inside(f, d)); // a folder inside the new one is covered by it
+    db.folders.push(d);
+  }
+  changed(); rescan();
 }
 const cleanName = (s) => String(s || "").trim().replace(/[\\/:*?"<>|]/g, "").replace(/[. ]+$/, "");
 
@@ -198,14 +223,31 @@ function register(ipcMain, opts) {
   ipcMain.handle("videos-add-folder", async () => {
     const r = await during(() => dialog.showOpenDialog(getWindow(), { properties: ["openDirectory", "multiSelections"] }));
     if (r.canceled) return null;
-    load();
-    for (const d of r.filePaths) if (!db.folders.some((f) => f === d || inside(d, f))) {
-      db.folders = db.folders.filter((f) => !inside(f, d)); // a folder inside the new one is covered by it
-      db.folders.push(d);
-    }
-    changed(); rescan();
+    addFolders(r.filePaths);
     return listing();
   });
+  // A Windows shared folder typed as \\PC\Share\Folder. It must answer within 10 seconds; one that needs a sign-in is opened in Explorer first.
+  ipcMain.handle("videos-add-share", async (_e, p) => {
+    p = String(p || "").trim().replace(/\//g, "\\").replace(/\\+$/, "");
+    if (!UNC.test(p)) return { error: "Type the shared folder's address, like \\\\PC\\Films." };
+    try { const s = await timeout(fs.stat(p), 10000); if (!s.isDirectory()) return { error: "That address is a file, not a folder." }; }
+    catch (e) {
+      const why = e.message === "timeout" ? "The shared folder didn't answer. Is that PC on?"
+        : e.code === "EACCES" || e.code === "EPERM" ? "That shared folder needs a sign-in. Open it once in Explorer and sign in there, then add it again."
+        : e.code === "ENOENT" || e.code === "ENOTDIR" || e.code === "EINVAL" ? "No shared folder at that address. Check the PC's name and the folder's name."
+        : e.code === "UNKNOWN" || e.code === "ENOTFOUND" || e.code === "EHOSTUNREACH" ? "That PC can't be found on the network. Check its name, and that it's on."
+        : "That shared folder can't be opened. If it needs a password, open it once in Explorer and sign in there.";
+      return { error: why, share: p };
+    }
+    addFolders([p]);
+    return listing();
+  });
+  // Opens a shared folder in Explorer, where Windows asks for the sign-in it needs.
+  ipcMain.handle("videos-open-share", (_e, p) => { p = String(p || ""); if (UNC.test(p)) shell.openPath(p); });
+  ipcMain.handle("videos-link-check", (_e, s) => net.checkLink(s));
+  ipcMain.handle("videos-link-forget", (_e, url) => { load(); db.links = url ? db.links.filter((l) => l.url !== url) : []; changed(); return listing(); });
+  ipcMain.handle("videos-servers", async () => { try { return { list: await net.discover() }; } catch (e) { return { error: "Media servers couldn't be looked for: " + e.message }; } });
+  ipcMain.handle("videos-browse", async (_e, id, objectId) => { try { return await net.browse(String(id), String(objectId ?? "0")); } catch (e) { return { error: e.message === "This operation was aborted" || /timeout/i.test(e.name) ? "The media server didn't answer." : e.message }; } });
   ipcMain.handle("videos-remove-folder", (_e, dir) => {
     load();
     db.folders = db.folders.filter((f) => f !== dir);
@@ -264,4 +306,4 @@ function start() {
 
 const osKey = () => subs.unseal(getPrefs().osKey);
 
-module.exports = { register, start, rescan, saveNow, getState, setState, getPrefs, setPrefs, pagePrefs, osKey, thumbs, VIDEO, SUBTITLE };
+module.exports = { addLink, nameLink, register, start, rescan, saveNow, getState, setState, getPrefs, setPrefs, pagePrefs, osKey, thumbs, VIDEO, SUBTITLE };

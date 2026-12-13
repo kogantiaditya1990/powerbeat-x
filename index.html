@@ -114,6 +114,11 @@ body[data-side="video"] #mini{display:grid}body[data-side="video"] #dock{padding
 .vtools select{border-radius:999px;height:42px;padding:0 14px}
 .vnote{color:var(--muted);font-size:calc(14px*var(--ts));margin:-4px 4px 14px;display:flex;gap:8px;align-items:center}
 .vnote i{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:vpulse 1.2s ease-in-out infinite}@keyframes vpulse{50%{opacity:.25}}
+.vnet{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin:0 0 22px}.vnet form{display:flex;gap:10px;flex-wrap:wrap}.vnet .vsearch{flex:1;min-width:240px}
+.vnet h3{margin:14px 4px 2px;font-size:calc(16px*var(--ts))}.vnet p{margin:0 4px;color:var(--muted);font-size:calc(14px*var(--ts));line-height:1.45}
+.vrow{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:rgb(var(--fg)/5%)}.vrow>svg{width:24px;height:24px;flex:none;opacity:.8}
+.vrow .grow{flex:1;min-width:0}.vrow b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vrow small{display:block;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrow.vbad small{color:#ff8a80}.vrow button.btn{padding:8px 14px}
 .vh{margin:4px 4px 12px;font-size:calc(15px*var(--ts));color:var(--muted)}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px 16px;margin-bottom:26px}
 .vlist{display:grid;gap:4px;margin-bottom:26px}
@@ -669,6 +674,9 @@ const P={
  label:"M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z",
  video:"M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm0 2v10h16V7zm6 2 5 3-5 3z",
  grid:"M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z",
+ link:"M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z",
+ server:"M20 13H4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1zM7 19a2 2 0 1 1 0-4 2 2 0 0 1 0 4zM20 3H4a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1zM7 9a2 2 0 1 1 0-4 2 2 0 0 1 0 4z",
+ share:"M20 6h-8l-2-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2zm-5 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4zm4 8h-8v-1c0-1.33 2.67-2 4-2s4 .67 4 2v1z",
  folder:"M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z",
  tree:"M22 11V3h-7v3H9V3H2v8h7V8h2v10h4v3h7v-8h-7v3h-2V8h2v3z",
  list:"M4 5.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm0 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm0 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM8 6h13v2H8zm0 5h13v2H8zm0 5h13v2H8z",
@@ -1291,7 +1299,7 @@ function vFolders(){
 }
 function vCard(v,i){
   return `<div class="vcard${v.bad?" vbad":""}${v.watched&&!v.pos?" vdone":""}" data-v="${i}" role="button" tabindex="0" title="${esc(v.path)}"><div class="vthumb">${v.thumb?`<img src="${esc(v.thumb)}" loading="lazy" alt="">`:icon("video")}${v.dur?`<span class="vdur">${fmt(v.dur)}</span>`:""}<span class="vtags">${vIsNew(v)?'<b class="vnew">NEW</b>':""}${v.sub?'<b class="vsub">SUB</b>':""}</span>${v.pos>0&&v.dur>0?`<i class="vprog" style="--p:${Math.min(100,v.pos/v.dur*100).toFixed(1)}%"></i>`:""}</div>
-  <div class="vinfo"><div class="vname">${esc(vStem(v.name))}</div><div class="vmeta">${[vRes(v),v.size?fmtBytes(v.size):"",v.bad?"Can't be read":""].filter(Boolean).join(" · ")}</div></div><button class="vmore" data-more="${i}" aria-label="More options for ${esc(v.name)}">${icon("more")}</button></div>`;
+  <div class="vinfo"><div class="vname">${esc(v.link?v.name:vStem(v.name))}</div><div class="vmeta">${[vRes(v),v.size?fmtBytes(v.size):"",v.bad?"Can't be read":""].filter(Boolean).join(" · ")}</div></div><button class="vmore" data-more="${i}" aria-label="More options for ${esc(v.name)}">${icon("more")}</button></div>`;
 }
 function vFolderCard(g,i){
   const t=g.list.find(v=>v.thumb);
@@ -1301,15 +1309,17 @@ function vFolderCard(g,i){
 const vWrap=html=>`<div class="${V.grid?"vgrid":"vlist"}">${html}</div>`;
 function renderVideos(P){
   const inFolder=!!V.dir&&!V.q;
+  if(V.view==="network"&&!V.q){renderNetwork(P);return}
   P.innerHTML=`<div class="wrap">${inFolder?headerHtml(vBase(V.dir),{back:true,sub:V.dir}):headerHtml("Videos")}
-  ${V.data&&V.data.folders.length?`<div class="vtools">${inFolder?"":`<div class="vtabs" role="tablist">${[["folders","Folders"],["all","All videos"]].map(([k,n])=>`<button role="tab" data-view="${k}" aria-selected="${V.view===k}">${n}</button>`).join("")}</div>`}
+  ${V.data&&!V.data.folders.length&&!inFolder?`<div class="vtools">${vTabs()}</div>`:""}
+  ${V.data&&V.data.folders.length?`<div class="vtools">${inFolder?"":vTabs()}
   <label class="vsearch">${icon("search")}<input id="vQ" placeholder="Search videos" value="${esc(V.q)}" aria-label="Search videos"></label>
   <select id="vSort" aria-label="Sort">${Object.entries(VSORTS).map(([k,n])=>`<option value="${k}"${V.sort===k?" selected":""}>${n}</option>`).join("")}</select>
   <button class="circ sm ghost" id="vGrid" aria-label="${V.grid?"Show as a list":"Show as a grid"}" title="${V.grid?"List":"Grid"}">${icon(V.grid?"list":"grid")}</button></div>`:""}
   <div id="vBody"></div></div>`;
   bindHeader(P,vMenu);
   const b=P.querySelector('[data-act="back"]');if(b)b.onclick=vBack;
-  P.querySelectorAll("[data-view]").forEach(x=>x.onclick=()=>{V.view=x.dataset.view;store.set("vView",V.view);render()});
+  bindTabs(P);
   const q=$("vQ");if(q){q.oninput=()=>{V.q=q.value;fillVideos()};q.onkeydown=e=>{if(e.key==="Escape"&&q.value){e.stopPropagation();e.preventDefault();q.value="";V.q="";render()}}}
   const so=$("vSort");if(so)so.onchange=()=>{V.sort=so.value;store.set("vSort",V.sort);fillVideos()};
   const gb=$("vGrid");if(gb)gb.onclick=()=>{V.grid=!V.grid;store.set("vGrid",V.grid);render()};
@@ -1328,6 +1338,8 @@ function fillVideos(){
   const byPath=new Map(d.items.map(v=>[v.path,v])),opened=(S.opened||[]).map(o=>byPath.get(o.path)||{name:o.name,path:o.path,dir:o.path.replace(/[\\/][^\\/]*$/,""),size:o.size||0,mtime:o.mtime||0,added:0,dur:0,w:0,h:0,thumb:null,sub:false});
   // V.cur: every card shown; V.from: the list each one plays in (its folder for Continue watching).
   V.cur=[];V.from=[];V.dirs=[];const cards=(list,from)=>list.map(v=>{V.from.push(from?from(v):list);return vCard(v,V.cur.push(v)-1)}).join("");
+  if(V.view==="network"&&!V.q){fillNetwork(B,cards);$("page").scrollTop=top;return}
+  if((d.missing||[]).length)h+=`<div class="vnote">Can't be reached now: ${d.missing.map(m=>esc(vBase(m))).join(", ")}. Their videos stay listed.</div>`;
   const inFolder=v=>{const g=vSorted(d.items.filter(x=>x.dir===v.dir));return g.some(x=>x.path===v.path)?g:[v]};
   if(V.q.trim()){const w=V.q.trim().toLowerCase().split(/\s+/),hits=vSorted([...vShown(),...opened.filter(o=>!byPath.has(o.path))].filter(v=>w.every(x=>v.name.toLowerCase().includes(x))));
     h+=`<h3 class="vh">${hits.length?`${hits.length} video${hits.length===1?"":"s"}`:"No videos match"}</h3>`+(hits.length?vWrap(cards(hits)):"")}
@@ -1339,10 +1351,75 @@ function fillVideos(){
     else if(V.view==="all"){const all=vSorted(vShown());h+=all.length?vWrap(cards(all)):`<div class="vh">${d.scanning?"":"No videos in these folders yet."}</div>`}
     else{V.dirs=vFolders();h+=V.dirs.length?vWrap(V.dirs.map(vFolderCard).join("")):`<div class="vh">${d.scanning?"":"No videos in these folders yet."}</div>`}
   }
-  if(d.recent?.length)h+=`<button class="vfab" id="vFab" title="Play ${esc(vStem(d.recent[0].name))}" aria-label="Play the last video">${icon("play")}</button>`;
+  if(d.recent?.length)h+=`<button class="vfab" id="vFab" title="Play ${esc(d.recent[0].link?d.recent[0].name:vStem(d.recent[0].name))}" aria-label="Play the last video">${icon("play")}</button>`;
   B.innerHTML=h;const a=$("vAdd");if(a)a.onclick=vAddFolder;$("page").scrollTop=top;
   const fab=$("vFab");if(fab)fab.onclick=()=>{const v=d.recent[0],g=inFolder(v);vPlay(g,g.findIndex(x=>x.path===v.path))};
 }
+const vTabs=()=>`<div class="vtabs" role="tablist">${[["folders","Folders"],["all","All videos"],["network","Network"]].map(([k,n])=>`<button role="tab" data-view="${k}" aria-selected="${V.view===k}">${n}</button>`).join("")}</div>`;
+const bindTabs=P=>P.querySelectorAll("[data-view]").forEach(x=>x.onclick=()=>{V.view=x.dataset.view;V.dir=null;VN.at=null;store.set("vView",V.view);$("page").scrollTop=0;render()});
+const isLink=p=>/^[a-z][a-z0-9+.-]+:\/\//i.test(p||"");
+const isShare=p=>/^\\\\/.test(p||"");
+/* ---------- Network: links, shared folders, media servers ---------- */
+const VN={srv:null,busy:false,err:"",at:null}; // at: the media server folder shown {id,name,trail:[{id,name}],data,busy,err}
+function renderNetwork(P){
+  const at=VN.at;
+  if(at){const here=at.trail[at.trail.length-1];
+    P.innerHTML=`<div class="wrap">${headerHtml(here.name,{back:true,sub:at.trail.length>1?at.name+" › "+at.trail.slice(1).map(t=>t.name).join(" › "):at.name})}<div id="vBody"></div></div>`;
+    bindHeader(P,vMenu);P.querySelector('[data-act="back"]').onclick=vNetBack;bindNetBody();fillVideos();return}
+  P.innerHTML=`<div class="wrap">${headerHtml("Videos")}<div class="vtools">${vTabs()}</div>
+  <div class="vnet"><h3>Open a link</h3><p>Web videos and live streams: MP4 and other files, HLS (.m3u8), DASH (.mpd), RTSP cameras, RTMP.</p>
+  <form id="vLinkF"><label class="vsearch">${icon("link")}<input id="vLink" placeholder="Paste a video link" aria-label="Video link" autocomplete="off" spellcheck="false"></label><button class="btn pri">Play</button></form></div>
+  <div id="vBody"></div>
+  <div class="vnet"><h3>Windows shared folders</h3><p>A folder shared by another PC or a network drive (NAS). Its videos join your Folders, with pictures, like any other folder.</p>
+  <form id="vShareF"><label class="vsearch">${icon("share")}<input id="vShare" placeholder="\\\\PC\\Films" aria-label="Shared folder address" autocomplete="off" spellcheck="false"></label><button class="btn">Add</button><button class="btn" type="button" id="vShareB">Browse…</button></form>
+  <div id="vShares" class="vnet" style="margin:0"></div></div>
+  <div class="vnet"><h3>Media servers</h3><p>DLNA servers on your home network: a NAS, Plex, Jellyfin, Kodi, Windows Media Player sharing.</p><div id="vSrv" class="vnet" style="margin:0"></div></div></div>`;
+  bindHeader(P,vMenu);bindTabs(P);
+  $("vLinkF").onsubmit=e=>{e.preventDefault();vOpenLink($("vLink").value)};
+  $("vShareF").onsubmit=async e=>{e.preventDefault();const r=await desktop.videos("add-share",$("vShare").value);if(r.error){toast(r.error);if(r.share)VN.shareErr=r.share;fillNetwork();return}V.data=r;$("vShare").value="";toast("Shared folder added. Looking for videos…");fillVideos()};
+  $("vShareB").onclick=vAddFolder;
+  bindNetBody();
+  $("vShares").onclick=async e=>{const b=e.target.closest("[data-sh]");if(!b)return;const p=b.dataset.p;
+    if(b.dataset.sh==="open")desktop.videos("open-share",p);else if(b.dataset.sh==="remove"){V.data=await desktop.videos("remove-folder",p);fillVideos()}else if(b.dataset.sh==="again")vRescan()};
+  $("vSrv").onclick=e=>{const b=e.target.closest("[data-srv]");if(b){const s=VN.srv[+b.dataset.srv];vNetOpen({id:s.id,name:s.name,trail:[{id:"0",name:s.name}]});return}if(e.target.closest("#vFind"))vFindServers()};
+  fillVideos();
+  if(!VN.srv&&!VN.busy)vFindServers();
+}
+function bindNetBody(){const body=$("vBody");
+  body.onclick=e=>{const m=e.target.closest("[data-more]");if(m){e.stopPropagation();vMenuFor(m,+m.dataset.more);return}
+    const f=e.target.closest("[data-nf]");if(f){const g=VN.at.data.folders[+f.dataset.nf];VN.at.trail.push({id:g.id,name:g.name});vNetLoad();return}
+    if(e.target.closest("#vNetAgain")){vNetLoad();return}
+    const c=e.target.closest(".vcard[data-v]");if(c)vOpen(+c.dataset.v)};
+  body.oncontextmenu=e=>{const c=e.target.closest(".vcard[data-v]");if(!c)return;e.preventDefault();vMenuFor(c.querySelector(".vmore"),+c.dataset.v)};
+  body.onkeydown=e=>{if(e.key==="Enter"&&e.target.classList.contains("vcard"))e.target.click()};
+}
+// The parts of the Network view that change: played links, shared folders, servers, or one server folder.
+function fillNetwork(B,cards){
+  const d=V.data;let h="";
+  if(VN.at){const a=VN.at;
+    if(a.busy)h=`<div class="vnote"><i></i>Opening…</div>`;
+    else if(a.err)h=`<div class="vnote">${esc(a.err)}</div><button class="btn" id="vNetAgain">Try again</button>`;
+    else if(a.data){const f=a.data.folders,v=a.data.videos;
+      if(f.length)h+=vWrap(f.map((g,i)=>`<div class="vcard" data-nf="${i}" role="button" tabindex="0"><div class="vthumb">${icon("folder")}${g.count!=null?`<span class="vcount">${g.count}</span>`:""}</div><div class="vinfo"><div class="vname">${esc(g.name)}</div><div class="vmeta">Folder</div></div></div>`).join(""));
+      if(v.length)h+=vWrap(cards(v.map(x=>({...x,dir:"",added:0,mtime:0,sub:false,thumb:null,pos:0,watched:false,link:true})),null));
+      if(!f.length&&!v.length)h+=`<div class="vh">No folders or videos here.</div>`}
+    B.innerHTML=h;return}
+  const links=(d.links||[]).map(l=>({path:l.url,name:l.name,dir:"",dur:l.dur,pos:l.pos,size:0,w:0,h:0,thumb:null,sub:false,added:0,mtime:0,link:true}));
+  if(links.length)h+=`<h3 class="vh">Played links</h3>`+vWrap(cards(links,v=>[v]));
+  B.innerHTML=h;
+  const sh=$("vShares");if(sh){const miss=new Set(d.missing||[]),list=d.folders.filter(isShare);
+    sh.innerHTML=list.map(p=>`<div class="vrow${miss.has(p)?" vbad":""}">${icon("share")}<div class="grow"><b>${esc(vBase(p))}</b><small>${esc(p)}${miss.has(p)?" · can't be reached":` · ${d.items.filter(v=>v.path.toLowerCase().startsWith(p.toLowerCase()+"\\")).length} videos`}</small></div>${miss.has(p)?`<button class="btn" data-sh="again" data-p="${esc(p)}">Try again</button>`:""}<button class="btn" data-sh="open" data-p="${esc(p)}">Open in Explorer</button><button class="btn" data-sh="remove" data-p="${esc(p)}">Remove</button></div>`).join("")
+      +(VN.shareErr&&!list.includes(VN.shareErr)?`<div class="vrow vbad">${icon("share")}<div class="grow"><b>${esc(VN.shareErr)}</b><small>Couldn't be opened. Sign in to it in Explorer, then add it again.</small></div><button class="btn" data-sh="open" data-p="${esc(VN.shareErr)}">Open in Explorer</button></div>`:"")}
+  const sv=$("vSrv");if(sv)sv.innerHTML=VN.busy?`<div class="vnote"><i></i>Looking for media servers…</div>`
+    :(VN.err?`<div class="vnote">${esc(VN.err)}</div>`:"")+(VN.srv||[]).map((s,i)=>`<button class="vrow" data-srv="${i}" style="border:0;color:inherit;font:inherit;text-align:left;cursor:pointer">${icon("server")}<div class="grow"><b>${esc(s.name)}</b><small>${esc(s.host)}</small></div></button>`).join("")
+      +(VN.srv&&!VN.srv.length&&!VN.err?`<p>None found. The server must be on and on the same network; Windows may ask once to let PowerBeat X use the network.</p>`:"")+`<div><button class="btn" id="vFind">Look again</button></div>`;
+}
+async function vFindServers(){VN.busy=true;VN.err="";fillVideos();const r=await desktop.videos("servers");VN.busy=false;VN.srv=r.list||[];VN.err=r.error||"";fillVideos()}
+function vNetOpen(at){VN.at=at;$("page").scrollTop=0;render();vNetLoad()}
+async function vNetLoad(){const a=VN.at;if(!a)return;a.busy=true;a.err="";fillVideos();$("page").scrollTop=0;const here=a.trail[a.trail.length-1];
+  const r=await desktop.videos("browse",a.id,here.id);if(VN.at!==a)return;a.busy=false;if(r.error)a.err=r.error;else a.data=r;render()}
+function vNetBack(){const a=VN.at;if(!a)return;if(a.trail.length>1){a.trail.pop();vNetLoad();render()}else{VN.at=null;render()}}
+async function vOpenLink(s){const r=await desktop.videos("link-check",s);if(r.error){toast(r.error);return}const i=$("vLink");if(i)i.value="";vPlay([{path:r.url,name:r.name}],0)}
 function vEnter(dir){V.dir=dir;V.q="";$("page").scrollTop=0;render()}
 function vBack(){V.dir=null;$("page").scrollTop=0;render()}
 function vOpen(i){const list=V.from[i]||[V.cur[i]],v=V.cur[i];vPlay(list,Math.max(0,list.findIndex(x=>x.path===v.path)))}
@@ -1362,9 +1439,13 @@ if(desktop)desktop.onVideo((what)=>{
 });
 async function vAddFolder(){const r=await desktop.videos("add-folder");if(r){V.data=r;toast("Looking for videos…");if(S.side==="video"&&S.route.page!=="settings")render();else render()}}
 async function vRescan(){toast("Looking for videos…");V.data=await desktop.videos("rescan");render()}
-function vMenu(){return [["addFolder","Add video folder",vAddFolder],...(V.data?.folders.length?[["history","Look for new videos",vRescan]]:[]),["note","Music player",()=>setSide("music")],...(S.opened?.length?[["close","Clear opened videos",()=>{S.opened=[];fillVideos()}]]:[]),["settings","Video settings",()=>go({page:"settings",sub:"videos"})]]}
+function vMenu(){return [["addFolder","Add video folder",vAddFolder],["link","Open a link",()=>{V.view="network";VN.at=null;V.dir=null;V.q="";store.set("vView","network");render();setTimeout(()=>$("vLink")?.focus(),50)}],...(V.data?.folders.length?[["history","Look for new videos",vRescan]]:[]),["note","Music player",()=>setSide("music")],...(S.opened?.length?[["close","Clear opened videos",()=>{S.opened=[];fillVideos()}]]:[]),["settings","Video settings",()=>go({page:"settings",sub:"videos"})]]}
 function folderMenu(anchor,g){showMenu(anchor,[["play","Play all",()=>vPlay(g.list,0)],["folder","Open",()=>vEnter(g.dir)],["hide","Hide folder",async()=>{V.data=await desktop.videos("hide",g.dir,true);if(V.dir===g.dir)V.dir=null;render();toast("Folder hidden. Show it again in Video settings.")}],["show","Show in Explorer",()=>desktop.video("show",g.dir)]])}
-function vMenuFor(anchor,i){const v=V.cur[i];showMenu(anchor,[["play","Play",()=>vOpen(i)],...(V.data?.recent?.some(x=>x.path===v.path)?[["close","Remove from Continue watching",async()=>{V.data=await desktop.videos("forget",v.path);fillVideos()}]]:[]),["edit","Rename",()=>vRename(v)],["folder","Show in Explorer",()=>desktop.video("show",v.path)],["del","Move to Recycle Bin",()=>vTrash(v)]])}
+function vMenuFor(anchor,i){const v=V.cur[i];
+  if(isLink(v.path)){showMenu(anchor,[["play","Play",()=>vOpen(i)],["link","Copy link",()=>{navigator.clipboard.writeText(v.path).then(()=>toast("Link copied"),()=>toast("The link couldn't be copied"))}],
+    ...(V.data?.recent?.some(x=>x.path===v.path)?[["close","Remove from Continue watching",async()=>{V.data=await desktop.videos("forget",v.path);fillVideos()}]]:[]),
+    ...(V.data?.links?.some(x=>x.url===v.path)?[["del","Remove from played links",async()=>{V.data=await desktop.videos("link-forget",v.path);fillVideos()}]]:[])]);return}
+  showMenu(anchor,[["play","Play",()=>vOpen(i)],...(V.data?.recent?.some(x=>x.path===v.path)?[["close","Remove from Continue watching",async()=>{V.data=await desktop.videos("forget",v.path);fillVideos()}]]:[]),["edit","Rename",()=>vRename(v)],["folder","Show in Explorer",()=>desktop.video("show",v.path)],["del","Move to Recycle Bin",()=>vTrash(v)]])}
 function vRename(v){
   if(!V.data?.items.some(x=>x.path===v.path)){toast("Only videos in your video folders can be renamed here");return}
   ask("Rename video",vStem(v.name),name=>{desktop.video("rename",v.path,name).then(async r=>{if(r.error){toast(r.error);return}S.opened=(S.opened||[]).map(o=>o.path===v.path?{...o,path:r.path,name:r.path.split(/[\\/]/).pop()}:o);await loadVideos();fillVideos();toast("Renamed")})},{ok:"Rename"});

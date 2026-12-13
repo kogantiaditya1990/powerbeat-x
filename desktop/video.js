@@ -6,6 +6,7 @@ const path = require("path");
 const fs = require("fs");
 const { pathToFileURL } = require("url");
 const mpv = require("./mpv");
+const net = require("./net");
 const videos = require("./videos");
 const subs = require("./subs");
 
@@ -34,6 +35,7 @@ function fit() {
   ui.setBounds(c);
   if (!ui.isVisible()) ui.showInactive();
   if (st.full !== win.isFullScreen()) send({ full: win.isFullScreen() });
+  refit360();
 }
 // Minimized: the video pauses, unless "Keep playing when minimized" is on. It goes on when the window comes back.
 let pausedByMin = false;
@@ -93,6 +95,7 @@ function makePlayer() {
       wid: surface.hwnd, vo: "gpu-next", hwdec: hwdec(), "keep-open": "yes", idle: "yes", "sub-auto": "fuzzy",
       volume: p.volume, "volume-max": 200, alang: langs(p.audioLang), slang: langs(p.subLang), "sub-codepage": p.subCp || "auto", mute: p.mute ? "yes" : "no", "input-default-bindings": "no", "input-vo-keyboard": "no",
       osc: "no", "osd-level": 0, "load-scripts": "no", config: "no", "cursor-autohide": "no", "audio-client-name": "PowerBeat X",
+      ytdl: "no", "network-timeout": "20", "cache-secs": "60", // links play straight from their address; no outside programs are run
       "screenshot-directory": app.getPath("pictures"), ...(adapter ? { "d3d11-adapter": adapter } : {}),
       ...(process.env.POWERBEAT_NO_SOUND ? { ao: "null" } : {}) // for the app's own tests: mpv's sound doesn't go through Electron's mute
     },
@@ -100,7 +103,7 @@ function makePlayer() {
       "time-pos": "DOUBLE", duration: "DOUBLE", pause: "FLAG", "eof-reached": "FLAG", "hwdec-current": "STRING", volume: "DOUBLE", mute: "FLAG",
       speed: "DOUBLE", "video-zoom": "DOUBLE", width: "INT64", height: "INT64", "paused-for-cache": "FLAG", "video-rotate": "INT64",
       "track-list": "STRING", aid: "STRING", sid: "STRING", "secondary-sid": "STRING", "audio-delay": "DOUBLE", "sub-delay": "DOUBLE", "sub-visibility": "FLAG",
-      "chapter-list": "STRING", chapter: "INT64", "ab-loop-a": "STRING", "ab-loop-b": "STRING"
+      "chapter-list": "STRING", chapter: "INT64", "ab-loop-a": "STRING", "ab-loop-b": "STRING", "media-title": "STRING"
     },
     onProp, onEvent
   });
@@ -119,10 +122,11 @@ function onProp(n, v) {
   else if (n === "mute") { send({ mute: !!v }); videos.setPrefs({ mute: !!v }); }
   else if (n === "speed") send({ speed: v || 1 });
   else if (n === "video-zoom") send({ zoom: v || 0 });
-  else if (n === "width" || n === "height") send({ [n === "width" ? "w" : "h"]: v || 0 });
+  else if (n === "width" || n === "height") { send({ [n === "width" ? "w" : "h"]: v || 0 }); st[n === "width" ? "w" : "h"] = v || 0; auto360(); }
   else if (n === "paused-for-cache") send({ buffering: !!v });
   else if (n === "video-rotate") send({ rotate: v || 0 });
   else if (n === "track-list") send({ tracks: tracksFrom(v) });
+  else if (n === "media-title") linkTitle(v);
   else if (n === "aid" || n === "sid" || n === "secondary-sid") send({ [n === "secondary-sid" ? "sid2" : n]: v || "no" });
   else if (n === "audio-delay") send({ adelay: v || 0 });
   else if (n === "sub-delay") send({ sdelay: v || 0 });
@@ -133,10 +137,10 @@ function onProp(n, v) {
 }
 function onEvent(id, info) {
   if (!open) return;
-  if (id === mpv.EVENT.FILE_LOADED) { send({ loaded: true, error: "" }); applyLook(); restoreTracks(); }
+  if (id === mpv.EVENT.FILE_LOADED) { send({ loaded: true, error: "" }); applyLook(); restoreTracks(); checkLive(); }
   else if (id === mpv.EVENT.PLAYBACK_RESTART) send({ ready: true });
   else if (id === mpv.EVENT.END_FILE && info && info.error && info.reason === 4) {
-    send({ error: "This file can't be played." });
+    send({ error: net.isUrl((cur() || {}).path) ? "This link can't be played. Is the address right, and is the stream on?" : "This file can't be played." });
     if (order.length > 1) setTimeout(() => { if (open && st.error) next(1, true); }, 2500);
   }
 }
@@ -162,7 +166,7 @@ const cur = () => list[order[idx]];
 // Only once the video has really started, so the place it was left at is never overwritten by the start of the next one.
 function savePos(done) {
   const v = cur();
-  if (!open || !v || !(st.dur > 0) || (!done && (!st.ready || resumeAsk))) return;
+  if (!open || !v || !(st.dur > 0) || st.live || (!done && (!st.ready || resumeAsk))) return;
   lastSave = Date.now();
   const t = st.time || 0, watched = done || t > st.dur * 0.95 || st.dur - t < 10;
   videos.setState(v.path, { pos: watched || t < 5 ? 0 : t, dur: st.dur, watched: watched || !!videos.getState(v.path)?.watched, last: Date.now() });
@@ -184,11 +188,12 @@ function load(fromStart) {
   player.set("loop-file", p.loop === "one" && !sleepEnd ? "inf" : "no");
   // A new video starts with its own picture: no zoom, pan, turn, mirror or forced shape. The zoom mode stays.
   for (const [k, val] of [["video-zoom", "0"], ["video-pan-x", "0"], ["video-pan-y", "0"], ["video-rotate", "0"], ["video-aspect-override", "-1"], ["vf", ""], ["speed", "1"], ["audio-delay", "0"], ["sub-delay", "0"], ["secondary-sid", "no"], ["sub-visibility", "yes"], ["ab-loop-a", "no"], ["ab-loop-b", "no"], ["vid", "auto"]]) player.set(k, val);
-  st.mirror = false; vfNow = null; applyPicture();
+  st.mirror = false; st.v360 = false; vfNow = null; applyPicture();
   applyAf();
   setZoom(p.zoom, true);
-  st = { ...st, time: 0, dur: v.dur || 0, ended: false, error: "", loaded: false, ready: false, w: 0, h: 0, aspect: "-1", mirror: false };
-  send({ title: v.name.replace(/\.[^.]+$/, ""), path: v.path, pos: idx + 1, count: order.length, resume: startAt ? { at: startAt, ask: resumeAsk } : null, aspect: "-1", mirror: false, preview: null, tracks: [], chapters: [], chapter: -1, abA: null, abB: null, audioOnly: false, marks: marksOf(v), q: subs.cleanQuery(v.name), ...flags() });
+  st = { ...st, time: 0, dur: v.dur || 0, ended: false, error: "", loaded: false, ready: false, w: 0, h: 0, aspect: "-1", mirror: false, v360: false, look: { ...LOOK0 }, auto360: false, live: false };
+  if (net.isUrl(v.path)) videos.addLink(v.path, v.name);
+  send({ title: net.isUrl(v.path) ? v.name : v.name.replace(/\.[^.]+$/, ""), path: v.path, pos: idx + 1, count: order.length, resume: startAt ? { at: startAt, ask: resumeAsk } : null, aspect: "-1", mirror: false, v360: false, live: false, link: net.isUrl(v.path), preview: null, tracks: [], chapters: [], chapter: -1, abA: null, abB: null, audioOnly: false, marks: marksOf(v), q: subs.cleanQuery(v.name), ...flags() });
   // mpv reports a value only when it changes, so the controls are told the starting ones here.
   send({ pause: resumeAsk, speed: 1, zoom: 0, rotate: 0, volume: Math.round(Number(player.get("volume")) || p.volume), mute: player.get("mute") === "yes", hwdec: st.hwdec || "" });
   player.command("loadfile", v.path);
@@ -248,7 +253,8 @@ async function play(items, at, lookNow) {
   await makeUi();
   if (!makePlayer()) return { error: "The video window couldn't be made." };
   if (open) savePos();
-  list = items.map((v) => ({ path: v.path, name: v.name || path.basename(v.path), dur: v.dur || 0 }));
+  list = items.filter((v) => v && typeof v.path === "string").map((v) => ({ path: v.path, name: v.name || (net.isUrl(v.path) ? net.nameOf(v.path) : path.basename(v.path)), dur: v.dur || 0 }));
+  if (!list.length) return { error: "Nothing to play." };
   makeOrder(Math.min(Math.max(0, at | 0), list.length - 1));
   if (!open) {
     open = true;
@@ -327,7 +333,7 @@ const DO = {
   subLine: (dir) => { player.command("sub-seek", dir < 0 ? "-1" : "1"); },
   loadSub: async () => {
     const v = cur(); if (!v) return;
-    const r = await dialog.showOpenDialog(win, { title: "Choose a subtitle file", defaultPath: path.dirname(v.path), properties: ["openFile", "multiSelections"],
+    const r = await dialog.showOpenDialog(win, { title: "Choose a subtitle file", defaultPath: net.isUrl(v.path) ? undefined : path.dirname(v.path), properties: ["openFile", "multiSelections"],
       filters: [{ name: "Subtitles", extensions: ["srt", "ass", "ssa", "vtt", "sub", "idx", "sup", "smi"] }, { name: "All files", extensions: ["*"] }] });
     if (!r.canceled) for (const f of r.filePaths) addSub(f);
   },
@@ -371,6 +377,10 @@ const DO = {
   pipMove: (dx, dy) => { if (!pip) return; const [x, y] = pip.getPosition(); pip.setPosition(Math.round(x + (+dx || 0)), Math.round(y + (+dy || 0))); },
   pipSize: (w) => pipSize(+w),
   key: (k) => { if (k && typeof k === "object") key(k); },
+  v360: (on) => set360(on === undefined ? !st.v360 : !!on),
+  view: (dx, dy) => turnView(+dx || 0, +dy || 0, 0),
+  viewZoom: (d) => turnView(0, 0, (+d || 0) * 8),
+  viewReset: () => { if (st.v360) { st.look = { ...LOOK0 }; vfNow = null; applyPicture(); note("View reset"); } },
   search: (q, lang) => findSubs(q, lang),
   getSub: (fileId, lang) => getSub(fileId, lang),
   preview: (t) => preview(+t),
@@ -567,19 +577,48 @@ function searchOpen(on) {
   if (searching) ui.focus(); else if (win && !win.isDestroyed() && open) win.focus();
 }
 const found = (m) => { if (ui && !ui.isDestroyed()) ui.webContents.send("vp-found", m); };
+// Subtitles for a link go to the app's own subtitles folder, named after the video.
+const subFor = (v) => (net.isUrl(v.path) ? path.join(app.getPath("userData"), "subtitles", (v.name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").slice(0, 80) || "video") + ".mkv") : v.path);
 async function findSubs(q, lang) {
   const v = cur(); if (!v) return;
-  try { found({ list: await subs.search(videos.osKey(), { file: v.path, query: q, lang }) }); }
+  try { found({ list: await subs.search(videos.osKey(), { file: net.isUrl(v.path) ? null : v.path, query: q, lang }) }); }
   catch (e) { found({ error: e instanceof subs.OsError ? e.message : "The search didn't work: " + e.message }); }
 }
 async function getSub(fileId, lang) {
   const v = cur(); if (!v) return;
   try {
-    const r = await subs.download(videos.osKey(), { fileId, file: v.path, lang });
+    const r = await subs.download(videos.osKey(), { fileId, file: subFor(v), lang });
     if (cur() !== v) return;
     addSub(r.path);
     found({ got: path.basename(r.path), remaining: r.remaining });
   } catch (e) { found({ error: e instanceof subs.OsError ? e.message : "The download didn't work: " + e.message }); }
+}
+
+/* ---------- Links ---------- */
+// mpv gives a live stream the length of what it has so far, so an HLS or DASH link is asked itself whether it goes on.
+async function checkLive() {
+  const v = cur();
+  if (!v || !net.isUrl(v.path) || !player) return;
+  const ff = String(player.get("file-format") || "");
+  if (!/hls|dash/i.test(ff) && !/\.(m3u8|mpd)(\?|$)/i.test(v.path)) return;
+  const live = await net.isLive(v.path).catch(() => false);
+  if (!live || cur() !== v || !open) return;
+  st.live = true;
+  send({ live: true });
+  videos.setState(v.path, { pos: 0 }); // a live stream is never continued from where it was left
+}
+// A stream's own title (HLS and web videos often have one) replaces the name made from its address.
+function linkTitle(t) {
+  const v = cur();
+  if (!v || !net.isUrl(v.path) || !t) return;
+  t = String(t).trim().slice(0, 200);
+  if (!t || t === v.path || t === v.name || /\.(m3u8|mpd|php|aspx?)(\?|$)/i.test(t) || /^(index|master|playlist|manifest)(\.\w+)?$/i.test(t)) return;
+  try { if (t === decodeURIComponent(new URL(v.path).pathname.split("/").pop())) return; } catch {}
+  v.name = t;
+  send({ title: t });
+  win.setTitle(t + " - PowerBeat X");
+  videos.nameLink(v.path, t);
+  videos.setState(v.path, { title: t });
 }
 
 /* ---------- Repeat a part, sleep timer, bookmarks ---------- */
@@ -630,7 +669,8 @@ function snap() {
   const v = cur(); if (!v || !player) return;
   const dir = snapDir();
   try { fs.mkdirSync(dir, { recursive: true }); } catch {}
-  const base = `${path.basename(v.path, path.extname(v.path))} ${fmtT(st.time).replace(/:/g, "-")}`.replace(/[<>:"/\\|?*]/g, "_");
+  const stem = net.isUrl(v.path) ? v.name.slice(0, 80) : path.basename(v.path, path.extname(v.path));
+  const base = `${stem} ${fmtT(st.time).replace(/:/g, "-")}`.replace(/[<>:"/\\|?*]/g, "_");
   let f = path.join(dir, base + ".png");
   for (let n = 2; fs.existsSync(f) && n < 500; n++) f = path.join(dir, `${base} (${n}).png`);
   const ok = player.command("screenshot-to-file", f, "subtitles") >= 0;
@@ -639,7 +679,7 @@ function snap() {
 }
 // Filters on the picture need the decoded frames in normal memory, so hardware decoding switches to its copying kind then.
 let vfNow = null;
-const vfWanted = () => [st.mirror ? "hflip" : "", SHARP[prefs().sharpen] ? `lavfi=[${SHARP[prefs().sharpen]}]` : ""].filter(Boolean).join(",");
+const vfWanted = () => [st.v360 ? v360Filter() : "", st.mirror ? "hflip" : "", SHARP[prefs().sharpen] ? `lavfi=[${SHARP[prefs().sharpen]}]` : ""].filter(Boolean).join(",");
 const hwdec = () => (!prefs().hw ? "no" : vfWanted() ? "auto-copy-safe" : "auto-safe");
 function applyPicture() {
   if (!player) return;
@@ -653,6 +693,58 @@ function applyPicture() {
     if (player.set("vf", vf) < 0) { console.warn("video filters not accepted:", vf); vfNow = null; }
   }
 }
+
+/* ---------- 360° video: the picture is a flat view of the sphere, turned by dragging ---------- */
+const LOOK0 = { yaw: 0, pitch: 0, fov: 100 };
+// The view is made at the window's shape, at most 1920 wide.
+function viewSize() {
+  const h = host(), c = h && !h.isDestroyed() ? h.getContentBounds() : { width: 1280, height: 720 };
+  const k = Math.min(1920 / Math.max(c.width, 1), 1) * (screen.getDisplayMatching(c).scaleFactor || 1);
+  let W = Math.round(c.width * Math.min(k, 1920 / c.width)), H = Math.round(c.height * Math.min(k, 1920 / c.width));
+  W = Math.max(64, W - (W % 2)); H = Math.max(64, H - (H % 2));
+  return { W, H };
+}
+const vfov = (fov, W, H) => (2 * Math.atan(Math.tan((fov * Math.PI) / 360) * (H / W)) * 180) / Math.PI;
+function v360Filter() {
+  const { W, H } = viewSize(), L = st.look || LOOK0;
+  return `@v3:lavfi=[v360=input=e:output=flat:yaw=${L.yaw.toFixed(1)}:pitch=${L.pitch.toFixed(1)}:h_fov=${L.fov.toFixed(1)}:v_fov=${vfov(L.fov, W, H).toFixed(1)}:w=${W}:h=${H}:interp=linear]`;
+}
+function set360(on, quiet) {
+  if (!player || !!st.v360 === !!on) return;
+  st.v360 = !!on; st.look = { ...LOOK0 };
+  applyPicture();
+  send({ v360: st.v360 });
+  if (!quiet) note(on ? "360° view · drag to look around" : "360° view off");
+}
+// A sphere video is twice as wide as high; it is shown as one when its name also says so (360, VR, equirect).
+function auto360() {
+  const v = cur();
+  if (st.auto360 || !v || !st.w || !st.h) return;
+  st.auto360 = true;
+  const r = st.w / st.h;
+  if (r > 1.95 && r < 2.05 && /(^|[^0-9])360([^0-9]|$)|\bvr\b|equirect/i.test(v.name)) set360(true);
+}
+// Turns the view: dx, dy in parts of the window's width and height; zoom in steps of the field of view.
+function turnView(dx, dy, zoom) {
+  if (!st.v360 || !player) return;
+  const L = st.look, { W, H } = viewSize();
+  if (zoom) L.fov = Math.min(120, Math.max(30, L.fov + zoom));
+  L.yaw = ((L.yaw - (dx || 0) * L.fov + 540) % 360) - 180;
+  L.pitch = Math.min(90, Math.max(-90, L.pitch + (dy || 0) * vfov(L.fov, W, H)));
+  // Playing: the filter takes the new view from the next frame on. Paused: no new frame comes, so the filter is set again.
+  if (st.pause) return redraw();
+  for (const [k, val] of [["yaw", L.yaw], ["pitch", L.pitch], ["h_fov", L.fov], ["v_fov", vfov(L.fov, W, H)]])
+    if (player.command("vf-command", "v3", k, val.toFixed(2), "v360") < 0) { redraw(); return; }
+}
+// Sets the filter again with the view as it is now, at most ~8 times a second.
+let redrawT = 0, redrawAt = 0;
+function redraw() {
+  if (redrawT) return;
+  const go = () => { redrawT = 0; redrawAt = Date.now(); if (player && open && st.v360) { vfNow = vfWanted(); if (player.set("vf", vfNow) < 0) vfNow = null; } };
+  redrawT = setTimeout(go, Math.max(40, 120 - (Date.now() - redrawAt)));
+}
+let resize360 = 0;
+function refit360() { if (!st.v360) return; clearTimeout(resize360); resize360 = setTimeout(() => { if (open && st.v360) applyPicture(); }, 300); }
 
 /* ---------- Picture-in-picture: a small window that stays on top ---------- */
 let pip = null, uiOrphan = false;
@@ -708,6 +800,7 @@ let pv = null, pvBusy = false, pvWant = null, pvN = 0;
 function preview(t) {
   const v = cur();
   if (!v || !(t >= 0)) return;
+  if (net.isUrl(v.path)) return;
   pvWant = { path: v.path, t };
   if (!pvBusy) pvNext();
 }

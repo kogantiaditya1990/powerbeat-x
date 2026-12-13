@@ -210,7 +210,7 @@ new MutationObserver(()=>{const up=!document.body.classList.contains("hide")&&!d
 function paint(){
   const d=S.dur||0,t=drag&&drag.kind==="bar"?drag.t:S.time||0,f=d?Math.min(1,t/d):0;
   document.querySelector("#bar .fill").style.width=f*100+"%";document.querySelector("#bar .knob").style.left=f*100+"%";
-  $("cur").textContent=fmt(t);$("end").textContent=left?"−"+fmt(d-t):fmt(d);
+  $("cur").textContent=fmt(t);$("end").textContent=S.live||!d&&S.link&&S.loaded?"LIVE":left?"−"+fmt(d-t):fmt(d);
 }
 function apply(s){
   Object.assign(S,s);
@@ -338,6 +338,7 @@ function videoPanel(){
   <h3>Fit the picture</h3>${row([["fit","Fit"],["fill","Fill (crop)"],["stretch","Stretch"],["100","100 %"]],S.zoomMode,"zoomMode")}
   <h3>Shape</h3>${row([["-1","Original"],["16:9","16:9"],["4:3","4:3"],["21:9","21:9"],["2.35:1","2.35:1"],["1:1","1:1"]],S.aspect||"-1","aspect")}
   <h3>Picture</h3><div class="row"><button data-k="rotate">Turn 90° (${S.rotate||0}°)</button><button data-k="mirror" class="${S.mirror?"on":""}">Mirror</button><button data-k="zoomReset">Reset zoom</button></div>
+  <h3>360° view</h3><div class="row"><button data-k="v360" class="${S.v360?"on":""}">${S.v360?"On":"Off"}</button>${S.v360?`<button data-k="viewReset">Reset the view</button>`:""}</div>${S.v360?`<p class="hint">Drag the picture to look around; Ctrl + wheel zooms.</p>`:""}
   <h3>Colours</h3><div class="adj">${[["brightness","Brightness"],["contrast","Contrast"],["saturation","Saturation"],["gamma","Gamma"],["hue","Hue"]].map(([k,n])=>`<span>${n}</span><input type="range" min="-100" max="100" step="1" value="${(S.adjust||{})[k]||0}" data-adj="${k}" aria-label="${n}"><output>${(S.adjust||{})[k]||0}</output>`).join("")}</div>
   <div class="row" style="margin-top:7px"><button data-k="adjustReset">Reset colours</button></div>
   <h3>Deinterlace</h3>${row([["auto","Automatic"],["yes","On"],["no","Off"]],S.deint||"auto","deint")}
@@ -434,6 +435,7 @@ hit.addEventListener("mousedown",e=>{
   if($("help").classList.contains("show")){$("help").classList.remove("show");return}
   if(menuOpen()){closePanel();return}
   if(S.pip){down={pip:true,sx:e.screenX,sy:e.screenY,moved:false};return}
+  if(S.v360){down={look:true,x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,moved:false};return}
   down={x:e.clientX,y:e.clientY,t0:S.time||0,moved:false,zoomed:(S.zoom||0)>0.01};
 });
 addEventListener("mousemove",e=>{
@@ -441,6 +443,8 @@ addEventListener("mousemove",e=>{
   if(grip){const w=grip.w0+(e.screenX-grip.sx);if(Math.abs(w-grip.last)>2){grip.last=w;go("pipSize",w)}return}
   if(!down)return;
   if(down.pip){const dx=e.screenX-down.sx,dy=e.screenY-down.sy;if(!down.moved&&Math.hypot(dx,dy)<4)return;down.moved=true;down.sx=e.screenX;down.sy=e.screenY;go("pipMove",dx,dy);return}
+  if(down.look){if(!down.moved&&Math.hypot(e.clientX-down.x,e.clientY-down.y)<4)return;if(!down.moved){down.moved=true;clearTimeout(clickT)}
+    lookBy((e.clientX-down.lx)/innerWidth,(e.clientY-down.ly)/innerHeight);down.lx=e.clientX;down.ly=e.clientY;return}
   const dx=e.clientX-down.x,dy=e.clientY-down.y;
   if(!down.moved&&Math.hypot(dx,dy)<8)return;
   if(!down.moved){down.moved=true;down.lx=e.clientX;down.ly=e.clientY;clearTimeout(clickT)}
@@ -456,6 +460,7 @@ addEventListener("mouseup",e=>{
   if(grip){grip=null;return}
   if(!down)return;const d=down;down=null;
   if(d.pip&&d.moved)return;
+  if(d.look&&d.moved)return;
   if(d.pip){const now=Date.now();if(now-lastClick<300){clearTimeout(clickT);lastClick=0;go("pip",false);return}}
   if(d.moved){if(drag&&drag.kind==="scrub"){go("seekTo",drag.t,true);S.time=drag.t;noteT=setTimeout(()=>$("note").classList.remove("show"),500)}drag=null;paint();return}
   // One click shows or hides the controls; a second click soon after is a double-click.
@@ -466,7 +471,9 @@ addEventListener("mouseup",e=>{
 });
 hit.addEventListener("contextmenu",e=>{e.preventDefault();if(!S.locked&&!S.pip&&!(menuOpen()&&mKind==="video"))openPanel("video")});
 addEventListener("wheel",e=>{if(S.locked||e.target.closest("#menu"))return;e.preventDefault();show();
-  if(e.ctrlKey)go("zoom",e.deltaY<0?0.1:-0.1);else go("volume",e.deltaY<0?5:-5)},{passive:false});
+  if(e.ctrlKey)S.v360?go("viewZoom",e.deltaY<0?-1:1):go("zoom",e.deltaY<0?0.1:-0.1);else go("volume",e.deltaY<0?5:-5)},{passive:false});
+// Turning the 360° view: moves are gathered and sent once a frame.
+let lookAcc=null;function lookBy(dx,dy){if(lookAcc){lookAcc[0]+=dx;lookAcc[1]+=dy;return}lookAcc=[dx,dy];requestAnimationFrame(()=>{const [a,b]=lookAcc;lookAcc=null;go("view",a,b)})}
 
 let grip=null;$("grip").addEventListener("mousedown",e=>{e.preventDefault();e.stopPropagation();grip={sx:e.screenX,w0:innerWidth,last:innerWidth}});
 // In picture-in-picture this small window has the keyboard; keys go to the player as from the app.
