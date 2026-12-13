@@ -44,7 +44,7 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   onOpenFiles: (cb) => ipcRenderer.on("open-files", (_e, o) => cb(o)),
   defaultApps: () => ipcRenderer.invoke("default-apps"),
   // The video library (videos.js). get, rescan, add-folder, remove-folder(dir), hide(dir, on); and for one video show, rename, trash.
-  videos: (what, ...args) => (["get", "rescan", "add-folder", "remove-folder", "hide", "prefs", "set-prefs", "set-key", "key-page", "forget", "add-share", "open-share", "link-check", "link-forget", "servers", "browse"].includes(what) ? ipcRenderer.invoke("videos-" + what, ...args) : null),
+  videos: (what, ...args) => (["get", "rescan", "add-folder", "remove-folder", "hide", "prefs", "set-prefs", "set-key", "key-page", "forget", "add-share", "open-share", "link-check", "link-forget", "servers", "browse", "ytdl", "ytdl-get", "ytdl-update", "ytdl-remove"].includes(what) ? ipcRenderer.invoke("videos-" + what, ...args) : null),
   video: (what, ...args) => (["show", "rename", "trash"].includes(what) ? ipcRenderer.invoke("video-" + what, ...args) : null),
   onVideosChanged: (cb) => ipcRenderer.on("videos-changed", () => cb()),
   // The video player (video.js). look: the app's colours for its controls.

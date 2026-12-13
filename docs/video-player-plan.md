@@ -196,8 +196,9 @@ The layout follows MX Player. The colours, glass, accent and Outfit font come fr
 | Open a URL / network stream (HTTP, HLS, DASH) | ✔ | ✔ | 6 |
 | Windows shared folders and media servers (SMB, DLNA/UPnP) | ✔ (SMB) | ✔ | 6 |
 | 360° video | | ✔ | 6 |
-| Cast to a TV (Chromecast) | | ✔ | Later, if wanted |
-| DVD / Blu-ray menus | | ✔ | Later, if wanted |
+| Links from YouTube and other sites (yt-dlp) | ✔ | ✔ | 7 |
+| Cast to a TV (Chromecast) | | ✔ | 7 |
+| DVD / Blu-ray menus | | ✔ | Not done: kept the LGPL build (see phase 7) |
 
 ### Left out on purpose
 
@@ -222,6 +223,12 @@ Each phase ends with tests on a throwaway profile and the app opened for you, as
 | **4. Sound and subtitles** | Audio tracks and delay, boost, your EQ on video sound; all subtitle features, styles and sync; OpenSubtitles search (with your own free key, like Last.fm). | 1–2 sessions |
 | **5. Extras** | A-B repeat, sleep timer, picture-in-picture, background audio, chapters, bookmarks, frame steps, snapshots, video adjustments, deinterlace. | 1–2 sessions |
 | **6. Network** | Open a URL, HLS/DASH streams, Windows shared folders, DLNA media servers, 360°. | 1–2 sessions |
+| **7. Sites and TVs** | yt-dlp for YouTube and other sites, downloaded on first use; Chromecast, with videos the TV can't play converted as they play. | 1–2 sessions |
+
+### Phase 7 notes (2026-12-14)
+- **yt-dlp** is not in the installer. The first time a site link is played, the player offers to get it (about 23 MB) from yt-dlp's GitHub releases. It is kept only if it matches the release's SHA2-256SUMS, and it is run once (`--version`) before use, so the virus scan's first check happens then, and a copy the antivirus blocks is reported. Each version has its own file name (`tools/yt-dlp-<version>-<stamp>.exe`): a copy still open can't be replaced on Windows, so the app switches names and clears old copies later. It checks for a newer version once a week, after a site video plays; Settings › Videos has Get, Check for updates, Remove and a quality cap (1080p by default). mpv is given the exact file (`ytdl_hook-ytdl_path`), never one found on PATH.
+- **Chromecast:** TVs are found by mDNS (`_googlecast._tcp`), talked to over the Cast protocol (TLS, port 8009), and play in Google's Default Media Receiver. MP4/WebM files with H.264 (or VP8/VP9) and AAC/MP3/Opus play as they are, from a small web server in the app that only the chosen TV may use, at an address with a random part; .srt/.vtt subtitles go as WebVTT. Everything else is converted as it plays: a second mpv in encoding mode makes H.264/AAC HLS in 4-second pieces (NVIDIA, Intel or AMD encoder, else Windows' own Media Foundation one), from a full-length playlist given to the TV up front, so it can jump anywhere; a far jump starts the conversion again there, with the right timestamps (`output_ts_offset`). Chosen subtitles are burned in. YouTube now gives picture and sound apart, so a YouTube video is converted too. The player's controls (play, pause, seek bar, arrow keys, volume) drive the TV; stopping brings the video back to the PC where the TV was; the next video follows to the same TV.
+- **DVD menus:** skipped. They need libdvdnav, only in the GPL builds of mpv, and the app keeps the LGPL build. DVD folders still play their films as files.
 
 **Testing without real films:**
 - mpv can make short test videos itself: coloured patterns with a tone, in MKV, MP4 and AVI, with subtitle files.

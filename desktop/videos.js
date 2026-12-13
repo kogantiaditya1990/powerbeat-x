@@ -26,7 +26,9 @@ const PREFS = {
   osKey: "", // the OpenSubtitles key, encrypted (subs.js); never handed to a page
   // Picture: brightness and the rest (-100 … 100), deinterlacing (auto, yes, no), sharpening (off, light, strong).
   adjust: null, deint: "auto", sharpen: "off",
-  bgPlay: false // keep playing when the window is minimized
+  bgPlay: false, // keep playing when the window is minimized
+  webQuality: "1080", // the most a video site's picture may be: 480, 720, 1080, 2160 or best
+  castEnc: "" // the encoder that worked last time for converting videos for a TV
 };
 const ADJUST = { brightness: 0, contrast: 0, saturation: 0, gamma: 0, hue: 0 };
 const SUB_LOOK = { size: 1, color: "#ffffff", border: "thin", box: false, shadow: true, bold: false, pos: 100, font: "", force: false };

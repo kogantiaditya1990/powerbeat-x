@@ -48,7 +48,12 @@ body.hide #bottom{transform:translateY(12px)}
 #mid{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;gap:14px;pointer-events:none;text-align:center}
 #note{padding:10px 20px;border-radius:14px;background:var(--glass);backdrop-filter:blur(12px);font-size:20px;font-weight:700;opacity:0;transition:opacity .2s}
 #note.show{opacity:1}
-#err{display:none;padding:14px 22px;border-radius:14px;background:var(--glass);font-size:18px;font-weight:600}#err.show{display:block}
+#castbox{display:none;pointer-events:auto;flex-direction:column;align-items:center;gap:10px;padding:22px 30px;border-radius:20px;background:var(--glass);backdrop-filter:blur(14px);text-align:center;max-width:min(560px,86vw)}#castbox.show{display:flex}
+#castbox svg{width:46px;height:46px;fill:var(--accent)}#castbox b{font-size:20px}#castbox small{font-size:14px;opacity:.75}#castbox button{margin-top:4px;padding:8px 18px;border-radius:999px;background:rgba(255,255,255,.14);font-weight:700}
+#castb.on svg{fill:var(--accent)}.tv{display:flex;flex-direction:column;gap:6px}.tv button{display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:10px 14px;border-radius:12px;background:rgba(255,255,255,.08);width:100%}.tv button small{opacity:.65;font-size:12px}
+body.pip #castbox{padding:10px 14px}body.pip #castbox svg{width:26px;height:26px}body.pip #castbox b{font-size:14px}body.pip #castbox button{display:none}
+#err{display:none;padding:14px 22px;border-radius:14px;background:var(--glass);font-size:18px;font-weight:600;max-width:min(620px,86vw);text-align:center;pointer-events:auto}#err.show{display:block}
+#err .why{display:block;font-size:14px;font-weight:500;opacity:.75;margin-top:8px}#err button{margin-top:12px;padding:9px 18px;border-radius:999px;background:var(--accent);color:var(--ink);font-weight:700;font-size:15px}
 #spin{display:none;width:52px;height:52px;border-radius:50%;border:5px solid #ffffff40;border-top-color:var(--accent);animation:spin 1s linear infinite}#spin.show{display:block}
 @keyframes spin{to{transform:rotate(360deg)}}
 .ripple{position:fixed;top:0;bottom:0;width:34%;display:grid;place-items:center;pointer-events:none;opacity:0;transition:opacity .35s;font-size:20px;font-weight:800}
@@ -129,7 +134,7 @@ body.locked:not(.hide) #lockbtn{display:grid}
 <body class="hide">
 <div id="hit"></div>
 <div class="ripple l" id="rl"></div><div class="ripple r" id="rr"></div>
-<div id="mid"><div id="spin"></div><div id="err"></div><div id="aonly">Sound only<button id="aonlyBack">Show the picture</button></div><div id="note"></div></div>
+<div id="mid"><div id="spin"></div><div id="err"></div><div id="aonly">Sound only<button id="aonlyBack">Show the picture</button></div><div id="note"></div><div id="castbox"></div></div>
 <div id="endbox"><button id="replay"></button><button id="endNext"></button></div>
 <div class="pill" id="resume"></div>
 <header class="layer auto" id="top">
@@ -138,6 +143,7 @@ body.locked:not(.hide) #lockbtn{display:grid}
   <button class="chip" id="sleepc" title="Sleep timer"></button>
   <button class="ib" id="aud" title="Sound: tracks, delay, boost (B)" aria-label="Sound"></button>
   <button class="ib" id="subb" title="Subtitles (V)" aria-label="Subtitles"></button>
+  <button class="ib" id="castb" title="Play on a TV" aria-label="Play on a TV"></button>
   <button class="ib" id="loop" title="Repeat (L)" aria-label="Repeat"></button>
   <button class="ib" id="shuffle" title="Shuffle" aria-label="Shuffle"></button>
   <button class="ib" id="more" title="More" aria-label="More"></button>
@@ -184,11 +190,13 @@ const P={back:"M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z",more:"M12 8a
  replay:"M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z",
  aud:"M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z",
  pip:"M19 7h-8v6h8zm2-4H3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H3V5h18z",
+ cast:"M21 3H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM1 18v3h3a3 3 0 0 0-3-3zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7zm0-4v2a9 9 0 0 1 9 9h2A11 11 0 0 0 1 10z",
+ casting:"M1 18v3h3a3 3 0 0 0-3-3zm0-4v2a5 5 0 0 1 5 5h2a7 7 0 0 0-7-7zm18-7H5v1.6A11 11 0 0 1 12.4 17H19zM1 10v2a9 9 0 0 1 9 9h2A11 11 0 0 0 1 10zm20-7H3a2 2 0 0 0-2 2v3h2V5h18v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z",
  pipx:"M21 3H3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 16H3V5h18zM7 9v6h2v-2.6L13.3 17l1.4-1.4L10.4 11H13V9z",
  moon:"M12 3a9 9 0 1 0 9 9c0-.5 0-.9-.1-1.4A5.5 5.5 0 0 1 12.4 3.1c-.1 0-.3-.1-.4-.1z",
  subs:"M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM4 12h4v2H4zm10 6H4v-2h10zm6 0h-4v-2h4zm0-4H10v-2h10z"};
 const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
-for(const [id,n] of [["back","back"],["more","more"],["prev","prev"],["next","next"],["lock","lock"],["rotate","rotate"],["lockbtn","unlock"],["shuffle","shuffle"],["aud","aud"],["subb","subs"],["pipb","pip"],["pipx","pipx"]])$(id).innerHTML=ic(n);
+for(const [id,n] of [["back","back"],["more","more"],["prev","prev"],["next","next"],["lock","lock"],["rotate","rotate"],["lockbtn","unlock"],["shuffle","shuffle"],["aud","aud"],["subb","subs"],["castb","cast"],["pipb","pip"],["pipx","pipx"]])$(id).innerHTML=ic(n);
 $("replay").innerHTML=ic("replay")+"Replay";$("endNext").innerHTML=ic("next")+"Next";
 const go=(w,...a)=>vp.do(w,...a);
 const fmt=s=>{if(!isFinite(s)||s<0)s=0;s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,"0");return h?`${h}:${String(m).padStart(2,"0")}:${x}`:`${m}:${x}`};
@@ -224,7 +232,9 @@ function apply(s){
   if("hw" in s||"hwdec" in s){$("hw").textContent=S.hw?"HW":"SW";$("hw").classList.toggle("sw",!S.hw);$("hw").title=(S.hw?`Hardware decoding${S.hwdec?" ("+S.hwdec+")":""}`:"Software decoding")+". Click to switch (D)."}
   if("speed" in s)$("speed").textContent=(+S.speed||1).toFixed(2).replace(/\.?0+$/,"")+"×";
   if("buffering" in s||"ready" in s||"error" in s)$("spin").classList.toggle("show",!!(S.buffering||(!S.ready&&!S.error&&S.title)));
-  if("error" in s){$("err").textContent=S.error||"";$("err").classList.toggle("show",!!S.error)}
+  if(["error","needYtdl","ytdlFailed","ytdlBusy"].some(k=>k in s)){const e=$("err"),busy=S.ytdlBusy!=null;
+    e.innerHTML=busy?(S.ytdlBusy<0?"Checking yt-dlp…":`Getting yt-dlp… ${S.ytdlBusy||0}%`):esc(S.error||"")+(S.needYtdl?`<span class="why">About 23 MB, from yt-dlp's page on GitHub, checked before it is kept. Used only for links to video sites.</span><button id="ytGet">Get yt-dlp</button>`:S.ytdlFailed?`<button id="ytUp">Check for a newer yt-dlp</button>`:"");
+    e.classList.toggle("show",busy||!!S.error);const g=$("ytGet");if(g)g.onclick=()=>go("ytdlGet");const u=$("ytUp");if(u)u.onclick=()=>go("ytdlUpdate")}
   if("resume" in s)resumePill();
   if("ended" in s){$("endbox").classList.toggle("show",!!S.ended);$("endNext").style.display=S.next?"":"none";if(S.ended)show()}
   if("locked" in s){document.body.classList.toggle("locked",!!S.locked);$("kids").classList.remove("show");if(S.locked){$("menu").classList.remove("show");hideNow()}}
@@ -232,6 +242,7 @@ function apply(s){
   if(["chapters","marks","abA","abB","dur"].some(k=>k in s))drawMarks();
   if("sleepAt" in s||"sleepEnd" in s)sleepChip();
   if("audioOnly" in s)$("aonly").classList.toggle("show",!!S.audioOnly);
+  if("cast" in s)castBox();
   if("pip" in s){document.body.classList.toggle("pip",!!S.pip);if(S.pip){closePanel();$("help").classList.remove("show")}}
   paint();if(menuOpen()&&mKind!=="search"&&!sliding&&Object.keys(s).some(k=>!QUIET.has(k)))menu();
 }
@@ -256,7 +267,7 @@ vp.onState(apply);
 vp.onLook(l=>{if(!l)return;const r=document.documentElement.style;if(l.accent)r.setProperty("--accent",l.accent);if(l.ink)r.setProperty("--ink",l.ink)});
 let noteT=0;vp.onNote(t=>{const n=$("note");n.textContent=t;n.classList.add("show");clearTimeout(noteT);noteT=setTimeout(()=>n.classList.remove("show"),900)});
 vp.onHelp(()=>$("help").classList.toggle("show"));
-vp.onClosed(()=>{$("menu").classList.remove("show");mKind="video";F={list:null,status:"",bad:false,busy:false};$("help").classList.remove("show");$("endbox").classList.remove("show");S={time:0,dur:0,pause:true};document.body.classList.add("hide")});
+vp.onClosed(()=>{$("menu").classList.remove("show");mKind="video";S.cast=null;castBox();F={list:null,status:"",bad:false,busy:false};$("help").classList.remove("show");$("endbox").classList.remove("show");S={time:0,dur:0,pause:true};document.body.classList.add("hide")});
 addEventListener("resize",()=>{full=innerWidth>=screen.width&&innerHeight>=screen.height;$("full").innerHTML=ic(full?"unfull":"full")});
 $("full").innerHTML=ic("full");
 
@@ -281,7 +292,7 @@ let mKind="video";
 function openPanel(kind){const same=menuOpen()&&mKind===kind;if(mKind==="search"&&kind!=="search")go("searchOpen",false);mKind=kind;if(same){closePanel();return}menu();$("menu").classList.add("show");show();if(kind==="search")setTimeout(()=>{const q=$("fQ");if(q){q.focus();q.select()}},60)}
 function closePanel(){if(mKind==="search")go("searchOpen",false);$("menu").classList.remove("show")}
 $("more").onclick=()=>openPanel("video");$("sleepc").onclick=()=>openPanel("video");
-$("pipb").onclick=()=>go("pip",true);$("pipx").onclick=()=>go("pip",false);$("aonlyBack").onclick=()=>go("audioOnly");$("aud").onclick=()=>openPanel("audio");$("subb").onclick=()=>openPanel("subs");
+$("pipb").onclick=()=>go("pip",true);$("pipx").onclick=()=>go("pip",false);$("aonlyBack").onclick=()=>go("audioOnly");$("aud").onclick=()=>openPanel("audio");$("castb").onclick=()=>{if(!(menuOpen()&&mKind==="cast"))go("castFind");openPanel("cast")};$("subb").onclick=()=>openPanel("subs");
 $("replay").onclick=()=>go("toggle");$("endNext").onclick=()=>go("next");
 document.addEventListener("mousedown",()=>go("focus"),true);
 
@@ -297,10 +308,30 @@ const CPS=[["auto","Automatic"],["utf-8","UTF-8"],["cp1252","Western"],["cp1250"
 function menu(){
   const m=$("menu");
   if(mKind==="audio")m.innerHTML=audioPanel();
+  else if(mKind==="cast")m.innerHTML=castPanel();
   else if(mKind==="subs")m.innerHTML=subsPanel();
   else if(mKind==="search"){searchPanel();return}
   else m.innerHTML=videoPanel();
   wire();
+}
+const CASTING={connecting:"Connecting to the TV…",converting:"Converting the video for the TV…",playing:"Playing on the TV"};
+function castPanel(){
+  const c=S.cast;
+  if(c)return `${head("Play on a TV")}<p class="hint">${CASTING[c.phase]||""} <b>${esc(c.name)}</b>.${c.conv?" The video is converted as it plays, so the TV can show it.":""}</p>
+  <h3>TV volume</h3><input type="range" id="mCastVol" min="0" max="100" step="1" value="${S.castVol??50}" aria-label="TV volume"><div class="row"><button data-k="castMute" class="${S.castMute?"on":""}">${S.castMute?"Muted":"Mute"}</button></div>
+  <div class="row"><button data-k="castStop">Stop casting</button></div>
+  <p class="hint">Play, pause, the seek bar and the arrow keys work the TV. Stopping brings the video back here, where the TV was.</p>`;
+  const L=S.castList;
+  return `${head("Play on a TV")}${S.castLooking&&!(L&&L.length)?`<p class="hint">Looking for TVs…</p>`:""}
+  ${L&&L.length?`<div class="tv">${L.map(d=>`<button data-k="castTo" data-v="${esc(d.id)}"><b>${esc(d.name)}</b>${d.model?`<small>${esc(d.model)}</small>`:""}</button>`).join("")}</div>`:L&&!S.castLooking?`<p class="hint">No TVs found. The TV must be on, on the same network as this PC.</p>`:""}
+  <div class="row"><button data-k="castFind"${S.castLooking?" disabled":""}>${S.castLooking?"Looking…":"Look again"}</button></div>
+  <p class="hint">For Chromecast, and TVs and speakers with Google Cast built in. Videos the TV can't play as they are are converted as they play.</p>`;
+}
+function castBox(){
+  const b=$("castbox"),c=S.cast;b.classList.toggle("show",!!c);$("castb").classList.toggle("on",!!c);$("castb").innerHTML=ic(c?"casting":"cast");
+  if(!c){b.innerHTML="";return}
+  b.innerHTML=`${ic("casting")}<b>${esc(c.name)}</b><small>${CASTING[c.phase]||""}</small><button id="castStopB">Stop casting</button>`;
+  $("castStopB").onclick=()=>go("castStop");
 }
 function audioPanel(){
   return `${head("Sound")}<h3>Sound track</h3>${tracks("audio",S.aid,"setAudio")}
@@ -360,6 +391,7 @@ function wire(){
   $("mClose").onclick=closePanel;
   const on=(id,f)=>{const e=$(id);if(e)e.oninput=f};
   on("mSpeed",e=>go("speed",+e.target.value));
+  on("mCastVol",e=>go("setVolume",+e.target.value));
   on("mSize",e=>{go("look",{size:+e.target.value});const h=e.target.previousElementSibling;if(h)h.textContent=`Size · ${Math.round(e.target.value*100)} %`});
   on("mPos",e=>go("look",{pos:+e.target.value}));
   m.querySelectorAll("[data-adj]").forEach(r=>r.oninput=()=>{go("adjust",r.dataset.adj,+r.value);r.nextElementSibling.textContent=r.value});
@@ -372,6 +404,10 @@ function wire(){
     if(k==="subDelay0"){go("subDelay",0,true);return}
     if(k==="subLine"){go("subLine",+v);return}
     if(k==="sleep"){go("sleep",+v);return}
+    if(k==="castFind"){go("castFind");return}
+    if(k==="castTo"){go("castTo",v);return}
+    if(k==="castStop"){go("castStop");return}
+    if(k==="castMute"){go("mute");return}
     if(k==="frame"){go("frame",+v);return}
     if(k==="pipOn"){go("pip",true);return}
     if(k==="bgSet"){if((+v===1)!==!!S.bgPlay)go("bgPlay");return}

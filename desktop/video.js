@@ -7,6 +7,8 @@ const fs = require("fs");
 const { pathToFileURL } = require("url");
 const mpv = require("./mpv");
 const net = require("./net");
+const ytdl = require("./ytdl");
+const { createCaster } = require("./castctl");
 const videos = require("./videos");
 const subs = require("./subs");
 
@@ -95,7 +97,7 @@ function makePlayer() {
       wid: surface.hwnd, vo: "gpu-next", hwdec: hwdec(), "keep-open": "yes", idle: "yes", "sub-auto": "fuzzy",
       volume: p.volume, "volume-max": 200, alang: langs(p.audioLang), slang: langs(p.subLang), "sub-codepage": p.subCp || "auto", mute: p.mute ? "yes" : "no", "input-default-bindings": "no", "input-vo-keyboard": "no",
       osc: "no", "osd-level": 0, "load-scripts": "no", config: "no", "cursor-autohide": "no", "audio-client-name": "PowerBeat X",
-      ytdl: "no", "network-timeout": "20", "cache-secs": "60", // links play straight from their address; no outside programs are run
+      ytdl: "no", "network-timeout": "20", "cache-secs": "60", // yt-dlp is switched on below, only once the user has got it
       "screenshot-directory": app.getPath("pictures"), ...(adapter ? { "d3d11-adapter": adapter } : {}),
       ...(process.env.POWERBEAT_NO_SOUND ? { ao: "null" } : {}) // for the app's own tests: mpv's sound doesn't go through Electron's mute
     },
@@ -108,11 +110,12 @@ function makePlayer() {
     onProp, onEvent
   });
   fastOn = false; afNow = null; vfNow = null;
-  applySubLook(); applyPicture();
+  applySubLook(); applyPicture(); ytdlOpts();
   return player;
 }
 function onProp(n, v) {
   if (!open) return;
+  if (caster.following() && (n === "time-pos" || n === "pause" || n === "paused-for-cache" || n === "eof-reached")) return; // the TV's own come instead
   if (n === "time-pos") { if (v != null) { send({ time: v }); if (Date.now() - lastSave > 5000) savePos(); } }
   else if (n === "duration") send({ dur: v || 0 });
   else if (n === "pause") { send({ pause: !!v }); keepAwake(!v); savePos(); }
@@ -137,10 +140,17 @@ function onProp(n, v) {
 }
 function onEvent(id, info) {
   if (!open) return;
-  if (id === mpv.EVENT.FILE_LOADED) { send({ loaded: true, error: "" }); applyLook(); restoreTracks(); checkLive(); }
+  if (id === mpv.EVENT.FILE_LOADED) {
+    send({ loaded: true, error: "" }); applyLook(); restoreTracks(); checkLive(); caster.loaded();
+    const v = cur(); if (v && net.isUrl(v.path) && ytdl.isPage(v.path)) ytdl.updateIfDue().then((n) => { if (n) ytdlOpts(); }); // sites change: a newer yt-dlp once a week
+  }
   else if (id === mpv.EVENT.PLAYBACK_RESTART) send({ ready: true });
   else if (id === mpv.EVENT.END_FILE && info && info.error && info.reason === 4) {
-    send({ error: net.isUrl((cur() || {}).path) ? "This link can't be played. Is the address right, and is the stream on?" : "This file can't be played." });
+    const p = (cur() || {}).path, page = net.isUrl(p) && ytdl.isPage(p);
+    if (page && !ytdl.have()) send({ error: "This link is a web page, not a video. Videos on YouTube and other sites play with yt-dlp, a free tool.", needYtdl: true });
+    else if (page) send({ error: "The site's video couldn't be opened. It may be private, need a sign-in, or the site may have changed: a newer yt-dlp can help.", ytdlFailed: true });
+    else send({ error: net.isUrl(p) ? "This link can't be played. Is the address right, and is the stream on?" : "This file can't be played." });
+    if (page) return;
     if (order.length > 1) setTimeout(() => { if (open && st.error) next(1, true); }, 2500);
   }
 }
@@ -193,7 +203,8 @@ function load(fromStart) {
   setZoom(p.zoom, true);
   st = { ...st, time: 0, dur: v.dur || 0, ended: false, error: "", loaded: false, ready: false, w: 0, h: 0, aspect: "-1", mirror: false, v360: false, look: { ...LOOK0 }, auto360: false, live: false };
   if (net.isUrl(v.path)) videos.addLink(v.path, v.name);
-  send({ title: net.isUrl(v.path) ? v.name : v.name.replace(/\.[^.]+$/, ""), path: v.path, pos: idx + 1, count: order.length, resume: startAt ? { at: startAt, ask: resumeAsk } : null, aspect: "-1", mirror: false, v360: false, live: false, link: net.isUrl(v.path), preview: null, tracks: [], chapters: [], chapter: -1, abA: null, abB: null, audioOnly: false, marks: marksOf(v), q: subs.cleanQuery(v.name), ...flags() });
+  if (net.isUrl(v.path) && ytdl.isPage(v.path) && ytdl.have()) setTimeout(() => { if (cur() === v && !st.loaded && !st.error) note("Asking the site for the video…"); }, 600);
+  send({ title: net.isUrl(v.path) ? v.name : v.name.replace(/\.[^.]+$/, ""), path: v.path, pos: idx + 1, count: order.length, resume: startAt ? { at: startAt, ask: resumeAsk } : null, needYtdl: false, ytdlFailed: false, ytdlBusy: null, aspect: "-1", mirror: false, v360: false, live: false, link: net.isUrl(v.path), preview: null, tracks: [], chapters: [], chapter: -1, abA: null, abB: null, audioOnly: false, marks: marksOf(v), q: subs.cleanQuery(v.name), ...flags() });
   // mpv reports a value only when it changes, so the controls are told the starting ones here.
   send({ pause: resumeAsk, speed: 1, zoom: 0, rotate: 0, volume: Math.round(Number(player.get("volume")) || p.volume), mute: player.get("mute") === "yes", hwdec: st.hwdec || "" });
   player.command("loadfile", v.path);
@@ -275,6 +286,7 @@ function close() {
   if (pip) pipOff(false);
   setSleep(0, true);
   pausedByMin = false;
+  caster.close();
   open = false;
   clearInterval(dropGuard);
   keepAwake(false);
@@ -379,6 +391,11 @@ const DO = {
   key: (k) => { if (k && typeof k === "object") key(k); },
   v360: (on) => set360(on === undefined ? !st.v360 : !!on),
   view: (dx, dy) => turnView(+dx || 0, +dy || 0, 0),
+  castFind: () => caster.find(),
+  castTo: (id) => caster.start(String(id || "")),
+  castStop: () => caster.stop(),
+  ytdlGet: () => ytdlGet(false),
+  ytdlUpdate: () => ytdlGet(true),
   viewZoom: (d) => turnView(0, 0, (+d || 0) * 8),
   viewReset: () => { if (st.v360) { st.look = { ...LOOK0 }; vfNow = null; applyPicture(); note("View reset"); } },
   search: (q, lang) => findSubs(q, lang),
@@ -387,6 +404,7 @@ const DO = {
   focus: () => { if (!searching && win && !win.isFocused()) win.focus(); }
 };
 // Keys from the app's page while the player is open: VLC's keys where they make sense.
+for (const k of ["toggle", "seek", "seekTo", "seekFrac", "volume", "setVolume", "mute"]) { const f = DO[k]; DO[k] = (...a) => (caster.routes(k) ? caster.run(k, ...a) : f(...a)); }
 function key(k) {
   const { key: K, ctrl, shift } = k, lower = (K || "").toLowerCase();
   if (st.locked) { if (K === "Escape" && st.locked === "on") send({ locked: "" }); return; }
@@ -594,14 +612,46 @@ async function getSub(fileId, lang) {
   } catch (e) { found({ error: e instanceof subs.OsError ? e.message : "The download didn't work: " + e.message }); }
 }
 
+/* ---------- Casting to a TV ---------- */
+const caster = createCaster({
+  get player() { return player; }, get st() { return st; }, cur, send, note, prefs, setPrefs: (p) => videos.setPrefs(p),
+  savePos: () => savePos(), ended: () => ended(), keepAwake: (on) => keepAwake(on),
+  ytdlOptions: () => ({ "script-opts": `ytdl_hook-ytdl_path=[${ytdl.exe()}],ytdl_hook-all_formats=no`, "ytdl-format": "bestvideo[height<=?1080]+bestaudio/best" })
+});
+
+/* ---------- Video sites (yt-dlp) ---------- */
+const QUALITY = { 480: 480, 720: 720, 1080: 1080, 2160: 2160 };
+function ytdlOpts() {
+  if (!player) return;
+  const on = ytdl.have(), q = QUALITY[prefs().webQuality];
+  player.set("ytdl", on ? "yes" : "no");
+  // The exact file the user got, never one found elsewhere on the PC; the brackets keep a comma in the path whole.
+  player.set("script-opts", `ytdl_hook-ytdl_path=[${ytdl.exe()}],ytdl_hook-all_formats=no`);
+  player.set("ytdl-format", q ? `bestvideo[height<=?${q}]+bestaudio/best[height<=?${q}]/best` : "bestvideo+bestaudio/best");
+}
+// Gets yt-dlp (or a newer one) from the player's message, then tries the video again.
+async function ytdlGet(update) {
+  if (st.ytdlBusy != null) return;
+  send({ ytdlBusy: 0, error: "" });
+  try {
+    const r = await (update ? ytdl.update : ytdl.install)((p) => send({ ytdlBusy: p < 0 ? -1 : Math.round(p * 100) }));
+    ytdlOpts();
+    send({ ytdlBusy: null, needYtdl: false, ytdlFailed: false });
+    if (r && r.same) note("yt-dlp is up to date");
+    if (open && cur()) load();
+  } catch (e) { send({ ytdlBusy: null, error: "yt-dlp couldn't be got: " + e.message, needYtdl: !ytdl.have(), ytdlFailed: ytdl.have() }); }
+}
+
 /* ---------- Links ---------- */
 // mpv gives a live stream the length of what it has so far, so an HLS or DASH link is asked itself whether it goes on.
 async function checkLive() {
   const v = cur();
   if (!v || !net.isUrl(v.path) || !player) return;
   const ff = String(player.get("file-format") || "");
-  if (!/hls|dash/i.test(ff) && !/\.(m3u8|mpd)(\?|$)/i.test(v.path)) return;
-  const live = await net.isLive(v.path).catch(() => false);
+  const real0 = String(player.get("stream-open-filename") || "");
+  if (!/hls|dash/i.test(ff) && !/\.(m3u8|mpd)(\?|$)/i.test(v.path) && !/\.(m3u8|mpd)(\?|$)/i.test(real0)) return;
+  const real = String(player.get("stream-open-filename") || "");
+  const live = await net.isLive(/^https?:\/\//i.test(real) ? real : v.path).catch(() => false);
   if (!live || cur() !== v || !open) return;
   st.live = true;
   send({ live: true });
@@ -827,9 +877,16 @@ let pvJob = null;
 
 /* ---------- Set-up ---------- */
 function register(opts) {
+  app.on("will-quit", () => caster.shutdown());
   win = opts.win; edge = opts.edge || null;
   ipcMain.handle("video-play", (_e, items, at, lk) => play(items, at, lk));
   ipcMain.handle("video-gpus", async () => (gpuList || (await findGpus())));
+  // Settings › Videos › Video sites.
+  const ytdlDone = (r) => { ytdlOpts(); return r; }, ytdlErr = (e) => ({ ...ytdl.state(), error: e.message });
+  ipcMain.handle("videos-ytdl", () => ytdl.state());
+  ipcMain.handle("videos-ytdl-get", () => ytdl.install().then(ytdlDone, ytdlErr));
+  ipcMain.handle("videos-ytdl-update", () => ytdl.update().then(ytdlDone, ytdlErr));
+  ipcMain.handle("videos-ytdl-remove", () => ytdl.remove().then(ytdlDone, ytdlErr));
   ipcMain.on("video-key", (_e, k) => { if (open && k) key(k); });
   ipcMain.on("video-look", (_e, lk) => { look = lk || {}; applyLook(); });
   ipcMain.on("video-close", () => close());
@@ -853,6 +910,7 @@ function register(opts) {
   ipcMain.on("video-prefs-changed", () => {
     if (!player) return;
     const p = prefs();
+    ytdlOpts();
     player.set("alang", langs(p.audioLang)); player.set("slang", langs(p.subLang)); player.set("sub-codepage", p.subCp || "auto");
     if (open) send(flags());
     if (!open && made !== (gpuName() || "")) { player.destroy(); player = null; }
@@ -864,6 +922,6 @@ function register(opts) {
 function snapshot(file, how = "subtitles") { if (!open || !player) return false; return player.command("screenshot-to-file", file, how) >= 0; }
 
 // For the app's tests: read an mpv value, run an mpv command.
-const probe = { get: (n) => (player ? player.get(n) : null), cmd: (...a) => (player ? player.command(...a) : -1), set: (n, v) => (player ? player.set(n, v) : -1), pip: () => pip, focusable: () => !!(ui && !ui.isDestroyed() && ui.isFocusable()) };
+const probe = { get: (n) => (player ? player.get(n) : null), cmd: (...a) => (player ? player.command(...a) : -1), set: (n, v) => (player ? player.set(n, v) : -1), pip: () => pip, focusable: () => !!(ui && !ui.isDestroyed() && ui.isFocusable()), cast: () => ({ on: caster.on(), following: caster.following(), st: st.cast || null }) };
 
 module.exports = { register, isOpen: () => open, close, key, snapshot, probe };

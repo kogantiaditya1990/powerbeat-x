@@ -84,6 +84,8 @@ function createPlayer({ options = {}, observe = {}, onProp = () => {}, onEvent =
   const names = Object.keys(observe);
   names.forEach((n, i) => w.observe(h, i + 1, n, FORMAT[observe[n]] || FORMAT.STRING));
   let stopping = false, gone = false;
+  const onGone = [];
+  const finish = () => { gone = true; w.destroy(h); for (const f of onGone.splice(0)) try { f(); } catch {} };
 
   function value(p) {
     if (!p.data) return null;
@@ -97,7 +99,7 @@ function createPlayer({ options = {}, observe = {}, onProp = () => {}, onEvent =
     w.wait.async(h, -1, (err, ptr) => {
       if (err || gone) return;
       const e = w.koffi.decode(ptr, w.Event);
-      if (stopping || e.event_id === EVENT.SHUTDOWN) { gone = true; w.destroy(h); return; }
+      if (stopping || e.event_id === EVENT.SHUTDOWN) { finish(); return; }
       if (e.event_id === EVENT.PROPERTY_CHANGE) { const p = w.koffi.decode(e.data, w.Prop); onProp(p.name, value(p)); }
       else if (e.event_id === EVENT.END_FILE) { const f = w.koffi.decode(e.data, w.EndFile); onEvent(e.event_id, { reason: f.reason, error: f.error ? w.error(f.error) : null }); }
       else if (e.event_id) onEvent(e.event_id, null);
@@ -117,7 +119,9 @@ function createPlayer({ options = {}, observe = {}, onProp = () => {}, onEvent =
       const s = w.koffi.decode(p, "char", -1); w.free(p); return s;
     },
     // Ends the player. The worker thread is woken first, then mpv is destroyed once it returned.
-    destroy() { if (stopping || gone) return; stopping = true; w.wakeup(h); }
+    destroy() { if (stopping || gone) return; stopping = true; w.wakeup(h); },
+    // Resolves once mpv has really ended (and closed its files).
+    gone() { return gone ? Promise.resolve() : new Promise((r) => onGone.push(r)); }
   };
 }
 
