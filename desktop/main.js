@@ -6,7 +6,7 @@ const fs = require("fs/promises");
 const { readFileSync, writeFileSync } = require("fs");
 const { pathToFileURL } = require("url");
 const { createEdge, cleanEdge } = require("./edge");
-const { createBar, cleanHow } = require("./bar");
+const { createBar, cleanBar } = require("./bar");
 const library = require("./library");
 const online = require("./online");
 const backup = require("./backup");
@@ -61,7 +61,7 @@ function loadState() {
   let s = {};
   try { s = JSON.parse(readFileSync(stateFile(), "utf8")) || {}; } catch {}
   const bounds = (b) => (b && ["x", "y", "width", "height"].every((k) => Number.isInteger(b[k])) ? b : undefined); // ignore damaged values
-  state = { compact: s.compact === true, maximized: s.maximized === true, small: bounds(s.small), full: bounds(s.full), edge: cleanEdge(s.edge), bar: s.bar === true, barHow: cleanHow(s.barHow) };
+  state = { compact: s.compact === true, maximized: s.maximized === true, small: bounds(s.small), full: bounds(s.full), edge: cleanEdge(s.edge), bar: s.bar === true, barHow: cleanBar(s.barHow) };
 }
 const saveState = () => { try { writeFileSync(stateFile(), JSON.stringify(state)); } catch {} };
 // Keeps a window inside the screen it is on, also when that screen changed or was unplugged.
@@ -100,16 +100,16 @@ function setCompact(on) {
 // The top bar (bar.js) takes the place of the window, which goes on playing while it is hidden.
 function setBar(on, how) {
   if (!win) return;
-  if (how) state.barHow = cleanHow(how);
+  if (how) state.barHow = cleanBar(how);
   if (on && !bar.isOpen()) {
     if (win.isFullScreen()) win.setFullScreen(false);
     if (state.compact) { state.small = edge.isActive() ? edge.rest() : win.getBounds(); edge.stop(); }
     win.webContents.setBackgroundThrottling(false);
     bar.open(state.barHow, win.getBounds(), () => win && win.hide());
   } else if (!on && bar.isOpen()) {
+    win.show(); win.focus();
     bar.close();
     win.webContents.setBackgroundThrottling(true);
-    win.show(); win.focus();
     if (state.compact) edge.start();
   } else if (on) bar.set(state.barHow);
   state.bar = on;
@@ -141,8 +141,9 @@ function createWindow() {
   });
   if (compact && !state.bar) edge.start();
   win.on("close", () => { if (state.compact) { state.small = edge.isActive() ? edge.rest() : win.getBounds(); saveState(); } });
-  win.on("closed", () => { bar.close(); win = null; });
+  win.on("closed", () => { bar.destroy(); win = null; });
   if (state.bar) win.webContents.once("did-finish-load", () => setBar(true));
+  else win.webContents.once("did-finish-load", () => setTimeout(() => { if (win && !bar.isOpen()) bar.prepare(); }, 4000)); // ready before it is wanted
   Menu.setApplicationMenu(null);
   win.loadFile(path.join(__dirname, "..", "index.html"));
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));

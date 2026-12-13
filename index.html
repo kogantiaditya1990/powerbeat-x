@@ -678,7 +678,7 @@ const DEFAULTS={v:2,accent:"#35e35f",crossfade:0,volume:80,eqOn:true,toneOn:true
   reverbOn:false,rv:{damp:.35,filter:.1,fade:.45,preDelay:.08,preDelayMix:.25,size:.4,mix:.25},rvPreset:"Medium Room",rvUserPresets:{},vizMode:"bars",bgStyle:"art",bgIntensity:.8,theme:"classic",accents:{},assign:{song:{},album:{},folder:{}},auto:null,
   themeAuto:false,themeLight:"daylight",themeDark:"classic",bgBlur:1,bgColor:1,bgBright:1,textSize:1,eqViz:true,
   peqOn:false,peq:[],peqPre:0,peqName:"",
-  level:"off",output:null,pauseUnplug:true,resumeLong:20,skipShort:0,barHow:"push"};
+  level:"off",output:null,pauseUnplug:true,resumeLong:20,skipShort:0,barHow:"push",barAway:"line",barSize:30,barDelay:1000};
 const saved=store.get("settings",{});
 if(saved&&saved.v!==2&&Object.keys(saved).length){ // migrate v1 (bass/treble in dB, balance -100..100)
   if(typeof saved.bass==="number")saved.bass=clamp(50+saved.bass*50/12,0,100);
@@ -686,6 +686,7 @@ if(saved&&saved.v!==2&&Object.keys(saved).length){ // migrate v1 (bass/treble in
   if(typeof saved.balance==="number")saved.balance=clamp(saved.balance/100,-1,1);
   if(saved.accent==="#ff9f1c")saved.accent=DEFAULTS.accent;
 }
+if(saved&&saved.barHow==="hide"){saved.barHow="over";saved.barAway="hide"} // the old third way of the bar became "When the mouse leaves"
 const S={edge:{side:null,delay:1000,pinned:false,hidden:false},
   tracks:[],byId:new Map(),lyricsFiles:new Map(),tint:{h:150,s:30,accent:"#7fe0b0"},
   route:{page:"library"},hist:[],
@@ -1961,7 +1962,10 @@ function settingsBody(sub){
     :`<div class="setrow"><div>Connect Last.fm<small>${FM.ended?"Last.fm ended the connection. Connect again to go on. ":""}Off now. Once connected, the artist, title and album of what you play are sent to your Last.fm account. Last.fm needs a key of your own: create one on their page (only a name for the app is needed), then paste both values here.</small></div><button class="btn" id="fmPage">Get a key</button></div>
     <div class="setrow"><form class="fmform" id="fmForm"><input id="fmKey" placeholder="API key" aria-label="API key" autocomplete="off" spellcheck="false" value="${esc(FM.key)}"><input id="fmSecret" type="password" placeholder="Shared secret" aria-label="Shared secret" autocomplete="off"><div class="pills"><button class="btn" id="fmGo">Connect</button>${fmStep?`<button class="btn" type="button" id="fmDone">I allowed it</button>`:""}</div><small>${fmStep?"Last.fm opened in your browser. Choose “Yes, allow access” there, then press “I allowed it”.":"The secret is kept encrypted on this PC and is not part of an export."}</small></form></div>`;
   if(sub==="bar")body=`<div class="setrow"><div>Top bar<small>Turns the player into a thin bar over the whole width of the screen. Double-click the bar, or press Ctrl+B, to get the window back.</small></div><button class="btn" id="sBar">Show the bar</button></div>
-    <div class="setrow"><div>Other windows<small>Whether the bar keeps its place free, lies over other windows, or goes away until you rest the mouse at the top edge of the screen. It always makes way for full-screen films and games.</small></div>${pick("barHow",[["push","Stay below it"],["over","Go under it"],["hide","Hide the bar"]],s.barHow)}</div>`;
+    <div class="setrow"><div>Size<small>How high the bar is. The two smaller sizes show the song and the artist on one line.</small></div>${pick("barSize",[[24,"Thin"],[30,"Small"],[36,"Medium"],[44,"Large"]],s.barSize)}</div>
+    <div class="setrow"><div>When the mouse leaves<small>${s.barAway==="line"?"The bar shrinks to a line that shows how far the song has played. Rest the mouse on the line to open it again.":s.barAway==="hide"?"The bar goes away. Rest the mouse at the top edge of the screen to bring it back.":"The bar always stays open."}</small></div>${pick("barAway",[["stay","Stay open"],["line","Thin line"],["hide","Hide"]],s.barAway)}</div>
+    ${s.barAway!=="stay"?`<div class="setrow"><div>${s.barAway==="line"?"Shrink":"Hide"} after<small>How long it waits once the mouse moves away.</small></div>${pick("barDelay",[[300,"Right away"],[1000,"1 second"],[2000,"2 seconds"]],s.barDelay)}</div>`:""}
+    ${s.barAway!=="hide"?`<div class="setrow"><div>Other windows<small>${s.barAway==="line"?"Whether other windows stay below the line, or reach the top of the screen and lie under it.":"Whether other windows stay below the bar, or reach the top of the screen and lie under it."} The bar always makes way for full-screen films and games.</small></div>${pick("barHow",[["push","Stay below it"],["over","Go under it"]],s.barHow)}</div>`:""}`;
   if(sub==="edge"){
     const g=S.edge,chips=(k,list,cur)=>`<div class="pills">${list.map(([v,n])=>`<button class="chip${v===cur?" on":""}" data-edge="${k}" data-v="${v}" aria-pressed="${v===cur}">${n}</button>`).join("")}</div>`;
     body=`<div class="setrow"><div>Hide at the screen edge<small>The compact player slides off the screen. Rest the mouse anywhere on that edge of the screen to bring it back.</small></div>${chips("side",[["","Off"],["left","Left"],["right","Right"],["top","Top"]],g.side||"")}</div>
@@ -2175,7 +2179,8 @@ async function setCompact(on){hideMenu();await desktop.setCompact(on);showCompac
 $("pCompact").onclick=()=>setCompact(!S.compact);
 // The top bar is a small window of its own (desktop/bar.js). This page is hidden meanwhile, keeps playing and tells the bar what to show.
 let barTimer=0,barText="",barTurn=0,bbuf=null;
-async function setBar(on){hideMenu();if(!desktop||on===!!S.barOn)return;showBar(on);await desktop.setBar(on,S.settings.barHow)}
+async function setBar(on){hideMenu();if(!desktop||on===!!S.barOn)return;showBar(on);await desktop.setBar(on,barOptions())}
+const barOptions=()=>{const s=S.settings;return {how:s.barHow,away:s.barAway,size:s.barSize,delay:s.barDelay}};
 function showBar(on){S.barOn=on;clearInterval(barTimer);barText="";barTurn=0;if(on){barState();barTimer=setInterval(barTick,40)}}
 function barTick(){lastTick=performance.now();tickPlayback();if(barTurn++%5===0)barState();if(S.settings.vizMode!=="off"&&A.analyser&&!deck().el.paused)desktop.toBar("levels",barLevels())}
 function barState(){
