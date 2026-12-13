@@ -39,5 +39,8 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   setEdge: (o) => ipcRenderer.invoke("set-edge", o),
   holdEdge: (on) => ipcRenderer.send("edge-hold", on),
   onEdge: (cb) => ipcRenderer.on("edge", (_e, info) => cb(info)),
-  onMediaKey: (cb) => ipcRenderer.on("media-key", (_e, k) => cb(k))
+  onMediaKey: (cb) => ipcRenderer.on("media-key", (_e, k) => cb(k)),
+  takeOpened: () => ipcRenderer.invoke("take-opened"),
+  onOpenFiles: (cb) => ipcRenderer.on("open-files", (_e, o) => cb(o)),
+  defaultApps: () => ipcRenderer.invoke("default-apps")
 });

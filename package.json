@@ -5,7 +5,8 @@
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis portable"
+    "dist": "electron-builder --win nsis portable",
+    "get-mpv": "node scripts/get-mpv.js"
   },
   "devDependencies": {
     "electron": "^33.2.1",
@@ -17,6 +18,7 @@
     "files": [
       "index.html",
       "vendor/**",
+      "!vendor/mpv/**",
       "icons/**",
       "desktop/**"
     ],
@@ -31,7 +33,66 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
-    }
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "mp3",
+          "m4a",
+          "aac",
+          "flac",
+          "ogg",
+          "oga",
+          "opus",
+          "wav",
+          "weba"
+        ],
+        "name": "PowerBeat X song",
+        "description": "Song",
+        "role": "Viewer",
+        "icon": "icons/icon.ico"
+      },
+      {
+        "ext": [
+          "m3u",
+          "m3u8"
+        ],
+        "name": "PowerBeat X playlist",
+        "description": "Playlist",
+        "role": "Viewer",
+        "icon": "icons/icon.ico"
+      },
+      {
+        "ext": [
+          "mp4",
+          "m4v",
+          "mkv",
+          "avi",
+          "wmv",
+          "mov",
+          "webm",
+          "ts",
+          "m2ts",
+          "mts",
+          "flv",
+          "f4v",
+          "3gp",
+          "3g2",
+          "vob",
+          "mpg",
+          "mpeg",
+          "ogv",
+          "asf",
+          "rm",
+          "rmvb",
+          "divx"
+        ],
+        "name": "PowerBeat X video",
+        "description": "Video",
+        "role": "Viewer",
+        "icon": "icons/icon.ico"
+      }
+    ]
   },
   "dependencies": {
     "koffi": "3.5.0"

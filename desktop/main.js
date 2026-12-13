@@ -1,6 +1,10 @@
 // Windows desktop shell for PowerBeat X. Loads the same index.html as the web version
 // and gives it native file/folder access through preload.js.
 const { app, BrowserWindow, ipcMain, dialog, globalShortcut, Menu, shell, nativeTheme, screen } = require("electron");
+// One copy of the app at a time: opening a file while it runs hands the file to the running copy,
+// which is told before anything else here loads, so the second copy quits at once.
+const first = app.requestSingleInstanceLock();
+if (!first) app.exit(0);
 const path = require("path");
 const fs = require("fs/promises");
 const { readFileSync, writeFileSync } = require("fs");
@@ -14,6 +18,39 @@ const backup = require("./backup");
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
 let win, edge;
 const bar = createBar({ onClose: () => win && win.close() });
+
+// Files opened from Explorer, "Open with" or the command line go to the music or the video side by their type.
+const SONG = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|weba|m3u8?|lrc)$/i;
+const VIDEO = /\.(mp4|m4v|mkv|avi|wmv|mov|webm|ts|m2ts|mts|flv|f4v|3gp|3g2|vob|mpg|mpeg|ogv|asf|rm|rmvb|divx)$/i;
+const SUBTITLE = /\.(srt|ass|ssa|vtt|sub|idx|sup)$/i;
+const noFiles = () => ({ audio: [], video: [], subs: [] });
+let waiting = noFiles(), pageReady = false;
+// The file arguments of a start: everything after the app itself that is not a switch.
+const fileArgs = (argv, cwd) => argv.slice(app.isPackaged ? 1 : 2).filter((a) => a && !a.startsWith("-")).map((a) => path.resolve(cwd || process.cwd(), a));
+async function sortFiles(paths) {
+  const out = noFiles();
+  for (const p of paths) {
+    let st;
+    try { st = await fs.stat(p); } catch { continue; }
+    if (!st.isFile()) continue;
+    if (VIDEO.test(p)) out.video.push({ name: path.basename(p), path: p, size: st.size, mtime: Math.floor(st.mtimeMs) });
+    else if (SONG.test(p)) out.audio.push(await fileItem(p));
+    else if (SUBTITLE.test(p)) out.subs.push(p);
+  }
+  return out;
+}
+async function openPaths(paths) {
+  const o = await sortFiles(paths);
+  if (!o.audio.length && !o.video.length && !o.subs.length) return;
+  if (pageReady && win) win.webContents.send("open-files", o); // the page decides where they go, also when the top bar is open
+  else for (const k in o) waiting[k].push(...o[k]);
+}
+function toFront() {
+  if (!win || bar.isOpen()) return;
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+}
+app.on("second-instance", (_e, argv, cwd) => { toFront(); openPaths(fileArgs(argv, cwd)); });
 
 // Size and date show later whether a file was changed.
 async function fileItem(p) {
@@ -145,6 +182,7 @@ function createWindow() {
   if (state.bar) win.webContents.once("did-finish-load", () => setBar(true));
   else win.webContents.once("did-finish-load", () => setTimeout(() => { if (win && !bar.isOpen()) bar.prepare(); }, 4000)); // ready before it is wanted
   Menu.setApplicationMenu(null);
+  win.webContents.on("did-start-loading", () => { pageReady = false; });
   win.loadFile(path.join(__dirname, "..", "index.html"));
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", (e) => e.preventDefault());
@@ -268,8 +306,13 @@ ipcMain.on("is-compact", (e) => { e.returnValue = !!state.compact; });
 ipcMain.handle("get-edge", () => edge.info());
 ipcMain.on("edge-hold", (_e, on) => edge.hold(on));
 
+ipcMain.handle("take-opened", () => { pageReady = true; const o = waiting; waiting = noFiles(); return o; }); // the page is ready for opened files
+ipcMain.handle("default-apps", () => shell.openExternal("ms-settings:defaultapps"));
+
 app.whenReady().then(() => {
+  if (!first) return;
   createWindow();
+  openPaths(fileArgs(process.argv));
   const send = (k) => win && win.webContents.send("media-key", k);
   globalShortcut.register("MediaPlayPause", () => send("play"));
   globalShortcut.register("MediaNextTrack", () => send("next"));
