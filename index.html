@@ -104,10 +104,37 @@ body.bg-black #bg{opacity:0}
 body[data-side="video"] #shell{grid-template-columns:minmax(0,1fr)}body[data-side="video"] #player,body[data-side="video"] #nav,body[data-side="video"] #mBar{display:none}
 body[data-side="video"].noqueue #dock{display:none}
 body[data-side="video"] #mini{display:grid}body[data-side="video"] #dock{padding:12px 20px;max-width:560px}
-.vlist{display:grid;gap:6px;margin-top:10px}.vrow{display:flex;align-items:center;gap:14px;padding:10px 12px;border-radius:14px;background:rgb(var(--fg)/5%)}
-.vrow .vic{width:72px;height:44px;border-radius:9px;flex:none;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 22%,rgb(var(--fg)/8%));color:var(--accent)}.vrow .vic svg{width:24px;height:24px;fill:currentColor}
-.vrow .vt{min-width:0;display:grid;gap:3px}.vrow .vt b,.vrow .vt small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vrow small{color:var(--muted)}
-.vh{margin:22px 4px 0;font-size:calc(15px*var(--ts));color:var(--muted)}
+/* Videos page: folders and videos, as a grid or a list */
+.vtools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px}
+.vtabs{display:flex;gap:2px;padding:3px;border-radius:999px;background:rgb(var(--fg)/7%)}
+.vtabs button{border:0;background:none;color:var(--muted);font:inherit;font-weight:700;font-size:calc(14px*var(--ts));padding:8px 16px;border-radius:999px;cursor:pointer}
+.vtabs button[aria-selected="true"]{background:rgb(var(--fg)/14%);color:var(--text)}
+.vsearch{flex:1;min-width:160px;display:flex;align-items:center;gap:10px;height:42px;padding:0 16px;border-radius:999px;background:var(--search)}
+.vsearch svg{width:20px;height:20px;fill:var(--muted);flex:none}.vsearch input{flex:1;min-width:0;background:none;border:0;outline:0;font:inherit;font-size:calc(15px*var(--ts));color:var(--text);user-select:text}
+.vtools select{border-radius:999px;height:42px;padding:0 14px}
+.vnote{color:var(--muted);font-size:calc(14px*var(--ts));margin:-4px 4px 14px;display:flex;gap:8px;align-items:center}
+.vnote i{width:8px;height:8px;border-radius:50%;background:var(--accent);animation:vpulse 1.2s ease-in-out infinite}@keyframes vpulse{50%{opacity:.25}}
+.vh{margin:4px 4px 12px;font-size:calc(15px*var(--ts));color:var(--muted)}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px 16px;margin-bottom:26px}
+.vlist{display:grid;gap:4px;margin-bottom:26px}
+.vcard{position:relative;min-width:0;cursor:pointer;border-radius:16px;outline-offset:3px}
+.vthumb{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 16%,rgb(var(--fg)/7%));color:var(--accent)}
+.vthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .25s}.vcard:hover .vthumb img{transform:scale(1.04)}
+.vthumb>svg{width:34%;height:34%;max-width:56px;fill:currentColor;opacity:.75}
+.vdur,.vcount{position:absolute;right:6px;bottom:6px;padding:2px 7px;border-radius:7px;background:#000b;color:#fff;font-size:calc(12px*var(--ts));font-weight:700;font-variant-numeric:tabular-nums}
+.vtags{position:absolute;left:6px;top:6px;display:flex;gap:4px}.vtags b{padding:2px 6px;border-radius:6px;font-size:calc(10.5px*var(--ts));font-weight:800;letter-spacing:.04em}
+.vnew{background:var(--pri);color:var(--pri-ink)}.vsub{background:#000b;color:#fff}
+.vinfo{padding:8px 34px 0 2px;min-width:0}.vname{font-weight:700;font-size:calc(15px*var(--ts));line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.vmeta{color:var(--muted);font-size:calc(13px*var(--ts));margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vname .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:7px;vertical-align:2px}
+.vmore{position:absolute;right:0;bottom:2px;width:32px;height:32px;border:0;border-radius:50%;background:none;color:var(--muted);display:grid;place-items:center;cursor:pointer}
+.vmore:hover{background:rgb(var(--fg)/10%);color:var(--text)}.vmore svg{width:20px;height:20px;fill:currentColor}
+.vbad .vthumb{opacity:.55}
+.vlist .vcard{display:flex;align-items:center;gap:14px;padding:7px 8px;border-radius:14px}.vlist .vcard:hover{background:rgb(var(--fg)/6%)}
+.vlist .vthumb{width:128px;flex:none;border-radius:10px}.vlist .vinfo{flex:1;padding:0 36px 0 0}.vlist .vname{-webkit-line-clamp:1}
+.vlist .vmore{top:50%;bottom:auto;right:8px;transform:translateY(-50%)}
+body.compact .vgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 10px}body.compact .vlist .vthumb{width:104px}
+.setrow.sub{padding-top:10px;padding-bottom:10px;flex-wrap:nowrap}.setrow.sub>div{flex:1;min-width:0;overflow-wrap:anywhere;font-size:calc(15px*var(--ts));color:var(--muted)}.setrow.sub>.btn{flex:none}
 #page{position:absolute;inset:0;overflow:auto;padding:28px 28px 230px}
 .wrap{max-width:1040px;margin:0 auto}
 
@@ -633,6 +660,7 @@ const P={
  person:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-2.7 0-8 1.3-8 4v2h16v-2c0-2.7-5.3-4-8-4z",
  label:"M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z",
  video:"M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zm0 2v10h16V7zm6 2 5 3-5 3z",
+ grid:"M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z",
  folder:"M10 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z",
  tree:"M22 11V3h-7v3H9V3H2v8h7V8h2v10h4v3h7v-8h-7v3h-2V8h2v3z",
  list:"M4 5.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm0 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm0 5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zM8 6h13v2H8zm0 5h13v2H8zm0 5h13v2H8z",
@@ -1228,12 +1256,95 @@ function setSide(side){
   $("player").classList.remove("open");$("page").scrollTop=0;render();
 }
 const fmtBytes=n=>n>=1e9?(n/1e9).toFixed(1)+" GB":n>=1e6?Math.round(n/1e6)+" MB":Math.max(1,Math.round(n/1e3))+" KB";
+/* ---------- Videos page ---------- */
+// The video folders picked in Settings, each with its videos. The list, pictures and lengths come from videos.js.
+const V={data:null,dir:null,view:store.get("vView","folders"),sort:store.get("vSort","name"),grid:store.get("vGrid",true),q:"",cur:[],dirs:[]};
+const VSORTS={name:"Name",new:"Newest",size:"Largest",long:"Longest"};
+const vNewDays=()=>+store.get("vNewDays",7);
+const vIsNew=v=>vNewDays()>0&&!v.watched&&Date.now()-v.added<vNewDays()*864e5;
+const vStem=n=>n.replace(/\.[^.]+$/,"");
+const vBase=d=>d.split(/[\\/]/).filter(Boolean).pop()||d;
+// 1920×800 films are 1080p too, so the longer side decides.
+const vRes=v=>{const a=Math.max(v.w,v.h),b=Math.min(v.w,v.h);return !a?"":a>=3200?"4K":a>=2400?"1440p":a>=1800?"1080p":a>=1200?"720p":b+"p"};
+async function loadVideos(){if(desktop)V.data=await desktop.videos("get")}
+if(desktop)desktop.onVideosChanged(async()=>{await loadVideos();if(S.side==="video"&&S.route.page!=="settings")fillVideos();else if(S.route.page==="settings"&&S.route.sub==="videos")render()});
+const vShown=()=>{const d=V.data;if(!d)return [];const hid=new Set(d.hidden);return d.items.filter(v=>!hid.has(v.dir))};
+const vCmp={name:(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"}),new:(a,b)=>b.mtime-a.mtime,size:(a,b)=>b.size-a.size,long:(a,b)=>b.dur-a.dur};
+const vSorted=list=>list.slice().sort((a,b)=>vCmp[V.sort](a,b)||vCmp.name(a,b));
+function vFolders(){
+  const by=new Map();for(const v of vShown()){let g=by.get(v.dir);if(!g)by.set(v.dir,g={dir:v.dir,name:vBase(v.dir),list:[]});g.list.push(v)}
+  const out=[...by.values()];for(const g of out){g.list=vSorted(g.list);g.newest=Math.max(...g.list.map(v=>v.mtime));g.fresh=g.list.filter(vIsNew).length}
+  return out.sort(V.sort==="new"?(a,b)=>b.newest-a.newest:(a,b)=>vCmp.name(a,b));
+}
+function vCard(v,i){
+  return `<div class="vcard${v.bad?" vbad":""}" data-v="${i}" role="button" tabindex="0" title="${esc(v.path)}"><div class="vthumb">${v.thumb?`<img src="${esc(v.thumb)}" loading="lazy" alt="">`:icon("video")}${v.dur?`<span class="vdur">${fmt(v.dur)}</span>`:""}<span class="vtags">${vIsNew(v)?'<b class="vnew">NEW</b>':""}${v.sub?'<b class="vsub">SUB</b>':""}</span></div>
+  <div class="vinfo"><div class="vname">${esc(vStem(v.name))}</div><div class="vmeta">${[vRes(v),v.size?fmtBytes(v.size):"",v.bad?"Can't be read":""].filter(Boolean).join(" · ")}</div></div><button class="vmore" data-more="${i}" aria-label="More options for ${esc(v.name)}">${icon("more")}</button></div>`;
+}
+function vFolderCard(g,i){
+  const t=g.list.find(v=>v.thumb);
+  return `<div class="vcard" data-dir="${i}" role="button" tabindex="0" title="${esc(g.dir)}"><div class="vthumb">${t?`<img src="${esc(t.thumb)}" loading="lazy" alt="">`:icon("folder")}<span class="vcount">${g.list.length}</span></div>
+  <div class="vinfo"><div class="vname">${g.fresh?'<span class="dot" title="New videos"></span>':""}${esc(g.name)}</div><div class="vmeta">${g.list.length} video${g.list.length===1?"":"s"}${g.fresh?` · ${g.fresh} new`:""}</div></div><button class="vmore" data-fmore="${i}" aria-label="More options for ${esc(g.name)}">${icon("more")}</button></div>`;
+}
+const vWrap=html=>`<div class="${V.grid?"vgrid":"vlist"}">${html}</div>`;
 function renderVideos(P){
-  const list=S.opened||[];
-  P.innerHTML=`<div class="wrap">${headerHtml("Videos")}
-  <div class="addcard"><div><b style="font-size:calc(19px*var(--ts))">The video player is on its way</b><p>Your video folders with thumbnails, and a player like MX Player, come in the next updates. Videos you open from Explorer, with “Open with”, or by dropping them on this window are listed here meanwhile.</p></div></div>
-  ${list.length?`<h3 class="vh">Opened videos</h3><div class="vlist">${list.map(v=>`<div class="vrow" title="${esc(v.path||v.name)}"><span class="vic">${icon("video")}</span><div class="vt"><b>${esc(v.name)}</b><small>${esc((v.path||"").replace(/[\\/][^\\/]*$/,""))}${v.size?" · "+fmtBytes(v.size):""}</small></div></div>`).join("")}</div>`:""}</div>`;
-  bindHeader(P,()=>[["note","Music player",()=>setSide("music")],...(list.length?[["close","Clear the list",()=>{S.opened=[];render()}]]:[]),["settings","Settings",()=>go({page:"settings"})]]);
+  const inFolder=!!V.dir&&!V.q;
+  P.innerHTML=`<div class="wrap">${inFolder?headerHtml(vBase(V.dir),{back:true,sub:V.dir}):headerHtml("Videos")}
+  ${V.data&&V.data.folders.length?`<div class="vtools">${inFolder?"":`<div class="vtabs" role="tablist">${[["folders","Folders"],["all","All videos"]].map(([k,n])=>`<button role="tab" data-view="${k}" aria-selected="${V.view===k}">${n}</button>`).join("")}</div>`}
+  <label class="vsearch">${icon("search")}<input id="vQ" placeholder="Search videos" value="${esc(V.q)}" aria-label="Search videos"></label>
+  <select id="vSort" aria-label="Sort">${Object.entries(VSORTS).map(([k,n])=>`<option value="${k}"${V.sort===k?" selected":""}>${n}</option>`).join("")}</select>
+  <button class="circ sm ghost" id="vGrid" aria-label="${V.grid?"Show as a list":"Show as a grid"}" title="${V.grid?"List":"Grid"}">${icon(V.grid?"list":"grid")}</button></div>`:""}
+  <div id="vBody"></div></div>`;
+  bindHeader(P,vMenu);
+  const b=P.querySelector('[data-act="back"]');if(b)b.onclick=vBack;
+  P.querySelectorAll("[data-view]").forEach(x=>x.onclick=()=>{V.view=x.dataset.view;store.set("vView",V.view);render()});
+  const q=$("vQ");if(q){q.oninput=()=>{V.q=q.value;fillVideos()};q.onkeydown=e=>{if(e.key==="Escape"&&q.value){e.stopPropagation();e.preventDefault();q.value="";V.q="";render()}}}
+  const so=$("vSort");if(so)so.onchange=()=>{V.sort=so.value;store.set("vSort",V.sort);fillVideos()};
+  const gb=$("vGrid");if(gb)gb.onclick=()=>{V.grid=!V.grid;store.set("vGrid",V.grid);render()};
+  const body=$("vBody");
+  body.onclick=e=>{const m=e.target.closest("[data-more],[data-fmore]");if(m){e.stopPropagation();m.dataset.more!=null?vMenuFor(m,V.cur[+m.dataset.more]):folderMenu(m,V.dirs[+m.dataset.fmore]);return}
+    const c=e.target.closest(".vcard");if(c)c.dataset.v!=null?vOpen(V.cur[+c.dataset.v]):vEnter(V.dirs[+c.dataset.dir].dir)};
+  body.oncontextmenu=e=>{const c=e.target.closest(".vcard");if(!c)return;e.preventDefault();const a=c.querySelector(".vmore");c.dataset.v!=null?vMenuFor(a,V.cur[+c.dataset.v]):folderMenu(a,V.dirs[+c.dataset.dir])};
+  body.onkeydown=e=>{if(e.key==="Enter"&&e.target.classList.contains("vcard"))e.target.click()};
+  if(!V.data)loadVideos().then(()=>{if(S.side==="video"&&S.route.page!=="settings")render()});else fillVideos();
+}
+// Fills the part under the search box, so typing in it is never interrupted when pictures arrive.
+function fillVideos(){
+  const B=$("vBody");if(!B||!V.data)return;const d=V.data,top=$("page").scrollTop;let h="";
+  if(d.scanning)h+=`<div class="vnote"><i></i>Looking for videos…</div>`;else if(d.left&&d.engine)h+=`<div class="vnote"><i></i>Making pictures: ${d.left} left</div>`;
+  if(!d.engine&&d.items.length)h+=`<div class="vnote">Pictures and lengths can't be made: the video engine is missing.</div>`;
+  const byPath=new Map(d.items.map(v=>[v.path,v])),opened=(S.opened||[]).map(o=>byPath.get(o.path)||{name:o.name,path:o.path,dir:o.path.replace(/[\\/][^\\/]*$/,""),size:o.size||0,mtime:o.mtime||0,added:0,dur:0,w:0,h:0,thumb:null,sub:false});
+  V.cur=[];V.dirs=[];const cards=list=>list.map(v=>vCard(v,V.cur.push(v)-1)).join("");
+  if(V.q.trim()){const w=V.q.trim().toLowerCase().split(/\s+/),hits=vSorted([...vShown(),...opened.filter(o=>!byPath.has(o.path))].filter(v=>w.every(x=>v.name.toLowerCase().includes(x))));
+    h+=`<h3 class="vh">${hits.length?`${hits.length} video${hits.length===1?"":"s"}`:"No videos match"}</h3>`+(hits.length?vWrap(cards(hits)):"")}
+  else if(V.dir){const g=vFolders().find(x=>x.dir===V.dir);h+=g?vWrap(cards(g.list)):`<div class="vh">No videos here any more.</div>`}
+  else{
+    if(opened.length)h+=`<h3 class="vh">Opened</h3>`+vWrap(cards(opened));
+    if(!d.folders.length)h+=`<div class="addcard"><div><b style="font-size:calc(19px*var(--ts))">Add your video folders</b><p>Pick the folders where you keep films and clips. PowerBeat X lists them here with pictures, lengths and NEW tags, and finds subtitle files next to them. Your files stay where they are.</p></div><button class="btn pri" id="vAdd">Add folder</button></div>`;
+    else if(V.view==="all"){const all=vSorted(vShown());h+=all.length?vWrap(cards(all)):`<div class="vh">${d.scanning?"":"No videos in these folders yet."}</div>`}
+    else{V.dirs=vFolders();h+=V.dirs.length?vWrap(V.dirs.map(vFolderCard).join("")):`<div class="vh">${d.scanning?"":"No videos in these folders yet."}</div>`}
+  }
+  B.innerHTML=h;const a=$("vAdd");if(a)a.onclick=vAddFolder;$("page").scrollTop=top;
+}
+function vEnter(dir){V.dir=dir;V.q="";$("page").scrollTop=0;render()}
+function vBack(){V.dir=null;$("page").scrollTop=0;render()}
+function vOpen(v){toast("Playing videos comes in the next update")}
+async function vAddFolder(){const r=await desktop.videos("add-folder");if(r){V.data=r;toast("Looking for videos…");if(S.side==="video"&&S.route.page!=="settings")render();else render()}}
+async function vRescan(){toast("Looking for videos…");V.data=await desktop.videos("rescan");render()}
+function vMenu(){return [["addFolder","Add video folder",vAddFolder],...(V.data?.folders.length?[["history","Look for new videos",vRescan]]:[]),["note","Music player",()=>setSide("music")],...(S.opened?.length?[["close","Clear opened videos",()=>{S.opened=[];fillVideos()}]]:[]),["settings","Video settings",()=>go({page:"settings",sub:"videos"})]]}
+function folderMenu(anchor,g){showMenu(anchor,[["folder","Open",()=>vEnter(g.dir)],["hide","Hide folder",async()=>{V.data=await desktop.videos("hide",g.dir,true);if(V.dir===g.dir)V.dir=null;render();toast("Folder hidden. Show it again in Video settings.")}],["show","Show in Explorer",()=>desktop.video("show",g.dir)]])}
+function vMenuFor(anchor,v){showMenu(anchor,[["play","Play",()=>vOpen(v)],["edit","Rename",()=>vRename(v)],["folder","Show in Explorer",()=>desktop.video("show",v.path)],["del","Move to Recycle Bin",()=>vTrash(v)]])}
+function vRename(v){
+  if(!V.data?.items.some(x=>x.path===v.path)){toast("Only videos in your video folders can be renamed here");return}
+  ask("Rename video",vStem(v.name),name=>{desktop.video("rename",v.path,name).then(async r=>{if(r.error){toast(r.error);return}S.opened=(S.opened||[]).map(o=>o.path===v.path?{...o,path:r.path,name:r.path.split(/[\\/]/).pop()}:o);await loadVideos();fillVideos();toast("Renamed")})},{ok:"Rename"});
+}
+function confirmBox(title,html,ok,cb){
+  $("modalTitle").textContent=title;$("modalInput").classList.add("hidden");$("modalText").classList.add("hidden");
+  const b=$("modalBody");b.innerHTML=html;b.classList.remove("hidden");$("modalOk").textContent=ok;$("modal").classList.remove("hidden");$("modalOk").focus();
+  $("modalForm").onsubmit=e=>{e.preventDefault();$("modal").classList.add("hidden");cb()};$("modalCancel").onclick=()=>$("modal").classList.add("hidden");
+}
+function vTrash(v){
+  if(!V.data?.items.some(x=>x.path===v.path)){toast("Only videos in your video folders can be removed here");return}
+  confirmBox("Move to Recycle Bin?",`<p>${esc(v.name)}</p><p style="color:var(--muted)">You can get it back from the Recycle Bin.</p>`,"Move",async()=>{const r=await desktop.video("trash",v.path);if(r.error){toast(r.error);return}S.opened=(S.opened||[]).filter(o=>o.path!==v.path);await loadVideos();fillVideos();toast("Moved to the Recycle Bin")});
 }
 // Files opened from Explorer, "Open with" or dropped on the window: videos go to the video side, songs to the music side.
 const VIDEO_RE=/\.(mp4|m4v|mkv|avi|wmv|mov|webm|ts|m2ts|mts|flv|f4v|3gp|3g2|vob|mpg|mpeg|ogv|asf|rm|rmvb|divx)$/i;
@@ -1242,7 +1353,7 @@ async function openFiles(o){
   if(video.length){
     const seen=new Set(video.map(v=>v.path||v.name));S.opened=[...video,...(S.opened||[]).filter(v=>!seen.has(v.path||v.name))];
     if(S.barOn)await setBar(false);
-    setSide("video");toast(`Opened ${video.length} video${video.length===1?"":"s"}`);
+    V.dir=null;V.q="";setSide("video");toast(`Opened ${video.length} video${video.length===1?"":"s"}`);
   }
   if(extra.length)await ingest(extra);
   if(songs.length){
@@ -1959,7 +2070,7 @@ function openPicker(kind,target){
 }
 
 /* ---------- Settings ---------- */
-const SETS=[["look","Look and Feel","Themes, text size, accent color, background","palette","#6f5fd6"],["audio","Audio","Volume leveling, speakers, crossfade, sleep timer","vol","#c0506a"],["viz","Visualization","Spectrum bars, waveform, off","viz","#8f5fd0"],["library","Library","Add music, music folders, rescan, clear","folder","#3f78d0"],...(desktop?[["lastfm","Last.fm","Keep track of what you play on Last.fm","history","#b3261e"]]:[]),["misc","Misc","Keyboard shortcuts, export and import settings","keyboard","#2f8ca8"],...(desktop?[["edge","Auto-hide","Hide at the screen edge, show on hover","edgeR","#4f8f5a"]]:[]),...(desktop?[["bar","Top bar","A thin player at the top of the screen","bar","#a0662f"],["files","Opening files","Songs and videos from Explorer, default apps","video","#7a5cc4"]]:[]),["about","About","Version and credits","info","#6b6b70"]];
+const SETS=[["look","Look and Feel","Themes, text size, accent color, background","palette","#6f5fd6"],["audio","Audio","Volume leveling, speakers, crossfade, sleep timer","vol","#c0506a"],["viz","Visualization","Spectrum bars, waveform, off","viz","#8f5fd0"],["library","Library","Add music, music folders, rescan, clear","folder","#3f78d0"],...(desktop?[["lastfm","Last.fm","Keep track of what you play on Last.fm","history","#b3261e"]]:[]),["misc","Misc","Keyboard shortcuts, export and import settings","keyboard","#2f8ca8"],...(desktop?[["edge","Auto-hide","Hide at the screen edge, show on hover","edgeR","#4f8f5a"]]:[]),...(desktop?[["bar","Top bar","A thin player at the top of the screen","bar","#a0662f"],["videos","Videos","Video folders, hidden folders, NEW tag","video","#c4475c"],["files","Opening files","Songs and videos from Explorer, default apps","folder","#7a5cc4"]]:[]),["about","About","Version and credits","info","#6b6b70"]];
 const ACCENTS=[["Green","#35e35f"],["Lime","#c6f21e"],["Cyan","#2fd4ff"],["Blue","#4d8dff"],["Violet","#a78bff"],["Pink","#ff4fa3"],["Red","#ff453a"],["Amber","#ff9f1c"],["White","#f2f2f2"]];
 // accent: the theme's own accent color, used until the user picks another one for it. art: shows blurred album art.
 const THEMES=[
@@ -2014,6 +2125,13 @@ function settingsBody(sub){
   if(sub==="lastfm")body=FM.user?`<div class="setrow"><div>Connected as ${esc(FM.user)}<small>Songs longer than 30 seconds are sent once you heard half of them.${FM.waiting?` ${FM.waiting} waiting to be sent.`:""}</small></div><button class="btn" id="fmOff">Disconnect</button></div>`
     :`<div class="setrow"><div>Connect Last.fm<small>${FM.ended?"Last.fm ended the connection. Connect again to go on. ":""}Off now. Once connected, the artist, title and album of what you play are sent to your Last.fm account. Last.fm needs a key of your own: create one on their page (only a name for the app is needed), then paste both values here.</small></div><button class="btn" id="fmPage">Get a key</button></div>
     <div class="setrow"><form class="fmform" id="fmForm"><input id="fmKey" placeholder="API key" aria-label="API key" autocomplete="off" spellcheck="false" value="${esc(FM.key)}"><input id="fmSecret" type="password" placeholder="Shared secret" aria-label="Shared secret" autocomplete="off"><div class="pills"><button class="btn" id="fmGo">Connect</button>${fmStep?`<button class="btn" type="button" id="fmDone">I allowed it</button>`:""}</div><small>${fmStep?"Last.fm opened in your browser. Choose “Yes, allow access” there, then press “I allowed it”.":"The secret is kept encrypted on this PC and is not part of an export."}</small></form></div>`;
+  if(sub==="videos"){const d=V.data;if(!d)loadVideos().then(()=>{if(S.route.page==="settings"&&S.route.sub==="videos")render()});
+    body=!d?`<div class="setrow"><div>Loading…</div></div>`:`<div class="setrow"><div>Video folders<small>${d.folders.length?`${d.items.length} video${d.items.length===1?"":"s"}${d.scanning?" · looking for videos…":d.left&&d.engine?` · making pictures, ${d.left} left`:""}`:"None yet. Pick the folders where you keep films and clips."}</small></div><div class="pills"><button class="btn" id="sVAdd">Add folder</button>${d.folders.length?`<button class="btn" id="sVScan">Look for new videos</button>`:""}</div></div>
+    ${d.folders.map((x,i)=>`<div class="setrow sub"><div>${esc(x)}</div><button class="btn" data-vrm="${i}">Remove</button></div>`).join("")}
+    <div class="setrow"><div>Hidden folders<small>${d.hidden.length?"Folders you hid from the Videos page.":"None. Hide a folder from its ⋮ menu on the Videos page."}</small></div></div>
+    ${d.hidden.map((x,i)=>`<div class="setrow sub"><div>${esc(x)}</div><button class="btn" data-vun="${i}">Show again</button></div>`).join("")}
+    <div class="setrow"><div>NEW tag<small>Marks videos added in the last few days. Videos already in a folder when you add it count from their file date.</small></div><select id="sVNew">${[[0,"Off"],[3,"3 days"],[7,"7 days"],[14,"14 days"],[30,"30 days"]].map(([k,n])=>`<option value="${k}"${vNewDays()===k?" selected":""}>${n}</option>`).join("")}</select></div>
+    ${d.engine?"":`<div class="setrow"><div>Video engine missing<small>Pictures and lengths need libmpv in vendor/mpv. Run npm run get-mpv.</small></div></div>`}`}
   if(sub==="files")body=`<div class="setrow"><div>Default app<small>Double-click a song in Explorer to play it in the music player, or a video to open the video player. Windows decides which app opens each type of file: choose PowerBeat X for songs and videos on Windows' Default apps page. The installer has already put PowerBeat X on that list. The portable version can't be put on it, but “Open with” and dropping files on this window work.</small></div><button class="btn" id="sDefApps">Default apps</button></div>`;
   if(sub==="bar")body=`<div class="setrow"><div>Top bar<small>Turns the player into a thin bar over the whole width of the screen. Double-click the bar, or press Ctrl+B, to get the window back.</small></div><button class="btn" id="sBar">Show the bar</button></div>
     <div class="setrow"><div>Size<small>How high the bar is. The two smaller sizes show the song and the artist on one line.</small></div>${pick("barSize",[[24,"Thin"],[30,"Small"],[36,"Medium"],[44,"Large"]],s.barSize)}</div>
@@ -2096,6 +2214,10 @@ function renderSettings(P,sub){
   on("fmDone","onclick",async()=>{const r=await desktop.lastfm("finish");if(r.error){toast(r.error);return}FM=r.ok;fmStep=0;if(S.route.sub==="lastfm")render();toast(`Last.fm is connected as ${FM.user}`)});
   on("sBar","onclick",()=>setBar(true));
   on("sDefApps","onclick",()=>desktop.defaultApps());
+  on("sVAdd","onclick",vAddFolder);on("sVScan","onclick",vRescan);
+  on("sVNew","onchange",e=>{store.set("vNewDays",+e.target.value);toast(+e.target.value?`NEW for ${e.target.value} days`:"NEW tags off")});
+  P.querySelectorAll("[data-vrm]").forEach(b=>b.onclick=()=>{const dir=V.data.folders[+b.dataset.vrm];confirmBox("Remove this folder?",`<p>${esc(dir)}</p><p style="color:var(--muted)">Its videos leave the Videos page. The files stay where they are.</p>`,"Remove",async()=>{V.data=await desktop.videos("remove-folder",dir);if(V.dir&&!V.data.items.some(v=>v.dir===V.dir))V.dir=null;render()})});
+  P.querySelectorAll("[data-vun]").forEach(b=>b.onclick=async()=>{V.data=await desktop.videos("hide",V.data.hidden[+b.dataset.vun],false);render()});
   on("goEq","onclick",()=>go({page:"eq",tab:"eq"}));
   if($("vizMode")){$("vizMode").value=s.vizMode;$("vizMode").onchange=e=>{s.vizMode=e.target.value;saveSettings();updateModes()}}
   on("sAdd","onclick",addFiles);on("sDir","onclick",addFolder);on("sRescan","onclick",()=>rescan(true));
@@ -2335,8 +2457,8 @@ function drawEqViz(){
 addEventListener("keydown",e=>{
   if(!$("modal").classList.contains("hidden")){if(e.key==="Escape")$("modal").classList.add("hidden");return}
   if(!$("picker").classList.contains("hidden")){if(e.key==="Escape"){if($("menu").classList.contains("hidden"))closePicker();else hideMenu()}return}
-  if(e.key==="Escape"){if(!$("menu").classList.contains("hidden")){hideMenu();return}if($("player").classList.contains("open")){$("player").classList.remove("open");return}if(S.sel){S.sel=null;render();return}if(S.hist.length)back();return}
-  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="f"){e.preventDefault();go({page:"search"});return}
+  if(e.key==="Escape"){if(!$("menu").classList.contains("hidden")){hideMenu();return}if($("player").classList.contains("open")){$("player").classList.remove("open");return}if(S.sel){S.sel=null;render();return}if(S.side==="video"&&S.route.page!=="settings"){if(V.dir)vBack();return}if(S.hist.length)back();return}
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="f"){e.preventDefault();if(S.side==="video"&&S.route.page!=="settings"){const q=$("vQ");if(q){q.focus();q.select()}return}go({page:"search"});return}
   if(desktop&&e.ctrlKey&&e.key.toLowerCase()==="b"){e.preventDefault();if(!e.repeat)setBar(true);return}
   if(desktop&&e.ctrlKey&&e.key==="Tab"){e.preventDefault();if(!e.repeat)setSide(S.side==="video"?"music":"video");return}
   if(desktop&&e.ctrlKey&&e.key.toLowerCase()==="m"){e.preventDefault();if(!e.repeat)setCompact(!S.compact);return}

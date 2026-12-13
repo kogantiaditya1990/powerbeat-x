@@ -5,6 +5,7 @@
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",
+    "predist": "node scripts/get-mpv.js",
     "dist": "electron-builder --win nsis portable",
     "get-mpv": "node scripts/get-mpv.js"
   },
@@ -18,7 +19,6 @@
     "files": [
       "index.html",
       "vendor/**",
-      "!vendor/mpv/**",
       "icons/**",
       "desktop/**"
     ],
@@ -92,6 +92,9 @@
         "role": "Viewer",
         "icon": "icons/icon.ico"
       }
+    ],
+    "asarUnpack": [
+      "vendor/mpv/**"
     ]
   },
   "dependencies": {

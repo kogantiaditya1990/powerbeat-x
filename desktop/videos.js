@@ -1,0 +1,202 @@
+// The video library: the folders picked in Settings, the videos in them, and a picture, length and size for each.
+// Kept in videos.json and thumbs/ in the user's data folder. All of it can be rebuilt from the video files.
+// Pictures are made one at a time by thumbs.js in its own process, which closes again when there is nothing to do.
+const { app, utilityProcess, shell, dialog } = require("electron");
+const path = require("path");
+const crypto = require("crypto");
+const fs = require("fs/promises");
+const { readFileSync, writeFileSync, renameSync, existsSync, unlinkSync } = require("fs");
+const { pathToFileURL } = require("url");
+const { dllPath } = require("./mpv");
+
+const VIDEO = /\.(mp4|m4v|mkv|avi|wmv|mov|webm|ts|m2ts|mts|flv|f4v|3gp|3g2|vob|mpg|mpeg|ogv|asf|rm|rmvb|divx)$/i;
+const SUBTITLE = /\.(srt|ass|ssa|vtt|sub|idx|sup|smi)$/i;
+const SKIP = /^(\$|\.|System Volume Information$)/i; // the Recycle Bin, hidden and system folders
+const VERSION = 1;
+const file = (name) => path.join(app.getPath("userData"), name);
+const thumbs = () => file("thumbs");
+
+let db = null, getWindow = () => null, during = (fn) => fn();
+let scanning = null, saveTimer = 0, sendTimer = 0;
+
+function load() {
+  if (db) return db;
+  try { db = JSON.parse(readFileSync(file("videos.json"), "utf8")); } catch {}
+  if (!db || db.v !== VERSION || typeof db.items !== "object") db = { v: VERSION, folders: [], hidden: [], seen: [], items: {} };
+  for (const k of ["folders", "hidden", "seen"]) if (!Array.isArray(db[k])) db[k] = [];
+  return db;
+}
+function saveNow() {
+  clearTimeout(saveTimer); saveTimer = 0;
+  if (!db) return;
+  try { writeFileSync(file("videos.json") + ".tmp", JSON.stringify(db)); renameSync(file("videos.json") + ".tmp", file("videos.json")); } catch {}
+}
+const save = () => { if (!saveTimer) saveTimer = setTimeout(saveNow, 1500); };
+// Tells the page something changed, at most a few times a second.
+function changed() {
+  save();
+  if (sendTimer) return;
+  sendTimer = setTimeout(() => { sendTimer = 0; const w = getWindow(); if (w && !w.isDestroyed()) w.webContents.send("videos-changed"); }, 400);
+}
+
+const inside = (p, dir) => { const r = path.relative(dir, p); return !!r && !r.startsWith("..") && !path.isAbsolute(r); };
+const thumbName = (p, it) => crypto.createHash("sha1").update(`${p}|${it.size}|${it.mtime}`).digest("hex").slice(0, 32) + ".jpg";
+const dropThumb = (it) => { if (it && it.thumb) try { unlinkSync(path.join(thumbs(), it.thumb)); } catch {} };
+
+// Every video under `dir`. complete: every folder in it could be read, so a video that is not listed was really removed.
+async function walk(dir, out = { complete: true, videos: [] }, top = true) {
+  let entries;
+  try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { out.complete = false; if (top) out.missing = true; return out; }
+  const subs = entries.filter((e) => !e.isDirectory() && SUBTITLE.test(e.name)).map((e) => e.name.toLowerCase());
+  for (const e of entries) {
+    if (e.isDirectory() || !VIDEO.test(e.name)) continue;
+    const p = path.join(dir, e.name);
+    try {
+      const s = await fs.stat(p);
+      const stem = e.name.replace(/\.[^.]+$/, "").toLowerCase() + ".";
+      out.videos.push({ path: p, size: s.size, mtime: Math.floor(s.mtimeMs), sub: subs.some((n) => n.startsWith(stem)) });
+    } catch { out.complete = false; }
+  }
+  for (const e of entries) if (e.isDirectory() && !SKIP.test(e.name)) await walk(path.join(dir, e.name), out, false);
+  return out;
+}
+
+// Looks through every folder again: new videos are added, changed ones get a new picture, removed ones are dropped.
+function rescan() {
+  if (scanning) return scanning;
+  scanning = (async () => {
+    load();
+    changed();
+    const found = new Set(), now = Date.now();
+    for (const dir of db.folders.slice()) {
+      const r = await walk(dir);
+      if (!db.folders.includes(dir)) continue; // removed while it was being read
+      const first = !db.seen.includes(dir); // videos found the first time count as new by their file date, not as new to the app
+      for (const v of r.videos) {
+        found.add(v.path);
+        const old = db.items[v.path];
+        if (old && old.size === v.size && old.mtime === v.mtime) { old.sub = v.sub; continue; }
+        if (old) dropThumb(old);
+        db.items[v.path] = { size: v.size, mtime: v.mtime, sub: v.sub, added: old?.added || (first ? v.mtime : now) };
+      }
+      if (r.complete) for (const p of Object.keys(db.items)) if (inside(p, dir) && !found.has(p)) { dropThumb(db.items[p]); delete db.items[p]; }
+      if (!r.missing && first) db.seen.push(dir);
+      changed();
+    }
+    queue();
+  })().finally(() => { scanning = null; changed(); });
+  return scanning;
+}
+
+/* ---------- Pictures ---------- */
+let worker = null, busy = null, idle = 0, stuck = 0;
+const engine = () => existsSync(dllPath());
+const todo = () => Object.keys(load().items).filter((p) => !db.items[p].done);
+function queue() { if (!busy) next(); }
+function next() {
+  clearTimeout(idle);
+  const p = engine() ? todo()[0] : null;
+  if (!p) { if (worker) idle = setTimeout(() => { if (worker && !busy) { worker.kill(); worker = null; } }, 15000); return; }
+  if (!worker) {
+    worker = utilityProcess.fork(path.join(__dirname, "thumbs.js"), [], { serviceName: "PowerBeat X thumbnails" });
+    worker.on("message", got);
+    worker.on("exit", () => { worker = null; if (busy) { finish(busy, { ok: false }); } });
+  }
+  busy = p;
+  const it = db.items[p];
+  it.thumb = thumbName(p, it);
+  stuck = setTimeout(() => { if (busy === p && worker) worker.kill(); }, 30000); // a file mpv can't get through: skip it
+  worker.postMessage({ path: p, out: path.join(thumbs(), it.thumb), dir: thumbs() });
+}
+function finish(p, m) {
+  clearTimeout(stuck);
+  busy = null;
+  const it = db.items[p];
+  if (it) {
+    it.done = true;
+    if (m.ok) { it.dur = m.dur; it.w = m.w; it.h = m.h; } else it.bad = true;
+    if (!m.thumb) it.thumb = null;
+    changed();
+  }
+  setImmediate(next);
+}
+function got(m) { if (m && m.path === busy) finish(busy, m); }
+
+/* ---------- For the page ---------- */
+function listing() {
+  load();
+  const items = Object.entries(db.items).map(([p, it]) => ({
+    path: p, name: path.basename(p), dir: path.dirname(p), size: it.size, mtime: it.mtime, added: it.added, sub: !!it.sub,
+    dur: it.dur || 0, w: it.w || 0, h: it.h || 0, bad: !!it.bad, thumb: it.thumb ? pathToFileURL(path.join(thumbs(), it.thumb)).href : null
+  }));
+  return { folders: db.folders, hidden: db.hidden, items, scanning: !!scanning, left: todo().length, engine: engine() };
+}
+const cleanName = (s) => String(s || "").trim().replace(/[\\/:*?"<>|]/g, "").replace(/[. ]+$/, "");
+
+function register(ipcMain, opts) {
+  getWindow = opts.getWindow; during = opts.during || during;
+  ipcMain.handle("videos-get", () => listing());
+  ipcMain.handle("videos-rescan", async () => { await rescan(); return listing(); });
+  ipcMain.handle("videos-add-folder", async () => {
+    const r = await during(() => dialog.showOpenDialog(getWindow(), { properties: ["openDirectory", "multiSelections"] }));
+    if (r.canceled) return null;
+    load();
+    for (const d of r.filePaths) if (!db.folders.some((f) => f === d || inside(d, f))) {
+      db.folders = db.folders.filter((f) => !inside(f, d)); // a folder inside the new one is covered by it
+      db.folders.push(d);
+    }
+    changed(); rescan();
+    return listing();
+  });
+  ipcMain.handle("videos-remove-folder", (_e, dir) => {
+    load();
+    db.folders = db.folders.filter((f) => f !== dir);
+    db.seen = db.seen.filter((f) => f !== dir);
+    for (const p of Object.keys(db.items)) if (inside(p, dir) && !db.folders.some((f) => inside(p, f))) { dropThumb(db.items[p]); delete db.items[p]; }
+    changed();
+    return listing();
+  });
+  ipcMain.handle("videos-hide", (_e, dir, on) => {
+    load();
+    db.hidden = db.hidden.filter((d) => d !== dir);
+    if (on) db.hidden.push(dir);
+    changed();
+    return listing();
+  });
+  ipcMain.handle("video-show", (_e, p) => { shell.showItemInFolder(p); });
+  // Renames the video and any subtitle files with the same name. The extension stays.
+  ipcMain.handle("video-rename", async (_e, p, name) => {
+    load();
+    const it = db.items[p], ext = path.extname(p), base = cleanName(name.toLowerCase().endsWith(ext.toLowerCase()) ? name.slice(0, -ext.length) : name);
+    if (!it) return { error: "This video is no longer in the library." };
+    if (!base) return { error: "That name can't be used for a file." };
+    const to = path.join(path.dirname(p), base + ext);
+    if (to === p) return { ok: true, path: p };
+    if (existsSync(to) && to.toLowerCase() !== p.toLowerCase()) return { error: "A file with that name is already in the folder." };
+    try { await fs.rename(p, to); } catch (e) { return { error: e.code === "EBUSY" || e.code === "EPERM" ? "The file is in use or can't be changed." : e.message }; }
+    const stem = path.basename(p, ext);
+    try {
+      for (const n of await fs.readdir(path.dirname(p))) {
+        if (SUBTITLE.test(n) && n.toLowerCase().startsWith(stem.toLowerCase() + ".")) await fs.rename(path.join(path.dirname(p), n), path.join(path.dirname(p), base + n.slice(stem.length))).catch(() => {});
+      }
+    } catch {}
+    delete db.items[p];
+    db.items[to] = it;
+    changed();
+    return { ok: true, path: to };
+  });
+  // Moves the video to the Recycle Bin. Videos are never deleted outright.
+  ipcMain.handle("video-trash", async (_e, p) => {
+    load();
+    try { await shell.trashItem(p); } catch (e) { return { error: "It couldn't be moved to the Recycle Bin: " + e.message }; }
+    dropThumb(db.items[p]);
+    delete db.items[p];
+    changed();
+    return { ok: true };
+  });
+  app.on("before-quit", () => { saveNow(); if (worker) worker.kill(); });
+}
+// At start: look through the folders once the window is up.
+function start() { if (load().folders.length) rescan(); }
+
+module.exports = { register, start, rescan, saveNow };

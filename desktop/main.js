@@ -14,6 +14,7 @@ const { createBar, cleanBar } = require("./bar");
 const library = require("./library");
 const online = require("./online");
 const backup = require("./backup");
+const videos = require("./videos");
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
 let win, edge;
@@ -203,6 +204,7 @@ ipcMain.handle("pick-folder", async () => {
 });
 ipcMain.handle("scan-folder", (_e, dir) => scan(dir));
 online.register(ipcMain);
+videos.register(ipcMain, { getWindow: () => win, during: (fn) => edge.during(fn) });
 backup.register(ipcMain, { during: (fn) => edge.during(fn), getWindow: () => win, setEdge: (o) => setEdge(o) });
 ipcMain.handle("load-library", () => library.load());
 ipcMain.handle("save-library", (_e, tracks) => library.save(tracks));
@@ -313,6 +315,7 @@ app.whenReady().then(() => {
   if (!first) return;
   createWindow();
   openPaths(fileArgs(process.argv));
+  win.webContents.once("did-finish-load", () => setTimeout(videos.start, 1500)); // video folders are looked through after the music
   const send = (k) => win && win.webContents.send("media-key", k);
   globalShortcut.register("MediaPlayPause", () => send("play"));
   globalShortcut.register("MediaNextTrack", () => send("next"));

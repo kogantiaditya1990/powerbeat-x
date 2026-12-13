@@ -42,5 +42,9 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   onMediaKey: (cb) => ipcRenderer.on("media-key", (_e, k) => cb(k)),
   takeOpened: () => ipcRenderer.invoke("take-opened"),
   onOpenFiles: (cb) => ipcRenderer.on("open-files", (_e, o) => cb(o)),
-  defaultApps: () => ipcRenderer.invoke("default-apps")
+  defaultApps: () => ipcRenderer.invoke("default-apps"),
+  // The video library (videos.js). get, rescan, add-folder, remove-folder(dir), hide(dir, on); and for one video show, rename, trash.
+  videos: (what, ...args) => (["get", "rescan", "add-folder", "remove-folder", "hide"].includes(what) ? ipcRenderer.invoke("videos-" + what, ...args) : null),
+  video: (what, ...args) => (["show", "rename", "trash"].includes(what) ? ipcRenderer.invoke("video-" + what, ...args) : null),
+  onVideosChanged: (cb) => ipcRenderer.on("videos-changed", () => cb())
 });
