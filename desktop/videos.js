@@ -1,7 +1,8 @@
 // The video library: the folders picked in Settings, the videos in them, and a picture, length and size for each.
 // Kept in videos.json and thumbs/ in the user's data folder. All of it can be rebuilt from the video files.
 // Pictures are made one at a time by thumbs.js in its own process, which closes again when there is nothing to do.
-const { app, utilityProcess, shell, dialog } = require("electron");
+const { app, utilityProcess, shell, dialog, safeStorage } = require("electron");
+const subs = require("./subs");
 const path = require("path");
 const crypto = require("crypto");
 const fs = require("fs/promises");
@@ -15,7 +16,15 @@ const SKIP = /^(\$|\.|System Volume Information$)/i; // the Recycle Bin, hidden 
 const VERSION = 1;
 // The player's settings. resume: auto, ask or off. next: play the next video when one ends. gpu: auto, power or fast.
 // zoom: fit, fill, stretch or 100. loop: off, one or all.
-const PREFS = { volume: 100, mute: false, hw: true, resume: "auto", next: true, gpu: "auto", zoom: "fit", loop: "off", shuffle: false };
+const PREFS = {
+  volume: 100, mute: false, hw: true, resume: "auto", next: true, gpu: "auto", zoom: "fit", loop: "off", shuffle: false,
+  // Sound: volume up to 200 %, the Music side's equalizer and tone on video sound, volume leveling.
+  boost: false, eq: true, level: false,
+  // Preferred languages ("en, fr"), the subtitle look and the text encoding of subtitle files.
+  subLang: "", audioLang: "", sub: null, subCp: "auto",
+  osKey: "" // the OpenSubtitles key, encrypted (subs.js); never handed to a page
+};
+const SUB_LOOK = { size: 1, color: "#ffffff", border: "thin", box: false, shadow: true, bold: false, pos: 100, font: "", force: false };
 const file = (name) => path.join(app.getPath("userData"), name);
 const thumbs = () => file("thumbs");
 
@@ -137,8 +146,18 @@ function setState(p, patch) {
   if (keys.length > 2000) for (const k of keys.sort((a, b) => (db.state[a].last || 0) - (db.state[b].last || 0)).slice(0, keys.length - 2000)) delete db.state[k];
   changed();
 }
-const getPrefs = () => ({ ...load().prefs });
-function setPrefs(patch) { load(); for (const k of Object.keys(patch || {})) if (k in PREFS) db.prefs[k] = patch[k]; save(); return getPrefs(); }
+const getPrefs = () => { const p = { ...load().prefs }; p.sub = { ...SUB_LOOK, ...(p.sub || {}) }; return p; };
+// What pages may see: everything but the key itself.
+const pagePrefs = () => { const p = getPrefs(); p.hasKey = !!p.osKey; delete p.osKey; return p; };
+function setPrefs(patch) {
+  load();
+  for (const k of Object.keys(patch || {})) {
+    if (!(k in PREFS)) continue;
+    if (k === "sub") { const cur = { ...SUB_LOOK, ...(db.prefs.sub || {}) }; for (const j of Object.keys(patch.sub || {})) if (j in SUB_LOOK) cur[j] = patch.sub[j]; db.prefs.sub = cur; }
+    else db.prefs[k] = patch[k];
+  }
+  save(); return getPrefs();
+}
 
 /* ---------- For the page ---------- */
 const thumbUrl = (it) => (it && it.thumb ? pathToFileURL(path.join(thumbs(), it.thumb)).href : null);
@@ -159,8 +178,16 @@ const cleanName = (s) => String(s || "").trim().replace(/[\\/:*?"<>|]/g, "").rep
 function register(ipcMain, opts) {
   getWindow = opts.getWindow; during = opts.during || during;
   ipcMain.handle("videos-get", () => listing());
-  ipcMain.handle("videos-prefs", () => getPrefs());
-  ipcMain.handle("videos-set-prefs", (_e, patch) => setPrefs(patch));
+  ipcMain.handle("videos-prefs", () => pagePrefs());
+  ipcMain.handle("videos-set-prefs", (_e, patch) => { const { osKey, ...rest } = patch || {}; setPrefs(rest); return pagePrefs(); });
+  // The OpenSubtitles key: typed by the user, kept encrypted. An empty key removes it.
+  ipcMain.handle("videos-set-key", (_e, key) => {
+    key = String(key || "").trim();
+    if (key && !safeStorage.isEncryptionAvailable()) return { error: "Windows can't store the key safely here." };
+    setPrefs({ osKey: key ? subs.seal(key) : "" });
+    return pagePrefs();
+  });
+  ipcMain.handle("videos-key-page", () => shell.openExternal(subs.KEY_PAGE));
   ipcMain.handle("videos-forget", (_e, p) => { load(); delete db.state[p]; changed(); return listing(); }); // off Continue watching
   ipcMain.handle("videos-rescan", async () => { await rescan(); return listing(); });
   ipcMain.handle("videos-add-folder", async () => {
@@ -230,4 +257,6 @@ function start() {
   if (load().folders.length) rescan();
 }
 
-module.exports = { register, start, rescan, saveNow, getState, setState, getPrefs, setPrefs, thumbs, VIDEO };
+const osKey = () => subs.unseal(getPrefs().osKey);
+
+module.exports = { register, start, rescan, saveNow, getState, setState, getPrefs, setPrefs, pagePrefs, osKey, thumbs, VIDEO, SUBTITLE };

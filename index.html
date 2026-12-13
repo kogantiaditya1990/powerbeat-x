@@ -141,6 +141,7 @@ body.compact .vfab{bottom:118px;right:18px;width:54px;height:54px}body.noqueue .
 .vlist .vthumb{width:128px;flex:none;border-radius:10px}.vlist .vinfo{flex:1;padding:0 36px 0 0}.vlist .vname{-webkit-line-clamp:1}
 .vlist .vmore{top:50%;bottom:auto;right:8px;transform:translateY(-50%)}
 body.compact .vgrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 10px}body.compact .vlist .vthumb{width:104px}
+.vlang{width:150px;padding:9px 12px;border-radius:10px;border:1px solid var(--line,#ffffff22);background:var(--card,#0003);color:inherit;font:inherit}
 .setrow.sub{padding-top:10px;padding-bottom:10px;flex-wrap:nowrap}.setrow.sub>div{flex:1;min-width:0;overflow-wrap:anywhere;font-size:calc(15px*var(--ts));color:var(--muted)}.setrow.sub>.btn{flex:none}
 #page{position:absolute;inset:0;overflow:auto;padding:28px 28px 230px}
 .wrap{max-width:1040px;margin:0 auto}
@@ -797,8 +798,11 @@ function makeIR(size,fade){
   for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,pow)}
   return b;
 }
+// The equalizer and tone settings, for video sound (the player uses them if its "Sound effects" choice is on).
+const vSound=()=>{const s=S.settings;return {eqOn:!!s.eqOn,gains:s.gains.slice(),preamp:s.preamp,toneOn:!!s.toneOn,bass:s.bass,treble:s.treble}};
 function applyDsp(){
   const s=S.settings;
+  if(desktop&&S.vpOpen)desktop.videoSound(vSound());
   for(const d of A.decks){d.el.defaultPlaybackRate=d.el.playbackRate=s.tempoOn?s.tempo:1;d.el.preservesPitch=true}
   if(!A.ctx)return;const t=A.ctx.currentTime,set=(p,v)=>p.setTargetAtTime(v,t,.02);
   A.filters.forEach((f,i)=>set(f.gain,s.eqOn?s.gains[i]:0));
@@ -1275,7 +1279,7 @@ const vBase=d=>d.split(/[\\/]/).filter(Boolean).pop()||d;
 // 1920×800 films are 1080p too, so the longer side decides.
 const vRes=v=>{const a=Math.max(v.w,v.h),b=Math.min(v.w,v.h);return !a?"":a>=3200?"4K":a>=2400?"1440p":a>=1800?"1080p":a>=1200?"720p":b+"p"};
 async function loadVideos(){if(!desktop)return;const [d,p]=await Promise.all([desktop.videos("get"),V.prefs?null:desktop.videos("prefs")]);V.data=d;if(p)V.prefs=p;if(!V.gpus)V.gpus=await desktop.videoGpus().catch(()=>[])}
-async function vSetPref(k,v){V.prefs=await desktop.videos("set-prefs",{[k]:v});if(k==="gpu")desktop.videoPrefsChanged()}
+async function vSetPref(k,v){V.prefs=await desktop.videos("set-prefs",{[k]:v});if(["gpu","subLang","audioLang","subCp"].includes(k))desktop.videoPrefsChanged()}
 if(desktop)desktop.onVideosChanged(async()=>{await loadVideos();if(S.side==="video"&&S.route.page!=="settings")fillVideos();else if(S.route.page==="settings"&&S.route.sub==="videos")render()});
 const vShown=()=>{const d=V.data;if(!d)return [];const hid=new Set(d.hidden);return d.items.filter(v=>!hid.has(v.dir))};
 const vCmp={name:(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:"base"}),new:(a,b)=>b.mtime-a.mtime,size:(a,b)=>b.size-a.size,long:(a,b)=>b.dur-a.dur};
@@ -1347,6 +1351,7 @@ function vLook(){const a=getComputedStyle(document.documentElement).getPropertyV
   const m=a.match(/^#([0-9a-f]{6})$/i);if(m){const n=parseInt(m[1],16),l=(0.299*(n>>16)+0.587*(n>>8&255)+0.114*(n&255))/255;ink=l>0.55?"#06120a":"#ffffff"}return {accent:a,ink}}
 async function vPlay(list,at){
   if(!list.length)return;
+  desktop.videoSound(vSound());
   const r=await desktop.playVideo(list.map(v=>({path:v.path,name:v.name,dur:v.dur||0})),at||0,vLook());
   if(r&&r.error)toast(r.error);
 }
@@ -2157,6 +2162,10 @@ function settingsBody(sub){
     ${d.folders.map((x,i)=>`<div class="setrow sub"><div>${esc(x)}</div><button class="btn" data-vrm="${i}">Remove</button></div>`).join("")}
     <div class="setrow"><div>Hidden folders<small>${d.hidden.length?"Folders you hid from the Videos page.":"None. Hide a folder from its ⋮ menu on the Videos page."}</small></div></div>
     ${d.hidden.map((x,i)=>`<div class="setrow sub"><div>${esc(x)}</div><button class="btn" data-vun="${i}">Show again</button></div>`).join("")}
+    <div class="setrow"><div>Subtitle languages<small>Language codes, the first preferred: for example <b>en</b> or <b>en, fr</b>. Used to pick a subtitle when a video has several, and to search online.</small></div><input class="vlang" id="sVSubLang" value="${esc(V.prefs?.subLang||"")}" placeholder="${esc((navigator.language||"en").slice(0,2))}" spellcheck="false" aria-label="Subtitle languages"></div>
+    <div class="setrow"><div>Sound language<small>For videos with several sound tracks, for example <b>en</b> or <b>ja</b>. Empty: the video's own choice.</small></div><input class="vlang" id="sVAudLang" value="${esc(V.prefs?.audioLang||"")}" placeholder="any" spellcheck="false" aria-label="Sound language"></div>
+    <div class="setrow"><div>OpenSubtitles<small>${V.prefs?.hasKey?"Your key is saved, encrypted on this PC. Search for subtitles from the player's subtitle button.":"To search subtitles online, OpenSubtitles.com needs a free key of your own: sign in there, create a consumer (only a name is needed) and paste its API key here."} When you search, the video's name and a fingerprint of the file are sent to OpenSubtitles.</small></div><div class="pills">${V.prefs?.hasKey?`<button class="btn" id="sVKeyOff">Remove key</button>`:`<button class="btn" id="sVKeyPage">Get a key</button>`}</div></div>
+    ${V.prefs?.hasKey?"":`<div class="setrow"><form class="fmform" id="sVKeyForm"><input id="sVKey" type="password" placeholder="OpenSubtitles API key" aria-label="OpenSubtitles API key" autocomplete="off" spellcheck="false"><div class="pills"><button class="btn" id="sVKeySave">Save key</button></div></form></div>`}
     <div class="setrow"><div>Continue where you left off<small>When you open a video you stopped part-way through.</small></div><select id="sVResume">${[["auto","Continue automatically"],["ask","Ask each time"],["off","Always start from the beginning"]].map(([k,n])=>`<option value="${k}"${V.prefs?.resume===k?" selected":""}>${n}</option>`).join("")}</select></div>
     <div class="setrow"><div>When a video ends<small>Next means the next one in its folder or list.</small></div><select id="sVNext"><option value="1"${V.prefs?.next!==false?" selected":""}>Play the next one</option><option value="0"${V.prefs?.next===false?" selected":""}>Stop</option></select></div>
     <div class="setrow"><div>Decoding<small>Hardware decoding is lighter on the battery. Switch to software if a video shows wrong colours or blocks. The HW/SW button in the player switches too.</small></div><select id="sVHw"><option value="1"${V.prefs?.hw!==false?" selected":""}>Hardware</option><option value="0"${V.prefs?.hw===false?" selected":""}>Software</option></select></div>
@@ -2246,7 +2255,13 @@ function renderSettings(P,sub){
   on("sBar","onclick",()=>setBar(true));
   on("sDefApps","onclick",()=>desktop.defaultApps());
   on("sVAdd","onclick",vAddFolder);on("sVScan","onclick",vRescan);
-  on("sVResume","onchange",e=>vSetPref("resume",e.target.value));on("sVNext","onchange",e=>vSetPref("next",e.target.value==="1"));
+  on("sVResume","onchange",e=>vSetPref("resume",e.target.value));
+  const lang=v=>v.toLowerCase().split(/[\s,;]+/).filter(x=>/^[a-z]{2,3}(-[a-z]{2,4})?$/.test(x)).join(", ");
+  on("sVSubLang","onchange",e=>{e.target.value=lang(e.target.value);vSetPref("subLang",e.target.value)});
+  on("sVAudLang","onchange",e=>{e.target.value=lang(e.target.value);vSetPref("audioLang",e.target.value)});
+  on("sVKeyPage","onclick",()=>desktop.videos("key-page"));
+  on("sVKeyOff","onclick",async()=>{V.prefs=await desktop.videos("set-key","");desktop.videoPrefsChanged();render()});
+  on("sVKeyForm","onsubmit",async e=>{e.preventDefault();const k=$("sVKey").value.trim();if(!k){toast("Paste the key first");return}const r=await desktop.videos("set-key",k);if(r.error){toast(r.error);return}V.prefs=r;desktop.videoPrefsChanged();toast("Key saved");render()});on("sVNext","onchange",e=>vSetPref("next",e.target.value==="1"));
   on("sVHw","onchange",e=>vSetPref("hw",e.target.value==="1"));on("sVGpu","onchange",e=>vSetPref("gpu",e.target.value));
   on("sVNew","onchange",e=>{store.set("vNewDays",+e.target.value);toast(+e.target.value?`NEW for ${e.target.value} days`:"NEW tags off")});
   P.querySelectorAll("[data-vrm]").forEach(b=>b.onclick=()=>{const dir=V.data.folders[+b.dataset.vrm];confirmBox("Remove this folder?",`<p>${esc(dir)}</p><p style="color:var(--muted)">Its videos leave the Videos page. The files stay where they are.</p>`,"Remove",async()=>{V.data=await desktop.videos("remove-folder",dir);if(V.dir&&!V.data.items.some(v=>v.dir===V.dir))V.dir=null;render()})});

@@ -1,16 +1,18 @@
 // The video player. mpv draws into a child window that covers the app's window (mpv.js); the controls (video.html)
 // are a transparent window lying over it. Keys reach the player through the app's page, which stays focused.
 // Where each video stopped and the player's settings are kept by videos.js.
-const { BrowserWindow, ipcMain, screen, utilityProcess, powerSaveBlocker, app } = require("electron");
+const { BrowserWindow, ipcMain, screen, utilityProcess, powerSaveBlocker, app, dialog } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { pathToFileURL } = require("url");
 const mpv = require("./mpv");
 const videos = require("./videos");
+const subs = require("./subs");
 
 const ZOOMS = ["fit", "fill", "stretch", "100"];
 const ASPECTS = ["-1", "16:9", "4:3", "21:9", "2.35:1", "1:1"];
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4];
+const FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]; // the Music side's equalizer bands
 
 let win = null, edge = null, surface = null, player = null, ui = null, uiReady = null;
 let list = [], idx = 0, order = [], open = false, fullByUs = false, blocker = -1;
@@ -33,7 +35,7 @@ function makeUi() {
   ui = new BrowserWindow({
     parent: win, transparent: true, frame: false, resizable: false, movable: false, skipTaskbar: true, hasShadow: false, focusable: false,
     show: false, backgroundColor: "#00000000", thickFrame: false,
-    webPreferences: { preload: path.join(__dirname, "preload-video.js"), contextIsolation: true }
+    webPreferences: { preload: path.join(__dirname, "preload-video.js"), contextIsolation: true, backgroundThrottling: false } // the controls never pause, even when Windows thinks they're covered
   });
   ui.setMenu(null);
   ui.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -76,18 +78,20 @@ function makePlayer() {
   player = mpv.createPlayer({
     options: {
       wid: surface.hwnd, vo: "gpu-next", hwdec: p.hw ? "auto-safe" : "no", "keep-open": "yes", idle: "yes", "sub-auto": "fuzzy",
-      volume: p.volume, "volume-max": 100, mute: p.mute ? "yes" : "no", "input-default-bindings": "no", "input-vo-keyboard": "no",
+      volume: p.volume, "volume-max": 200, alang: langs(p.audioLang), slang: langs(p.subLang), "sub-codepage": p.subCp || "auto", mute: p.mute ? "yes" : "no", "input-default-bindings": "no", "input-vo-keyboard": "no",
       osc: "no", "osd-level": 0, "load-scripts": "no", config: "no", "cursor-autohide": "no", "audio-client-name": "PowerBeat X",
       "screenshot-directory": app.getPath("pictures"), ...(adapter ? { "d3d11-adapter": adapter } : {}),
       ...(process.env.POWERBEAT_NO_SOUND ? { ao: "null" } : {}) // for the app's own tests: mpv's sound doesn't go through Electron's mute
     },
     observe: {
       "time-pos": "DOUBLE", duration: "DOUBLE", pause: "FLAG", "eof-reached": "FLAG", "hwdec-current": "STRING", volume: "DOUBLE", mute: "FLAG",
-      speed: "DOUBLE", "video-zoom": "DOUBLE", width: "INT64", height: "INT64", "paused-for-cache": "FLAG", "video-rotate": "INT64"
+      speed: "DOUBLE", "video-zoom": "DOUBLE", width: "INT64", height: "INT64", "paused-for-cache": "FLAG", "video-rotate": "INT64",
+      "track-list": "STRING", aid: "STRING", sid: "STRING", "secondary-sid": "STRING", "audio-delay": "DOUBLE", "sub-delay": "DOUBLE", "sub-visibility": "FLAG"
     },
     onProp, onEvent
   });
-  fastOn = false;
+  fastOn = false; afNow = null;
+  applySubLook();
   return player;
 }
 function onProp(n, v) {
@@ -104,10 +108,15 @@ function onProp(n, v) {
   else if (n === "width" || n === "height") send({ [n === "width" ? "w" : "h"]: v || 0 });
   else if (n === "paused-for-cache") send({ buffering: !!v });
   else if (n === "video-rotate") send({ rotate: v || 0 });
+  else if (n === "track-list") send({ tracks: tracksFrom(v) });
+  else if (n === "aid" || n === "sid" || n === "secondary-sid") send({ [n === "secondary-sid" ? "sid2" : n]: v || "no" });
+  else if (n === "audio-delay") send({ adelay: v || 0 });
+  else if (n === "sub-delay") send({ sdelay: v || 0 });
+  else if (n === "sub-visibility") send({ subVis: v !== false });
 }
 function onEvent(id, info) {
   if (!open) return;
-  if (id === mpv.EVENT.FILE_LOADED) { send({ loaded: true, error: "" }); applyLook(); }
+  if (id === mpv.EVENT.FILE_LOADED) { send({ loaded: true, error: "" }); applyLook(); restoreTracks(); }
   else if (id === mpv.EVENT.PLAYBACK_RESTART) send({ ready: true });
   else if (id === mpv.EVENT.END_FILE && info && info.error && info.reason === 4) {
     send({ error: "This file can't be played." });
@@ -157,10 +166,11 @@ function load(fromStart) {
   player.set("pause", resumeAsk ? "yes" : "no");
   player.set("loop-file", p.loop === "one" ? "inf" : "no");
   // A new video starts with its own picture: no zoom, pan, turn, mirror or forced shape. The zoom mode stays.
-  for (const [k, val] of [["video-zoom", "0"], ["video-pan-x", "0"], ["video-pan-y", "0"], ["video-rotate", "0"], ["video-aspect-override", "-1"], ["vf", ""], ["speed", "1"]]) player.set(k, val);
+  for (const [k, val] of [["video-zoom", "0"], ["video-pan-x", "0"], ["video-pan-y", "0"], ["video-rotate", "0"], ["video-aspect-override", "-1"], ["vf", ""], ["speed", "1"], ["audio-delay", "0"], ["sub-delay", "0"], ["secondary-sid", "no"], ["sub-visibility", "yes"]]) player.set(k, val);
+  applyAf();
   setZoom(p.zoom, true);
   st = { ...st, time: 0, dur: v.dur || 0, ended: false, error: "", loaded: false, ready: false, w: 0, h: 0, aspect: "-1", mirror: false };
-  send({ title: v.name.replace(/\.[^.]+$/, ""), path: v.path, pos: idx + 1, count: order.length, resume: startAt ? { at: startAt, ask: resumeAsk } : null, aspect: "-1", mirror: false, preview: null, ...flags() });
+  send({ title: v.name.replace(/\.[^.]+$/, ""), path: v.path, pos: idx + 1, count: order.length, resume: startAt ? { at: startAt, ask: resumeAsk } : null, aspect: "-1", mirror: false, preview: null, tracks: [], q: subs.cleanQuery(v.name), ...flags() });
   // mpv reports a value only when it changes, so the controls are told the starting ones here.
   send({ pause: resumeAsk, speed: 1, zoom: 0, rotate: 0, volume: Math.round(Number(player.get("volume")) || p.volume), mute: player.get("mute") === "yes", hwdec: st.hwdec || "" });
   player.command("loadfile", v.path);
@@ -168,7 +178,11 @@ function load(fromStart) {
   toPage("playing", { path: v.path });
   watchDrops(true);
 }
-const flags = () => { const p = prefs(); return { loop: p.loop, shuffle: p.shuffle, zoomMode: p.zoom, hw: p.hw, next: idx < order.length - 1 || p.loop === "all", prev: idx > 0 || st.time > 3 }; };
+const flags = () => {
+  const p = prefs();
+  return { loop: p.loop, shuffle: p.shuffle, zoomMode: p.zoom, hw: p.hw, next: idx < order.length - 1 || p.loop === "all", prev: idx > 0 || st.time > 3,
+    boost: p.boost, eq: p.eq, level: p.level, subLook: p.sub, subCp: p.subCp, hasKey: !!p.osKey, subLang: firstLang(p.subLang) };
+};
 function ended() {
   savePos(true);
   const p = prefs();
@@ -230,6 +244,7 @@ async function play(items, at, lookNow) {
 function close() {
   if (!open) return;
   savePos();
+  searchOpen(false);
   open = false;
   clearInterval(dropGuard);
   keepAwake(false);
@@ -254,7 +269,8 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 function seekBy(s) { if (!player) return; player.command("seek", String(s), Math.abs(s) <= 10 ? "relative+exact" : "relative"); note((s > 0 ? "+" : "−") + Math.abs(s) + " s"); }
 function speedStep(d) { const i = SPEEDS.findIndex((x) => x >= (st.speed || 1) - 0.001); const j = clamp((i < 0 ? 3 : i) + d, 0, SPEEDS.length - 1); setSpeed(SPEEDS[j]); }
 function setSpeed(v) { player.set("speed", String(clamp(v, 0.25, 4))); note(clamp(v, 0.25, 4) + "×"); }
-function volume(d) { const v = clamp(Math.round((st.volume ?? prefs().volume) + d), 0, 100); player.set("volume", String(v)); if (st.mute) player.set("mute", "no"); note("Volume " + v + " %"); }
+const maxVol = () => (prefs().boost ? 200 : 100);
+function volume(d) { const v = clamp(Math.round((st.volume ?? prefs().volume) + d), 0, maxVol()); player.set("volume", String(v)); if (st.mute) player.set("mute", "no"); note("Volume " + v + " %" + (v > 100 ? " · boost" : "")); }
 const DO = {
   toggle: () => { if (st.ended) { send({ ended: false }); player.command("seek", "0", "absolute"); player.set("pause", "no"); return; } if (resumeAsk) { DO.resume(true); return; } player.command("cycle", "pause"); },
   seek: (s) => seekBy(+s || 0),
@@ -262,7 +278,7 @@ const DO = {
   seekFrac: (f) => { if (st.dur > 0) DO.seekTo(st.dur * clamp(+f, 0, 1)); },
   next: () => next(1), prev: () => next(-1), close,
   full: (on) => full(on),
-  volume: (d) => volume(+d || 0), setVolume: (v) => { player.set("volume", String(clamp(+v, 0, 100))); if (st.mute) player.set("mute", "no"); },
+  volume: (d) => volume(+d || 0), setVolume: (v) => { player.set("volume", String(clamp(+v, 0, maxVol()))); if (st.mute) player.set("mute", "no"); },
   mute: () => { player.command("cycle", "mute"); note(st.mute ? "Sound on" : "Muted"); },
   speed: (v) => setSpeed(+v || 1), speedStep: (d) => speedStep(+d || 0),
   zoomMode: (m) => setZoom(m), zoomCycle: () => setZoom(ZOOMS[(ZOOMS.indexOf(prefs().zoom) + 1) % ZOOMS.length]),
@@ -279,17 +295,49 @@ const DO = {
   lock: (kind) => send({ locked: kind === "kids" ? "kids" : kind ? "on" : "" }),
   resume: (yes) => { resumeAsk = false; send({ resume: null }); if (yes && startAt) player.command("seek", String(startAt), "absolute"); else if (!yes) player.command("seek", "0", "absolute"); player.set("pause", "no"); },
   startOver: () => { send({ resume: null }); player.command("seek", "0", "absolute"); player.set("pause", "no"); },
-  sub: () => { player.command("cycle", "sub"); setTimeout(() => note(player.get("current-tracks/sub/title") || player.get("current-tracks/sub/lang") || (player.get("sid") === "no" ? "Subtitles off" : "Subtitles " + player.get("sid"))), 150); },
-  audio: () => { player.command("cycle", "audio"); setTimeout(() => note(player.get("current-tracks/audio/title") || player.get("current-tracks/audio/lang") || "Audio track " + player.get("aid")), 150); },
+  sub: () => { player.command("cycle", "sub"); afterPick("sub", "sid"); },
+  audio: () => { player.command("cycle", "audio"); afterPick("audio", "aid"); },
+  setAudio: (id) => pick("audio", "aid", id), setSub: (id) => pick("sub", "sid", id), setSub2: (id) => pick("sub", "secondary-sid", id),
+  subVis: () => { const on = !(st.subVis !== false); player.set("sub-visibility", on ? "yes" : "no"); note(on ? "Subtitles shown" : "Subtitles hidden"); },
+  audioDelay: (d, abs) => delay("audio-delay", "ad", d, abs), subDelay: (d, abs) => delay("sub-delay", "sd", d, abs),
+  subLine: (dir) => { player.command("sub-seek", dir < 0 ? "-1" : "1"); },
+  loadSub: async () => {
+    const v = cur(); if (!v) return;
+    const r = await dialog.showOpenDialog(win, { title: "Choose a subtitle file", defaultPath: path.dirname(v.path), properties: ["openFile", "multiSelections"],
+      filters: [{ name: "Subtitles", extensions: ["srt", "ass", "ssa", "vtt", "sub", "idx", "sup", "smi"] }, { name: "All files", extensions: ["*"] }] });
+    if (!r.canceled) for (const f of r.filePaths) addSub(f);
+  },
+  addSubFile: (f) => { if (typeof f === "string" && videos.SUBTITLE.test(f)) addSub(f); else note("Drop a subtitle file here"); },
+  sound: (patch) => {
+    const keep = {}; for (const k of ["boost", "eq", "level"]) if (patch && k in patch) keep[k] = !!patch[k];
+    videos.setPrefs(keep);
+    if ("boost" in keep && !keep.boost && (st.volume || 0) > 100) player.set("volume", "100");
+    applyAf(); send(flags());
+    if ("boost" in keep) note(keep.boost ? "Volume up to 200 %" : "Volume up to 100 %");
+    if ("level" in keep) note(keep.level ? "Volume leveling on" : "Volume leveling off");
+    if ("eq" in keep) note(keep.eq ? "Equalizer on" : "Equalizer off");
+  },
+  look: (patch) => { videos.setPrefs({ sub: patch || {} }); applySubLook(); send(flags()); },
+  lookReset: () => { videos.setPrefs({ sub: { size: 1, color: "#ffffff", border: "thin", box: false, shadow: true, bold: false, pos: 100, font: "", force: false } }); applySubLook(); send(flags()); note("Subtitle look reset"); },
+  subCp: (cp) => {
+    videos.setPrefs({ subCp: cp || "auto" }); player.set("sub-codepage", cp || "auto");
+    for (const t of (st.tracks || []).filter((t) => t.type === "sub" && t.ext)) player.command("sub-reload", String(t.id));
+    send(flags());
+  },
+  // Room for the bottom controls: mpv measures subtitle margins on a 720-line-high frame.
+  subRoom: (px, h) => { room = { px: +px || 0, h: +h || 0 }; placeSubs(); },
+  searchOpen: (on) => searchOpen(on),
+  search: (q, lang) => findSubs(q, lang),
+  getSub: (fileId, lang) => getSub(fileId, lang),
   preview: (t) => preview(+t),
-  focus: () => { if (win && !win.isFocused()) win.focus(); }
+  focus: () => { if (!searching && win && !win.isFocused()) win.focus(); }
 };
 // Keys from the app's page while the player is open: VLC's keys where they make sense.
 function key(k) {
   const { key: K, ctrl, shift } = k, lower = (K || "").toLowerCase();
   if (st.locked) { if (K === "Escape" && st.locked === "on") send({ locked: "" }); return; }
   if (K === " " || lower === "k" || K === "MediaPlayPause") return DO.toggle();
-  if (K === "ArrowLeft" || K === "ArrowRight") return seekBy((K === "ArrowLeft" ? -1 : 1) * (ctrl ? 60 : shift ? 3 : 10));
+  if ((K === "ArrowLeft" || K === "ArrowRight") && !k.alt) return seekBy((K === "ArrowLeft" ? -1 : 1) * (ctrl ? 60 : shift ? 3 : 10));
   if (K === "ArrowUp" || K === "ArrowDown") return volume(K === "ArrowUp" ? 5 : -5);
   if (K === "Escape") return win.isFullScreen() ? full(false) : close();
   if (K === "Backspace" || (ctrl && lower === "w")) return close();
@@ -305,11 +353,182 @@ function key(k) {
   if (lower === "r") return DO.rotate();
   if (lower === "l") return DO.loop();
   if (lower === "d") return DO.hw();
-  if (lower === "v") return DO.sub();
+  if (lower === "v") return shift ? DO.subVis() : DO.sub();
+  if (lower === "g" || lower === "h") return (shift ? DO.audioDelay : DO.subDelay)(lower === "g" ? -0.1 : 0.1);
+  if (k.alt && (K === "ArrowLeft" || K === "ArrowRight")) return DO.subLine(K === "ArrowLeft" ? -1 : 1);
   if (lower === "b") return DO.audio();
   if (K === "Home") return DO.seekTo(0);
   if (/^[0-9]$/.test(K)) return DO.seekFrac(+K / 10);
   if (K === "?" || K === "F1") return ui && ui.webContents.send("vp-help");
+}
+
+/* ---------- Audio and subtitle tracks ---------- */
+const LANG3 = { eng: "en", fre: "fr", fra: "fr", ger: "de", deu: "de", spa: "es", ita: "it", por: "pt", rus: "ru", jpn: "ja", chi: "zh", zho: "zh", kor: "ko", ara: "ar",
+  hin: "hi", tel: "te", tam: "ta", mal: "ml", kan: "kn", ben: "bn", mar: "mr", dut: "nl", nld: "nl", swe: "sv", nor: "no", dan: "da", fin: "fi", pol: "pl", tur: "tr", heb: "he",
+  gre: "el", ell: "el", cze: "cs", ces: "cs", hun: "hu", rum: "ro", ron: "ro", tha: "th", vie: "vi", ind: "id", may: "ms", msa: "ms", ukr: "uk", per: "fa", fas: "fa" };
+const TO3 = Object.fromEntries(Object.entries(LANG3).map(([a, b]) => [b, a]));
+let names = null;
+function langName(code) {
+  if (!code) return "";
+  const c = LANG3[code.toLowerCase()] || code;
+  try { names = names || new Intl.DisplayNames(["en"], { type: "language" }); const n = names.of(c); return n && n !== c ? n : code; } catch { return code; }
+}
+// "en, fr" → mpv's list, with the three-letter codes some files use.
+const langs = (s) => String(s || "").split(/[\s,]+/).filter(Boolean).flatMap((c) => [c, TO3[c.toLowerCase()] || LANG3[c.toLowerCase()]]).filter(Boolean).join(",");
+const firstLang = (s) => { const c = String(s || "").split(/[\s,]+/).filter(Boolean)[0]; return (c && (LANG3[c.toLowerCase()] || c.toLowerCase())) || (app.getLocale() || "en").slice(0, 2); };
+const CH = { 1: "Mono", 2: "Stereo", 6: "5.1", 8: "7.1" };
+function tracksFrom(json) {
+  let t; try { t = JSON.parse(json || "[]"); } catch { t = []; }
+  return t.filter((x) => (x.type === "audio" || x.type === "sub") && !x.albumart).map((x) => {
+    const ext = !!x.external, file = x["external-filename"] || "", ch = x["demux-channel-count"] || x["audio-channels"] || 0;
+    const lang = langName(x.lang || "");
+    const name = ext ? [lang, path.basename(file)].filter(Boolean).join(" · ") : x.title && x.title !== x.lang ? [x.title, lang].filter(Boolean).join(" · ") : lang || (x.type === "audio" ? "Track " : "Subtitle ") + x.id;
+    const info = x.type === "audio" ? [String(x.codec || "").toUpperCase(), CH[ch] || (ch ? ch + " ch" : "")].filter(Boolean).join(" ") : [String(x.codec || "").toUpperCase().replace("SUBRIP", "SRT"), x.forced ? "forced" : "", x["hearing-impaired"] ? "SDH" : ""].filter(Boolean).join(" · ");
+    return { type: x.type, id: x.id, name, info, ext, file, sel: !!x.selected };
+  });
+}
+const nowTracks = () => tracksFrom(player && player.get("track-list"));
+// A choice is kept per video: embedded tracks by number, files by their path (numbers change as files come and go).
+const ref = (t) => (!t ? "no" : t.ext ? { file: t.file } : { id: t.id });
+function findTrack(type, r, list) {
+  if (r === "no") return "no";
+  const ts = list.filter((t) => t.type === type), t = r && (r.file ? ts.find((x) => x.ext && x.file.toLowerCase() === r.file.toLowerCase()) : ts.find((x) => !x.ext && x.id === r.id));
+  return t ? t.id : null;
+}
+const trOf = (v) => (v && (videos.getState(v.path) || {}).tr) || {};
+function remember(patch) { const v = cur(); if (v) videos.setState(v.path, { tr: { ...trOf(v), ...patch } }); }
+function restoreTracks() {
+  const v = cur(), tr = trOf(v);
+  if (!v || !player) return;
+  let list = nowTracks();
+  for (const f of tr.subs || []) if (fs.existsSync(f) && !list.some((t) => t.ext && t.file.toLowerCase() === f.toLowerCase())) player.command("sub-add", f, "auto");
+  if ((tr.subs || []).length) list = nowTracks();
+  for (const [prop, type, key] of [["aid", "audio", "aid"], ["sid", "sub", "sid"], ["secondary-sid", "sub", "sid2"]]) {
+    if (tr[key] === undefined) continue;
+    const id = findTrack(type, tr[key], list);
+    if (id != null) player.set(prop, String(id));
+  }
+  if (tr.ad) player.set("audio-delay", String(tr.ad));
+  if (tr.sd) player.set("sub-delay", String(tr.sd));
+}
+function pick(type, prop, id) {
+  const list = nowTracks(), t = id === "no" || id == null ? null : list.find((x) => x.type === type && x.id === +id);
+  if (id !== "no" && !t) return;
+  if (prop === "secondary-sid" && t && String(t.id) === String(st.sid)) player.set("sid", "no"); // one track can't be shown twice
+  if (prop === "sid" && t && String(t.id) === String(st.sid2)) player.set("secondary-sid", "no");
+  player.set(prop, t ? String(t.id) : "no");
+  remember({ [prop === "secondary-sid" ? "sid2" : prop]: ref(t) });
+  note(t ? (prop === "secondary-sid" ? "Second subtitle: " : "") + t.name : type === "audio" ? "No sound" : prop === "secondary-sid" ? "No second subtitle" : "Subtitles off");
+}
+function afterPick(type, prop) {
+  setTimeout(() => {
+    if (!player) return;
+    const id = player.get(prop), t = nowTracks().find((x) => x.type === type && String(x.id) === String(id));
+    remember({ [prop]: ref(t) });
+    note(t ? t.name : type === "audio" ? "No sound" : "Subtitles off");
+  }, 120);
+}
+function delay(prop, key, d, abs) {
+  const now = prop === "audio-delay" ? st.adelay || 0 : st.sdelay || 0;
+  const v = Math.round(clamp(abs ? +d || 0 : now + (+d || 0), -60, 60) * 1000) / 1000;
+  player.set(prop, String(v));
+  remember({ [key]: v });
+  note((prop === "audio-delay" ? "Sound " : "Subtitles ") + (v === 0 ? "in sync" : (v > 0 ? "later by " : "earlier by ") + Math.abs(v).toFixed(1) + " s"));
+}
+// A subtitle file added by hand. One next to the video, named after it, loads by itself next time; others are remembered.
+function addSub(file) {
+  const v = cur();
+  if (!v || !file || !player) return false;
+  const have = nowTracks().find((t) => t.type === "sub" && t.ext && t.file.toLowerCase() === file.toLowerCase());
+  if (have) { pick("sub", "sid", have.id); return true; }
+  if (player.command("sub-add", file, "select") < 0) { note("This subtitle file can't be read"); return false; }
+  const stem = path.basename(v.path, path.extname(v.path)).toLowerCase();
+  const auto = path.dirname(file).toLowerCase() === path.dirname(v.path).toLowerCase() && path.basename(file).toLowerCase().startsWith(stem);
+  const list = (trOf(v).subs || []).slice();
+  if (!auto && !list.some((x) => x.toLowerCase() === file.toLowerCase())) list.push(file);
+  remember({ subs: list, sid: { file } });
+  note("Subtitle added");
+  return true;
+}
+
+/* ---------- Sound: boost, the Music side's equalizer, leveling ---------- */
+let sound = null, afNow = null;
+function buildAf() {
+  const p = prefs(), s = sound || {}, parts = [], r = (x) => Math.round(x * 10) / 10;
+  if (p.eq && s.eqOn) {
+    if (Math.abs(s.preamp || 0) > 0.05) parts.push(`volume=volume=${r(s.preamp)}dB`);
+    (s.gains || []).forEach((g, i) => {
+      if (!(Math.abs(g) >= 0.05) || !FREQS[i]) return;
+      parts.push(i === 0 ? `lowshelf=f=${FREQS[i]}:g=${r(g)}` : i === 9 ? `highshelf=f=${FREQS[i]}:g=${r(g)}` : `equalizer=f=${FREQS[i]}:t=q:w=1.1:g=${r(g)}`);
+    });
+  }
+  if (p.eq && s.toneOn) {
+    const b = ((s.bass ?? 50) - 50) / 50 * 12, t = ((s.treble ?? 50) - 50) / 50 * 12;
+    if (Math.abs(b) >= 0.05) parts.push(`lowshelf=f=110:g=${r(b)}`);
+    if (Math.abs(t) >= 0.05) parts.push(`highshelf=f=7000:g=${r(t)}`);
+  }
+  if (p.level) parts.push("dynaudnorm=f=250:g=15:m=8");
+  if (parts.length) parts.push("alimiter=limit=0.97:level=0"); // boosted bands can't clip
+  return parts.length ? `lavfi=[${parts.join(",")}]` : "";
+}
+function applyAf() {
+  if (!player) return;
+  const a = buildAf();
+  if (a === afNow) return;
+  afNow = a;
+  if (player.set("af", a) < 0) { afNow = null; console.warn("video sound filters not accepted:", a); }
+}
+
+/* ---------- Subtitle look ---------- */
+// mpv measures the margin on a 720-line frame and grows it with the subtitle size, so both are taken out here.
+let room = { px: 0, h: 0 };
+function placeSubs() {
+  if (!player) return;
+  const size = clamp(+prefs().sub.size || 1, 0.4, 3), { px, h } = room;
+  player.set("sub-margin-y", String(px > 0 && h > 0 ? Math.round(Math.min(px, h * 0.45) * 720 / h / size) : Math.round(22 / size)));
+}
+function applySubLook() {
+  if (!player) return;
+  const l = prefs().sub;
+  const set = (k, v) => player.set(k, String(v));
+  set("sub-scale", clamp(+l.size || 1, 0.4, 3));
+  set("sub-color", /^#[0-9a-f]{6}$/i.test(l.color) ? l.color : "#ffffff");
+  set("sub-border-color", "#000000");
+  set("sub-border-size", { none: 0, thin: 2.5, thick: 5 }[l.border] ?? 2.5);
+  set("sub-shadow-offset", l.shadow ? 1.5 : 0);
+  set("sub-shadow-color", "#A0000000");
+  set("sub-back-color", "#B0000000");
+  set("sub-border-style", l.box ? "background-box" : "outline-and-shadow");
+  set("sub-bold", l.bold ? "yes" : "no");
+  set("sub-pos", clamp(+l.pos || 100, 40, 100));
+  set("sub-font", l.font || "sans-serif");
+  set("sub-ass-override", l.force ? "force" : "scale"); // styled (ASS) subtitles keep their own look unless asked
+  placeSubs();
+}
+
+/* ---------- Finding subtitles online ---------- */
+let searching = false;
+// Typing a search needs the controls window to take the keyboard for a while.
+function searchOpen(on) {
+  searching = !!on;
+  if (!ui || ui.isDestroyed()) return;
+  ui.setFocusable(searching);
+  if (searching) ui.focus(); else if (win && !win.isDestroyed() && open) win.focus();
+}
+const found = (m) => { if (ui && !ui.isDestroyed()) ui.webContents.send("vp-found", m); };
+async function findSubs(q, lang) {
+  const v = cur(); if (!v) return;
+  try { found({ list: await subs.search(videos.osKey(), { file: v.path, query: q, lang }) }); }
+  catch (e) { found({ error: e instanceof subs.OsError ? e.message : "The search didn't work: " + e.message }); }
+}
+async function getSub(fileId, lang) {
+  const v = cur(); if (!v) return;
+  try {
+    const r = await subs.download(videos.osKey(), { fileId, file: v.path, lang });
+    if (cur() !== v) return;
+    addSub(r.path);
+    found({ got: path.basename(r.path), remaining: r.remaining });
+  } catch (e) { found({ error: e instanceof subs.OsError ? e.message : "The download didn't work: " + e.message }); }
 }
 
 /* ---------- Pictures over the seek bar ---------- */
@@ -349,6 +568,8 @@ function register(opts) {
   ipcMain.on("video-key", (_e, k) => { if (open && k) key(k); });
   ipcMain.on("video-look", (_e, lk) => { look = lk || {}; applyLook(); });
   ipcMain.on("video-close", () => close());
+  // The Music side's equalizer and tone settings, used on video sound too (if that is on).
+  ipcMain.on("video-sound", (_e, snd) => { sound = snd || null; if (player) applyAf(); });
   ipcMain.on("vp", (e, what, ...args) => { if (!ui || e.sender !== ui.webContents || !open || !player) return; const f = DO[what]; if (f) f(...args); });
   ipcMain.on("vp-hello", (e) => { if (ui && e.sender === ui.webContents) { applyLook(); e.sender.send("vp-state", { ...st, ...flags() }); } });
   ipcMain.handle("video-is-open", () => open);
@@ -362,11 +583,20 @@ function register(opts) {
     player = null; surface = null; ui = null; win = null;
   });
   // A new graphics card choice is used from the next video on.
-  ipcMain.on("video-prefs-changed", () => { if (!open && player && made !== (gpuName() || "")) { player.destroy(); player = null; } });
+  ipcMain.on("video-prefs-changed", () => {
+    if (!player) return;
+    const p = prefs();
+    player.set("alang", langs(p.audioLang)); player.set("slang", langs(p.subLang)); player.set("sub-codepage", p.subCp || "auto");
+    if (open) send(flags());
+    if (!open && made !== (gpuName() || "")) { player.destroy(); player = null; }
+  });
 }
 
 // Saves the current picture, with subtitles, to a file. Used by the tests now, and by the snapshot button later (phase 5).
 // "subtitles": the video at its own size; "window": as shown, with zoom and crop.
 function snapshot(file, how = "subtitles") { if (!open || !player) return false; return player.command("screenshot-to-file", file, how) >= 0; }
 
-module.exports = { register, isOpen: () => open, close, key, snapshot };
+// For the app's tests: read an mpv value, run an mpv command.
+const probe = { get: (n) => (player ? player.get(n) : null), cmd: (...a) => (player ? player.command(...a) : -1), focusable: () => !!(ui && !ui.isDestroyed() && ui.isFocusable()) };
+
+module.exports = { register, isOpen: () => open, close, key, snapshot, probe };

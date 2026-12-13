@@ -1,5 +1,5 @@
 // The video player's controls (video.html) talk only to video.js.
-const { contextBridge, ipcRenderer } = require("electron");
+const { contextBridge, ipcRenderer, webUtils } = require("electron");
 const on = (ch) => (cb) => ipcRenderer.on(ch, (_e, v) => cb(v));
 contextBridge.exposeInMainWorld("vp", {
   do: (what, ...args) => ipcRenderer.send("vp", what, ...args),
@@ -9,5 +9,8 @@ contextBridge.exposeInMainWorld("vp", {
   onLook: on("vp-look"),
   onPreview: on("vp-preview"),
   onHelp: on("vp-help"),
-  onClosed: on("vp-closed")
+  onClosed: on("vp-closed"),
+  onFound: on("vp-found"),
+  // A file dropped on the player: its path on disk.
+  pathOf: (file) => { try { return webUtils.getPathForFile(file); } catch { return ""; } }
 });

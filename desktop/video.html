@@ -72,6 +72,27 @@ body.hide #bottom{transform:translateY(12px)}
 #menu .head{display:flex;align-items:center;justify-content:space-between}
 #menu .head b{font-size:18px}
 #menu input[type=range]{width:100%;accent-color:var(--accent);margin-top:8px}
+#menu .tracks{display:grid;gap:6px}
+#menu .tracks button{display:grid;text-align:left;padding:9px 13px;border-radius:10px;background:#ffffff14;font-weight:600;font-size:14.5px}
+#menu .tracks button small{font-weight:500;font-size:12.5px;opacity:.7}
+#menu .tracks button:hover{background:#ffffff26}#menu .tracks button.on{background:var(--accent);color:var(--ink)}
+#menu .tracks button.on small{opacity:.85}
+#menu .val{display:flex;align-items:center;gap:7px}#menu .val output{min-width:76px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+#menu .sw{width:34px;height:34px;padding:0!important;border-radius:50%!important;box-shadow:inset 0 0 0 2px #0006}
+#menu .sw.on{outline:3px solid var(--accent);outline-offset:2px}
+#menu .hint{font-size:13px;opacity:.7;margin:8px 2px 0;line-height:1.4}
+#menu form{display:grid;gap:8px}
+#menu input[type=text]{width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid #ffffff30;background:#0006;color:#fff;font:inherit;font-size:15px;outline:none}
+#menu input[type=text]:focus{border-color:var(--accent)}
+#menu .frow{display:flex;gap:8px}#menu .frow input{flex:1}#menu #fLang{flex:0 0 90px}
+#menu .go{padding:10px 16px;border-radius:10px;background:var(--accent);color:var(--ink);font-weight:700}
+#menu .res{display:grid;gap:6px;margin-top:10px}
+#menu .res button{display:grid;text-align:left;padding:9px 12px;border-radius:10px;background:#ffffff14;font-size:14px;font-weight:600;word-break:break-word}
+#menu .res button:hover{background:#ffffff26}#menu .res button:disabled{opacity:.5}
+#menu .res small{font-weight:500;font-size:12.5px;opacity:.75}#menu .res b.m{color:var(--accent);font-weight:700}
+#menu .status{margin-top:10px;font-size:14px;font-weight:600}#menu .status.bad{color:#ff8a80}
+#drop{position:fixed;inset:14px;border:3px dashed var(--accent);border-radius:20px;display:none;place-items:center;font-size:22px;font-weight:700;background:#0008;pointer-events:none}
+#drop.show{display:grid}
 #lockbtn{position:fixed;left:18px;top:18px;display:none}
 body.locked #top,body.locked #bottom,body.locked #menu{display:none}
 body.locked:not(.hide) #lockbtn{display:grid}
@@ -95,6 +116,8 @@ body.locked:not(.hide) #lockbtn{display:grid}
 <header class="layer auto" id="top">
   <button class="ib" id="back" title="Back to the videos (Esc)" aria-label="Back"></button>
   <div id="title"><b id="name"></b><small id="count"></small></div>
+  <button class="ib" id="aud" title="Sound: tracks, delay, boost (B)" aria-label="Sound"></button>
+  <button class="ib" id="subb" title="Subtitles (V)" aria-label="Subtitles"></button>
   <button class="ib" id="loop" title="Repeat (L)" aria-label="Repeat"></button>
   <button class="ib" id="shuffle" title="Shuffle" aria-label="Shuffle"></button>
   <button class="ib" id="more" title="More" aria-label="More"></button>
@@ -111,12 +134,13 @@ body.locked:not(.hide) #lockbtn{display:grid}
 </footer>
 <aside id="menu" aria-label="Video settings"></aside>
 <button class="ib" id="lockbtn" title="Unlock" aria-label="Unlock"></button>
+<div id="drop">Drop to add the subtitle</div>
 <div id="kids">Kids lock: click the four corners, top left first, going clockwise</div>
 <div id="help"><h4>Keyboard and mouse</h4><dl>
   <dt>Space</dt><dd>Play or pause</dd><dt>← →</dt><dd>10 s back or forward (Shift 3 s, Ctrl 1 min)</dd><dt>↑ ↓ · wheel</dt><dd>Volume</dd>
   <dt>F · double-click</dt><dd>Full screen</dd><dt>Double-click left / right</dt><dd>10 s back or forward</dd><dt>Drag on the video</dt><dd>Seek (move the picture when zoomed)</dd>
   <dt>Ctrl + wheel</dt><dd>Zoom</dd><dt>[ ] =</dt><dd>Slower, faster, normal speed</dd><dt>N P</dt><dd>Next, previous</dd><dt>Z A R</dt><dd>Fit/fill, shape, turn</dd>
-  <dt>M L D</dt><dd>Mute, repeat, hardware/software</dd><dt>V B</dt><dd>Next subtitle, next audio track</dd><dt>0 – 9</dt><dd>Jump to 0 – 90 %</dd><dt>Esc</dt><dd>Leave full screen, then back</dd>
+  <dt>M L D</dt><dd>Mute, repeat, hardware/software</dd><dt>V B</dt><dd>Next subtitle, next audio track (Shift+V: show or hide)</dd><dt>G H</dt><dd>Subtitles earlier, later (Shift: the sound)</dd><dt>Alt + ← →</dt><dd>Previous, next subtitle line</dd><dt>0 – 9</dt><dd>Jump to 0 – 90 %</dd><dt>Esc</dt><dd>Leave full screen, then back</dd>
 </dl></div>
 <script>
 "use strict";
@@ -134,9 +158,11 @@ const P={back:"M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z",more:"M12 8a
  full:"M7 14H5v5h5v-2H7zm-2-4h2V7h3V5H5zm12 7h-3v2h5v-5h-2zM14 5v2h3v3h2V5z",unfull:"M5 16h3v3h2v-5H5zm3-8H5v2h5V5H8zm6 11h2v-3h3v-2h-5zm2-11V5h-2v5h5V8z",
  repeat:"M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z",repeat1:"M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2zm-4-2V9h-1l-2 1v1h1.5v4z",
  shuffle:"M10.6 9.2 5.4 4 4 5.4l5.2 5.2zM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2z",
- replay:"M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"};
+ replay:"M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z",
+ aud:"M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z",
+ subs:"M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM4 12h4v2H4zm10 6H4v-2h10zm6 0h-4v-2h4zm0-4H10v-2h10z"};
 const ic=n=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
-for(const [id,n] of [["back","back"],["more","more"],["prev","prev"],["next","next"],["lock","lock"],["rotate","rotate"],["lockbtn","unlock"],["shuffle","shuffle"]])$(id).innerHTML=ic(n);
+for(const [id,n] of [["back","back"],["more","more"],["prev","prev"],["next","next"],["lock","lock"],["rotate","rotate"],["lockbtn","unlock"],["shuffle","shuffle"],["aud","aud"],["subb","subs"]])$(id).innerHTML=ic(n);
 $("replay").innerHTML=ic("replay")+"Replay";$("endNext").innerHTML=ic("next")+"Next";
 const go=(w,...a)=>vp.do(w,...a);
 const fmt=s=>{if(!isFinite(s)||s<0)s=0;s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,x=String(s%60).padStart(2,"0");return h?`${h}:${String(m).padStart(2,"0")}:${x}`:`${m}:${x}`};
@@ -150,6 +176,10 @@ function hideNow(){clearTimeout(hideT);if(!menuOpen())document.body.classList.ad
 // Only a real move shows the controls: a window appearing under a still pointer also sends mousemove.
 let lastXY="";addEventListener("mousemove",e=>{const xy=e.screenX+","+e.screenY+","+e.clientX+","+e.clientY;if(xy!==lastXY){const first=!lastXY;lastXY=xy;if(!first)show()}});
 
+// While the controls show, the subtitles move up above them, as in MX Player.
+let ctrlsUp=null;
+new MutationObserver(()=>{const up=!document.body.classList.contains("hide")&&!document.body.classList.contains("locked");if(up!==ctrlsUp){ctrlsUp=up;go("subRoom",up?innerHeight-$("seekrow").getBoundingClientRect().top+6:0,innerHeight)}}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+
 /* ---------- State from the player ---------- */
 function paint(){
   const d=S.dur||0,t=drag&&drag.kind==="bar"?drag.t:S.time||0,f=d?Math.min(1,t/d):0;
@@ -158,7 +188,7 @@ function paint(){
 }
 function apply(s){
   Object.assign(S,s);
-  if("title" in s)$("name").textContent=S.title||"";
+  if("title" in s){$("name").textContent=S.title||"";F={list:null,status:"",bad:false,busy:false}}
   if("pos" in s||"count" in s)$("count").textContent=S.count>1?`${S.pos} / ${S.count}`:"";
   if("pause" in s||"ended" in s){$("play").innerHTML=ic(S.pause||S.ended?"play":"pause");$("play").setAttribute("aria-label",S.pause?"Play":"Pause");if(S.pause)show()}
   if("loop" in s){$("loop").innerHTML=ic(S.loop==="one"?"repeat1":"repeat");$("loop").classList.toggle("on",S.loop!=="off");$("loop").title={off:"Repeat: off",all:"Repeat: all",one:"Repeat: this video"}[S.loop]+" (L)"}
@@ -173,13 +203,16 @@ function apply(s){
   if("ended" in s){$("endbox").classList.toggle("show",!!S.ended);$("endNext").style.display=S.next?"":"none";if(S.ended)show()}
   if("locked" in s){document.body.classList.toggle("locked",!!S.locked);$("kids").classList.remove("show");if(S.locked){$("menu").classList.remove("show");hideNow()}}
   if("full" in s)$("full").innerHTML=ic(S.full?"unfull":"full");
-  paint();if(menuOpen())menu();
+  paint();if(menuOpen()&&mKind!=="search"&&!sliding&&Object.keys(s).some(k=>!QUIET.has(k)))menu();
 }
+const QUIET=new Set(["time","buffering","preview","ready","loaded"]);let sliding=false;
+addEventListener("pointerdown",e=>{if(e.target.matches&&e.target.matches("#menu input[type=range]"))sliding=true},true);
+addEventListener("pointerup",()=>{if(sliding){sliding=false;setTimeout(()=>{if(menuOpen()&&mKind!=="search")menu()},50)}},true);
 vp.onState(apply);
 vp.onLook(l=>{if(!l)return;const r=document.documentElement.style;if(l.accent)r.setProperty("--accent",l.accent);if(l.ink)r.setProperty("--ink",l.ink)});
 let noteT=0;vp.onNote(t=>{const n=$("note");n.textContent=t;n.classList.add("show");clearTimeout(noteT);noteT=setTimeout(()=>n.classList.remove("show"),900)});
 vp.onHelp(()=>$("help").classList.toggle("show"));
-vp.onClosed(()=>{$("menu").classList.remove("show");$("help").classList.remove("show");$("endbox").classList.remove("show");S={time:0,dur:0,pause:true};document.body.classList.add("hide")});
+vp.onClosed(()=>{$("menu").classList.remove("show");mKind="video";F={list:null,status:"",bad:false,busy:false};$("help").classList.remove("show");$("endbox").classList.remove("show");S={time:0,dur:0,pause:true};document.body.classList.add("hide")});
 addEventListener("resize",()=>{full=innerWidth>=screen.width&&innerHeight>=screen.height;$("full").innerHTML=ic(full?"unfull":"full")});
 $("full").innerHTML=ic("full");
 
@@ -196,17 +229,65 @@ function resumePill(){
 /* ---------- Buttons ---------- */
 $("back").onclick=()=>go("close");$("play").onclick=()=>go("toggle");$("next").onclick=()=>go("next");$("prev").onclick=()=>go("prev");
 $("loop").onclick=()=>go("loop");$("shuffle").onclick=()=>go("shuffle");$("rotate").onclick=()=>go("rotate");$("zoomb").onclick=()=>go("zoomCycle");
-$("hw").onclick=()=>go("hw");$("speed").onclick=()=>{menu();$("menu").classList.add("show")};$("full").onclick=()=>go("full");
+$("hw").onclick=()=>go("hw");$("speed").onclick=()=>{if(!(menuOpen()&&mKind==="video"))openPanel("video")};$("full").onclick=()=>go("full");
 $("lock").onclick=()=>go("lock","on");$("lockbtn").onclick=()=>{if(S.locked==="on")go("lock","")};
 $("end").onclick=()=>{left=!left;paint()};
-$("more").onclick=()=>{menu();$("menu").classList.toggle("show");show()};
+// The side panel: "video" (⋮), "audio", "subs" and "search". A second click on the same button closes it.
+let mKind="video";
+function openPanel(kind){const same=menuOpen()&&mKind===kind;if(mKind==="search"&&kind!=="search")go("searchOpen",false);mKind=kind;if(same){closePanel();return}menu();$("menu").classList.add("show");show();if(kind==="search")setTimeout(()=>{const q=$("fQ");if(q){q.focus();q.select()}},60)}
+function closePanel(){if(mKind==="search")go("searchOpen",false);$("menu").classList.remove("show")}
+$("more").onclick=()=>openPanel("video");$("aud").onclick=()=>openPanel("audio");$("subb").onclick=()=>openPanel("subs");
 $("replay").onclick=()=>go("toggle");$("endNext").onclick=()=>go("next");
 document.addEventListener("mousedown",()=>go("focus"),true);
 
 /* ---------- The side menu ---------- */
+const esc=t=>String(t??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const secs=v=>(v>0?"+":v<0?"−":"")+Math.abs(v||0).toFixed(1)+" s";
+const head=t=>`<div class="head"><b>${t}</b><button class="ib" id="mClose" aria-label="Close">${ic("back")}</button></div>`;
+const row=(items,cur,fn)=>`<div class="row">${items.map(([v,n])=>`<button data-k="${fn}" data-v="${esc(v)}" class="${String(v)===String(cur)?"on":""}">${n}</button>`).join("")}</div>`;
+const tracks=(type,cur,fn,off)=>`<div class="tracks">${off?`<button data-k="${fn}" data-v="no" class="${cur==="no"?"on":""}">${off}</button>`:""}${(S.tracks||[]).filter(t=>t.type===type).map(t=>`<button data-k="${fn}" data-v="${t.id}" class="${String(t.id)===String(cur)?"on":""}">${esc(t.name)}${t.info?`<small>${esc(t.info)}</small>`:""}</button>`).join("")||`<div class="hint">None in this video.</div>`}</div>`;
+const COLORS=[["#ffffff","White"],["#ffe14d","Yellow"],["#6ee7ff","Cyan"],["#7dff8a","Green"],["#ffb347","Orange"]];
+const FONTS=[["","Standard"],["Segoe UI","Segoe UI"],["Arial","Arial"],["Verdana","Verdana"],["Tahoma","Tahoma"],["Georgia","Georgia"],["Calibri","Calibri"]];
+const CPS=[["auto","Automatic"],["utf-8","UTF-8"],["cp1252","Western"],["cp1250","Central European"],["cp1251","Cyrillic"],["cp1253","Greek"],["cp1254","Turkish"],["cp1255","Hebrew"],["cp1256","Arabic"],["cp1257","Baltic"],["cp874","Thai"],["gbk","Chinese (simplified)"],["big5","Chinese (traditional)"],["shift_jis","Japanese"],["euc-kr","Korean"]];
 function menu(){
-  const row=(items,cur,fn)=>`<div class="row">${items.map(([v,n])=>`<button data-k="${fn}" data-v="${v}" class="${String(v)===String(cur)?"on":""}">${n}</button>`).join("")}</div>`;
-  $("menu").innerHTML=`<div class="head"><b>Video</b><button class="ib" id="mClose" aria-label="Close">${ic("back")}</button></div>
+  const m=$("menu");
+  if(mKind==="audio")m.innerHTML=audioPanel();
+  else if(mKind==="subs")m.innerHTML=subsPanel();
+  else if(mKind==="search"){searchPanel();return}
+  else m.innerHTML=videoPanel();
+  wire();
+}
+function audioPanel(){
+  return `${head("Sound")}<h3>Sound track</h3>${tracks("audio",S.aid,"setAudio")}
+  <h3>Sound delay</h3><div class="val"><button class="ib" data-k="audioDelay" data-v="-0.1" aria-label="Earlier">−</button><output>${secs(S.adelay)}</output><button class="ib" data-k="audioDelay" data-v="0.1" aria-label="Later">+</button><div class="row"><button data-k="audioDelay0">In sync</button></div></div>
+  <p class="hint">If people's lips move before you hear them, make the sound earlier (Shift+G); after, later (Shift+H).</p>
+  <h3>Volume</h3><div class="row"><button data-k="sound" data-v="boost" class="${S.boost?"on":""}">Up to 200 %</button><button data-k="sound" data-v="level" class="${S.level?"on":""}">Volume leveling</button></div>
+  <h3>Sound effects</h3><div class="row"><button data-k="sound" data-v="eq" class="${S.eq?"on":""}">Music side equalizer, bass and treble</button></div>
+  <p class="hint">Uses the equalizer you set for music. Change it on the Music side's Equalizer page.</p>`;
+}
+function subsPanel(){
+  const L=S.subLook||{},sw=c=>`<button class="sw${(L.color||"#ffffff").toLowerCase()===c[0]?" on":""}" data-k="look" data-f="color" data-v="${c[0]}" title="${c[1]}" aria-label="${c[1]}" style="background:${c[0]}"></button>`;
+  return `${head("Subtitles")}${S.subVis===false?`<div class="row"><button data-k="subVis" class="on">Hidden: show them</button></div>`:""}
+  <h3>Subtitle</h3>${tracks("sub",S.sid,"setSub","Off")}
+  <div class="row" style="margin-top:8px"><button data-k="loadSub">Open a file…</button><button data-k="openSearch">Search online…</button></div>
+  <p class="hint">You can also drop a subtitle file on the video.</p>
+  <h3>Second subtitle</h3>${(S.tracks||[]).filter(t=>t.type==="sub").length>1?tracks("sub",S.sid2,"setSub2","Off"):`<p class="hint">With two or more subtitles, one more can show at the top, for example to learn a language.</p>`}
+  <h3>Timing</h3><div class="val"><button class="ib" data-k="subDelay" data-v="-0.1" aria-label="Earlier">−</button><output>${secs(S.sdelay)}</output><button class="ib" data-k="subDelay" data-v="0.1" aria-label="Later">+</button><div class="row"><button data-k="subDelay0">In sync</button></div></div>
+  <div class="row" style="margin-top:7px"><button data-k="subLine" data-v="-1">Previous line</button><button data-k="subLine" data-v="1">Next line</button></div>
+  <p class="hint">Text too early: press H to show it later. Too late: G.</p>
+  <h3>Size · ${Math.round((L.size||1)*100)} %</h3><input type="range" id="mSize" min="0.5" max="2.5" step="0.05" value="${L.size||1}" aria-label="Subtitle size">
+  <h3>Colour</h3><div class="row">${COLORS.map(sw).join("")}</div>
+  <h3>Outline</h3>${row([["none","None"],["thin","Thin"],["thick","Thick"]],L.border||"thin","lookBorder")}
+  <div class="row" style="margin-top:7px"><button data-k="lookFlag" data-v="box" class="${L.box?"on":""}">Dark box behind</button><button data-k="lookFlag" data-v="shadow" class="${L.shadow!==false?"on":""}">Shadow</button><button data-k="lookFlag" data-v="bold" class="${L.bold?"on":""}">Bold</button></div>
+  <h3>Height</h3><input type="range" id="mPos" min="50" max="100" step="1" value="${L.pos||100}" aria-label="Subtitle height">
+  <h3>Font</h3>${row(FONTS,L.font||"","lookFont")}
+  <div class="row" style="margin-top:9px"><button data-k="lookFlag" data-v="force" class="${L.force?"on":""}">Also for styled subtitles</button><button data-k="lookReset">Reset the look</button></div>
+  <p class="hint">Styled (ASS) subtitles keep their own colours and fonts unless “Also for styled subtitles” is on.</p>
+  <h3>Text encoding</h3>${row(CPS,S.subCp||"auto","subCp")}
+  <p class="hint">If letters show as odd symbols, pick the language group the file was written in.</p>`;
+}
+function videoPanel(){
+  return `${head("Video")}
   <h3>Speed · ${(+S.speed||1).toFixed(2).replace(/\.?0+$/,"")}×</h3>${row([[0.5,"0.5"],[0.75,"0.75"],[1,"Normal"],[1.25,"1.25"],[1.5,"1.5"],[2,"2"],[3,"3"]],+S.speed||1,"speed")}
   <input type="range" id="mSpeed" min="0.25" max="4" step="0.05" value="${+S.speed||1}" aria-label="Speed">
   <h3>Fit the picture</h3>${row([["fit","Fit"],["fill","Fill (crop)"],["stretch","Stretch"],["100","100 %"]],S.zoomMode,"zoomMode")}
@@ -217,14 +298,59 @@ function menu(){
   <h3>Decoding</h3>${row([[1,"Hardware"],[0,"Software"]],S.hw?1:0,"hwSet")}
   <h3>Lock</h3><div class="row"><button data-k="lock" data-v="on">Lock the screen</button><button data-k="lock" data-v="kids">Kids lock</button></div>
   <h3>Help</h3><div class="row"><button data-k="help">Keyboard and mouse</button></div>`;
-  $("mClose").onclick=()=>$("menu").classList.remove("show");
-  $("mSpeed").oninput=e=>go("speed",+e.target.value);
-  $("menu").querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v;
+}
+function wire(){
+  const m=$("menu");
+  $("mClose").onclick=closePanel;
+  const on=(id,f)=>{const e=$(id);if(e)e.oninput=f};
+  on("mSpeed",e=>go("speed",+e.target.value));
+  on("mSize",e=>{go("look",{size:+e.target.value});const h=e.target.previousElementSibling;if(h)h.textContent=`Size · ${Math.round(e.target.value*100)} %`});
+  on("mPos",e=>go("look",{pos:+e.target.value}));
+  m.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v,L=S.subLook||{};
     if(k==="help"){$("help").classList.add("show");return}
     if(k==="hwSet"){if((+v===1)!==!!S.hw)go("hw");return}
     if(k==="lock"){go("lock",v);return}
+    if(k==="audioDelay"||k==="subDelay"){go(k,+v);return}
+    if(k==="audioDelay0"){go("audioDelay",0,true);return}
+    if(k==="subDelay0"){go("subDelay",0,true);return}
+    if(k==="subLine"){go("subLine",+v);return}
+    if(k==="sound"){go("sound",{[v]:!S[v]});return}
+    if(k==="look"){go("look",{[b.dataset.f]:v});return}
+    if(k==="lookBorder"){go("look",{border:v});return}
+    if(k==="lookFont"){go("look",{font:v});return}
+    if(k==="lookFlag"){go("look",{[v]:v==="shadow"?L.shadow===false:!L[v]});return}
+    if(k==="openSearch"){openPanel("search");go("searchOpen",true);return}
     go(k,v===undefined?undefined:k==="speed"?+v:v)});
 }
+
+/* ---------- Finding subtitles online ---------- */
+let F={list:null,status:"",bad:false,busy:false};
+function searchPanel(){
+  const m=$("menu");
+  if(!S.hasKey){m.innerHTML=`${head("Find subtitles")}<p class="hint" style="font-size:15px">Subtitles are searched on OpenSubtitles.com with a free key of your own. Add it once in the app's Settings → Videos, then search here.</p><div class="row" style="margin-top:12px"><button data-k="back">Back</button></div>`;
+    $("mClose").onclick=closePanel;m.querySelector("[data-k=back]").onclick=()=>openPanel("subs");return}
+  m.innerHTML=`${head("Find subtitles")}<form id="fForm"><div class="frow"><input type="text" id="fQ" value="${esc(F.q??S.q??"")}" placeholder="Film or episode name" aria-label="Name" spellcheck="false"></div>
+  <div class="frow"><input type="text" id="fLang" value="${esc(F.lang??S.subLang??"en")}" placeholder="en" aria-label="Languages" spellcheck="false" title="Language codes, like en or en, fr"><button class="go" id="fGo">Search</button></div></form>
+  <div class="status${F.bad?" bad":""}" id="fStatus">${esc(F.status)}</div><div class="res" id="fRes"></div>
+  <div class="row" style="margin-top:12px"><button data-k="back">Back to subtitles</button></div>`;
+  $("mClose").onclick=closePanel;m.querySelector("[data-k=back]").onclick=()=>openPanel("subs");
+  $("fForm").onsubmit=e=>{e.preventDefault();F.q=$("fQ").value;F.lang=$("fLang").value.trim()||"en";F.list=null;F.status="Searching…";F.bad=false;F.busy=true;searchPanel();go("search",F.q,F.lang)};
+  m.querySelectorAll("input").forEach(i=>i.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();openPanel("subs")}}));
+  results();
+}
+function results(){
+  const r=$("fRes");if(!r||!F.list)return;
+  r.innerHTML=F.list.length?F.list.map((x,i)=>`<button data-i="${i}"${F.busy?" disabled":""}>${esc(x.name)}<small>${[x.match?`<b class="m">Matches this file</b>`:"",esc(x.lang),x.downloads.toLocaleString()+" downloads",x.hi?"SDH":""].filter(Boolean).join(" · ")}</small></button>`).join(""):`<p class="hint">Nothing found. Try a shorter name, or another language.</p>`;
+  r.querySelectorAll("button").forEach(b=>b.onclick=()=>{const x=F.list[+b.dataset.i];F.busy=true;F.status="Downloading…";F.bad=false;$("fStatus").textContent=F.status;$("fStatus").className="status";r.querySelectorAll("button").forEach(y=>y.disabled=true);go("getSub",x.fileId,x.lang)});
+}
+vp.onFound(m=>{
+  F.busy=false;
+  if(m.error){F.status=m.error;F.bad=true}
+  else if(m.list){F.list=m.list;F.status=m.list.length?`${m.list.length} found`:"";F.bad=false}
+  else if(m.got){F.status=`Added ${m.got}`+(m.remaining!=null?` · ${m.remaining} downloads left today`:"");F.bad=false;
+    setTimeout(()=>{if(menuOpen()&&mKind==="search"){go("searchOpen",false);mKind="subs";menu()}},1400)}
+  if(menuOpen()&&mKind==="search"){const st=$("fStatus");if(st){st.textContent=F.status;st.className="status"+(F.bad?" bad":"")}results()}
+});
 
 /* ---------- The seek bar ---------- */
 const bar=$("bar"),tip=$("tip");
@@ -246,7 +372,7 @@ hit.addEventListener("mousedown",e=>{
   if(S.locked==="kids"){kidsTap(e);return}
   if(S.locked){show();return}
   if($("help").classList.contains("show")){$("help").classList.remove("show");return}
-  if(menuOpen()){$("menu").classList.remove("show");return}
+  if(menuOpen()){closePanel();return}
   down={x:e.clientX,y:e.clientY,t0:S.time||0,moved:false,zoomed:(S.zoom||0)>0.01};
 });
 addEventListener("mousemove",e=>{
@@ -272,7 +398,7 @@ addEventListener("mouseup",e=>{
   lastClick=now;
   clickT=setTimeout(()=>{if(document.body.classList.contains("hide"))show();else hideNow()},300);
 });
-hit.addEventListener("contextmenu",e=>{e.preventDefault();if(!S.locked){menu();$("menu").classList.add("show");show()}});
+hit.addEventListener("contextmenu",e=>{e.preventDefault();if(!S.locked&&!(menuOpen()&&mKind==="video"))openPanel("video")});
 addEventListener("wheel",e=>{if(S.locked||e.target.closest("#menu"))return;e.preventDefault();show();
   if(e.ctrlKey)go("zoom",e.deltaY<0?0.1:-0.1);else go("volume",e.deltaY<0?5:-5)},{passive:false});
 
@@ -284,6 +410,12 @@ function kidsTap(e){
   $("kids").classList.add("show");clearTimeout(kidsT);kidsT=setTimeout(()=>{$("kids").classList.remove("show");kids=[]},4000);
   if(c===want){kids.push(c);if(kids.length===4){kids=[];go("lock","")}}else kids=c==="tl"?["tl"]:[];
 }
+/* ---------- Dropping a subtitle file on the video ---------- */
+let dropN=0;
+addEventListener("dragenter",e=>{e.preventDefault();if(++dropN===1&&!S.locked)$("drop").classList.add("show")});
+addEventListener("dragleave",()=>{if(--dropN<=0){dropN=0;$("drop").classList.remove("show")}});
+addEventListener("dragover",e=>e.preventDefault());
+addEventListener("drop",e=>{e.preventDefault();dropN=0;$("drop").classList.remove("show");if(S.locked)return;for(const f of e.dataTransfer.files){const p=vp.pathOf(f);if(p)go("addSubFile",p)}});
 vp.hello();
 </script>
 </body>
