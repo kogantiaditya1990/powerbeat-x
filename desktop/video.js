@@ -1,7 +1,7 @@
 // The video player. mpv draws into a child window that covers the app's window (mpv.js); the controls (video.html)
 // are a transparent window lying over it. Keys reach the player through the app's page, which stays focused.
 // Where each video stopped and the player's settings are kept by videos.js.
-const { BrowserWindow, ipcMain, screen, utilityProcess, powerSaveBlocker, app, dialog } = require("electron");
+const { BrowserWindow, ipcMain, screen, utilityProcess, powerSaveBlocker, app, dialog, shell } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { pathToFileURL } = require("url");
@@ -20,14 +20,27 @@ let st = {}, look = {}, lastSave = 0, eofDone = false, dropGuard = 0, fastOn = f
 const prefs = () => videos.getPrefs();
 
 /* ---------- Windows ---------- */
+const host = () => (pip && !pip.isDestroyed() ? pip : win);
 function fit() {
-  if (!open || !win || win.isDestroyed()) return;
-  if (win.isMinimized()) { ui.hide(); return; }
-  const c = win.getContentBounds(), k = screen.getDisplayMatching(c).scaleFactor;
+  const h = host();
+  if (!open || !h || h.isDestroyed()) return;
+  if (h.isMinimized()) { ui.hide(); minimized(true); return; }
+  minimized(false);
+  // Controls taken back from picture in picture while the app was minimized get their owner when they show again:
+  // owned by a minimized window, Windows left them unpainted.
+  if (uiOrphan && h === win) { uiOrphan = false; ui.setParentWindow(win); }
+  const c = h.getContentBounds(), k = screen.getDisplayMatching(c).scaleFactor;
   surface.place({ x: 0, y: 0, width: Math.round(c.width * k), height: Math.round(c.height * k) });
   ui.setBounds(c);
   if (!ui.isVisible()) ui.showInactive();
   if (st.full !== win.isFullScreen()) send({ full: win.isFullScreen() });
+}
+// Minimized: the video pauses, unless "Keep playing when minimized" is on. It goes on when the window comes back.
+let pausedByMin = false;
+function minimized(on) {
+  if (!player) return;
+  if (on && !pausedByMin && !prefs().bgPlay && !st.pause && !pip) { pausedByMin = true; player.set("pause", "yes"); }
+  else if (!on && pausedByMin) { pausedByMin = false; player.set("pause", "no"); }
 }
 const FOLLOW = ["move", "resize", "maximize", "unmaximize", "restore", "minimize", "enter-full-screen", "leave-full-screen"];
 function makeUi() {
@@ -77,7 +90,7 @@ function makePlayer() {
   made = adapter;
   player = mpv.createPlayer({
     options: {
-      wid: surface.hwnd, vo: "gpu-next", hwdec: p.hw ? "auto-safe" : "no", "keep-open": "yes", idle: "yes", "sub-auto": "fuzzy",
+      wid: surface.hwnd, vo: "gpu-next", hwdec: hwdec(), "keep-open": "yes", idle: "yes", "sub-auto": "fuzzy",
       volume: p.volume, "volume-max": 200, alang: langs(p.audioLang), slang: langs(p.subLang), "sub-codepage": p.subCp || "auto", mute: p.mute ? "yes" : "no", "input-default-bindings": "no", "input-vo-keyboard": "no",
       osc: "no", "osd-level": 0, "load-scripts": "no", config: "no", "cursor-autohide": "no", "audio-client-name": "PowerBeat X",
       "screenshot-directory": app.getPath("pictures"), ...(adapter ? { "d3d11-adapter": adapter } : {}),
@@ -86,12 +99,13 @@ function makePlayer() {
     observe: {
       "time-pos": "DOUBLE", duration: "DOUBLE", pause: "FLAG", "eof-reached": "FLAG", "hwdec-current": "STRING", volume: "DOUBLE", mute: "FLAG",
       speed: "DOUBLE", "video-zoom": "DOUBLE", width: "INT64", height: "INT64", "paused-for-cache": "FLAG", "video-rotate": "INT64",
-      "track-list": "STRING", aid: "STRING", sid: "STRING", "secondary-sid": "STRING", "audio-delay": "DOUBLE", "sub-delay": "DOUBLE", "sub-visibility": "FLAG"
+      "track-list": "STRING", aid: "STRING", sid: "STRING", "secondary-sid": "STRING", "audio-delay": "DOUBLE", "sub-delay": "DOUBLE", "sub-visibility": "FLAG",
+      "chapter-list": "STRING", chapter: "INT64", "ab-loop-a": "STRING", "ab-loop-b": "STRING"
     },
     onProp, onEvent
   });
-  fastOn = false; afNow = null;
-  applySubLook();
+  fastOn = false; afNow = null; vfNow = null;
+  applySubLook(); applyPicture();
   return player;
 }
 function onProp(n, v) {
@@ -113,6 +127,9 @@ function onProp(n, v) {
   else if (n === "audio-delay") send({ adelay: v || 0 });
   else if (n === "sub-delay") send({ sdelay: v || 0 });
   else if (n === "sub-visibility") send({ subVis: v !== false });
+  else if (n === "chapter-list") { let c = []; try { c = JSON.parse(v || "[]"); } catch {} send({ chapters: c.map((x, i) => ({ t: x.time || 0, name: x.title || "Chapter " + (i + 1) })) }); }
+  else if (n === "chapter") send({ chapter: v == null ? -1 : v });
+  else if (n === "ab-loop-a" || n === "ab-loop-b") { const x = Number(v); send({ [n === "ab-loop-a" ? "abA" : "abB"]: v && v !== "no" && isFinite(x) ? x : null }); }
 }
 function onEvent(id, info) {
   if (!open) return;
@@ -164,28 +181,32 @@ function load(fromStart) {
   if (startAt && p.resume === "ask") { resumeAsk = true; }
   player.set("start", startAt && !resumeAsk ? String(startAt) : "none");
   player.set("pause", resumeAsk ? "yes" : "no");
-  player.set("loop-file", p.loop === "one" ? "inf" : "no");
+  player.set("loop-file", p.loop === "one" && !sleepEnd ? "inf" : "no");
   // A new video starts with its own picture: no zoom, pan, turn, mirror or forced shape. The zoom mode stays.
-  for (const [k, val] of [["video-zoom", "0"], ["video-pan-x", "0"], ["video-pan-y", "0"], ["video-rotate", "0"], ["video-aspect-override", "-1"], ["vf", ""], ["speed", "1"], ["audio-delay", "0"], ["sub-delay", "0"], ["secondary-sid", "no"], ["sub-visibility", "yes"]]) player.set(k, val);
+  for (const [k, val] of [["video-zoom", "0"], ["video-pan-x", "0"], ["video-pan-y", "0"], ["video-rotate", "0"], ["video-aspect-override", "-1"], ["vf", ""], ["speed", "1"], ["audio-delay", "0"], ["sub-delay", "0"], ["secondary-sid", "no"], ["sub-visibility", "yes"], ["ab-loop-a", "no"], ["ab-loop-b", "no"], ["vid", "auto"]]) player.set(k, val);
+  st.mirror = false; vfNow = null; applyPicture();
   applyAf();
   setZoom(p.zoom, true);
   st = { ...st, time: 0, dur: v.dur || 0, ended: false, error: "", loaded: false, ready: false, w: 0, h: 0, aspect: "-1", mirror: false };
-  send({ title: v.name.replace(/\.[^.]+$/, ""), path: v.path, pos: idx + 1, count: order.length, resume: startAt ? { at: startAt, ask: resumeAsk } : null, aspect: "-1", mirror: false, preview: null, tracks: [], q: subs.cleanQuery(v.name), ...flags() });
+  send({ title: v.name.replace(/\.[^.]+$/, ""), path: v.path, pos: idx + 1, count: order.length, resume: startAt ? { at: startAt, ask: resumeAsk } : null, aspect: "-1", mirror: false, preview: null, tracks: [], chapters: [], chapter: -1, abA: null, abB: null, audioOnly: false, marks: marksOf(v), q: subs.cleanQuery(v.name), ...flags() });
   // mpv reports a value only when it changes, so the controls are told the starting ones here.
   send({ pause: resumeAsk, speed: 1, zoom: 0, rotate: 0, volume: Math.round(Number(player.get("volume")) || p.volume), mute: player.get("mute") === "yes", hwdec: st.hwdec || "" });
   player.command("loadfile", v.path);
   win.setTitle(v.name + " - PowerBeat X");
+  if (pip && !pip.isDestroyed()) pip.setTitle(v.name);
   toPage("playing", { path: v.path });
   watchDrops(true);
 }
 const flags = () => {
   const p = prefs();
   return { loop: p.loop, shuffle: p.shuffle, zoomMode: p.zoom, hw: p.hw, next: idx < order.length - 1 || p.loop === "all", prev: idx > 0 || st.time > 3,
-    boost: p.boost, eq: p.eq, level: p.level, subLook: p.sub, subCp: p.subCp, hasKey: !!p.osKey, subLang: firstLang(p.subLang) };
+    boost: p.boost, eq: p.eq, level: p.level, subLook: p.sub, subCp: p.subCp, hasKey: !!p.osKey, subLang: firstLang(p.subLang),
+    adjust: p.adjust, deint: p.deint, sharpen: p.sharpen, bgPlay: p.bgPlay, sleepAt, sleepEnd, pip: !!pip };
 };
 function ended() {
   savePos(true);
   const p = prefs();
+  if (sleepEnd) { sleepNow(); send({ ended: true }); return; } // the sleep timer was set to the end of this video
   if (p.loop === "one") return;
   if (p.next && (idx < order.length - 1 || p.loop === "all")) next(1, true);
   else send({ ended: true });
@@ -245,6 +266,9 @@ function close() {
   if (!open) return;
   savePos();
   searchOpen(false);
+  if (pip) pipOff(false);
+  setSleep(0, true);
+  pausedByMin = false;
   open = false;
   clearInterval(dropGuard);
   keepAwake(false);
@@ -288,10 +312,10 @@ const DO = {
   zoomReset: () => { for (const k of ["video-zoom", "video-pan-x", "video-pan-y"]) player.set(k, "0"); note("Zoom 100 %"); },
   pan: (dx, dy) => { for (const [k, d] of [["video-pan-x", dx], ["video-pan-y", dy]]) { const v = clamp((Number(player.get(k)) || 0) + (+d || 0), -2, 2); player.set(k, v.toFixed(4)); } },
   rotate: () => { const r = ((st.rotate || 0) + 90) % 360; player.set("video-rotate", String(r)); note("Turned " + r + "°"); },
-  mirror: () => { const m = !st.mirror; player.set("vf", m ? "hflip" : ""); send({ mirror: m }); note(m ? "Mirrored" : "Not mirrored"); },
+  mirror: () => { const m = !st.mirror; st.mirror = m; applyPicture(); send({ mirror: m }); note(m ? "Mirrored" : "Not mirrored"); },
   loop: (m) => { const order3 = ["off", "all", "one"]; if (!order3.includes(m)) m = order3[(order3.indexOf(prefs().loop) + 1) % 3]; videos.setPrefs({ loop: m }); player.set("loop-file", m === "one" ? "inf" : "no"); send(flags()); note({ off: "Repeat off", all: "Repeat all", one: "Repeat this video" }[m]); },
   shuffle: () => { const on = !prefs().shuffle; videos.setPrefs({ shuffle: on }); const keep = order[idx]; makeOrder(keep); if (!on) idx = keep; send({ ...flags(), pos: idx + 1 }); note(on ? "Shuffle on" : "Shuffle off"); },
-  hw: () => { const on = !prefs().hw; videos.setPrefs({ hw: on }); player.set("hwdec", on ? "auto-safe" : "no"); send({ hw: on }); note(on ? "Hardware decoding" : "Software decoding"); },
+  hw: () => { const on = !prefs().hw; videos.setPrefs({ hw: on }); player.set("hwdec", hwdec()); send({ hw: on }); note(on ? "Hardware decoding" : "Software decoding"); },
   lock: (kind) => send({ locked: kind === "kids" ? "kids" : kind ? "on" : "" }),
   resume: (yes) => { resumeAsk = false; send({ resume: null }); if (yes && startAt) player.command("seek", String(startAt), "absolute"); else if (!yes) player.command("seek", "0", "absolute"); player.set("pause", "no"); },
   startOver: () => { send({ resume: null }); player.command("seek", "0", "absolute"); player.set("pause", "no"); },
@@ -327,6 +351,26 @@ const DO = {
   // Room for the bottom controls: mpv measures subtitle margins on a 720-line-high frame.
   subRoom: (px, h) => { room = { px: +px || 0, h: +h || 0 }; placeSubs(); },
   searchOpen: (on) => searchOpen(on),
+  ab: () => abLoop(),
+  abClear: () => { player.set("ab-loop-a", "no"); player.set("ab-loop-b", "no"); note("Part repeat off"); },
+  sleep: (min) => setSleep(+min || 0),
+  chapter: (d) => { if (!(st.chapters || []).length) return note("No chapters in this video"); player.command("add", "chapter", String(d < 0 ? -1 : 1)); setTimeout(() => { const c = (st.chapters || [])[st.chapter]; if (c) note(c.name); }, 150); },
+  chapterGo: (i) => { const c = (st.chapters || [])[+i]; if (c) { player.command("seek", String(c.t), "absolute+exact"); note(c.name); } },
+  mark: () => addMark(), markGo: (i) => { const m = (st.marks || [])[+i]; if (m) { player.command("seek", String(m.t), "absolute+exact"); note("Bookmark " + fmtT(m.t)); } },
+  markDel: (i) => { const v = cur(), list = marksOf(v).filter((_, j) => j !== +i); videos.setState(v.path, { marks: list }); send({ marks: list }); },
+  frame: (d) => { player.command(+d < 0 ? "frame-back-step" : "frame-step"); note(+d < 0 ? "◂ One frame back" : "One frame on ▸"); },
+  snapshot: () => snap(),
+  snapFolder: () => { const d = snapDir(); fs.mkdirSync(d, { recursive: true }); shell.openPath(d); },
+  adjust: (k, v) => { if (!(k in ADJ)) return; videos.setPrefs({ adjust: { [k]: v } }); player.set(k, String(prefs().adjust[k])); send({ adjust: prefs().adjust }); },
+  adjustReset: () => { videos.setPrefs({ adjust: { ...ADJ } }); for (const k of Object.keys(ADJ)) player.set(k, "0"); send({ adjust: prefs().adjust }); note("Picture reset"); },
+  deint: (m) => { if (!["auto", "yes", "no"].includes(m)) return; videos.setPrefs({ deint: m }); applyPicture(); send(flags()); note({ auto: "Deinterlace: automatic", yes: "Deinterlace: on", no: "Deinterlace: off" }[m]); },
+  sharpen: (m) => { if (!SHARP[m] && m !== "off") return; videos.setPrefs({ sharpen: m }); applyPicture(); send(flags()); note({ off: "Sharpen off", light: "Sharpen: light", strong: "Sharpen: strong" }[m]); },
+  audioOnly: () => { const on = !st.audioOnly; player.set("vid", on ? "no" : "auto"); send({ audioOnly: on }); note(on ? "Sound only" : "Picture back"); },
+  bgPlay: () => { const on = !prefs().bgPlay; videos.setPrefs({ bgPlay: on }); send(flags()); note(on ? "Keeps playing when minimized" : "Pauses when minimized"); },
+  pip: (on) => (on === false || (on === undefined && pip) ? pipOff(true) : pipOn()),
+  pipMove: (dx, dy) => { if (!pip) return; const [x, y] = pip.getPosition(); pip.setPosition(Math.round(x + (+dx || 0)), Math.round(y + (+dy || 0))); },
+  pipSize: (w) => pipSize(+w),
+  key: (k) => { if (k && typeof k === "object") key(k); },
   search: (q, lang) => findSubs(q, lang),
   getSub: (fileId, lang) => getSub(fileId, lang),
   preview: (t) => preview(+t),
@@ -339,9 +383,16 @@ function key(k) {
   if (K === " " || lower === "k" || K === "MediaPlayPause") return DO.toggle();
   if ((K === "ArrowLeft" || K === "ArrowRight") && !k.alt) return seekBy((K === "ArrowLeft" ? -1 : 1) * (ctrl ? 60 : shift ? 3 : 10));
   if (K === "ArrowUp" || K === "ArrowDown") return volume(K === "ArrowUp" ? 5 : -5);
-  if (K === "Escape") return win.isFullScreen() ? full(false) : close();
+  if (K === "Escape") return pip ? pipOff(true) : win.isFullScreen() ? full(false) : close();
   if (K === "Backspace" || (ctrl && lower === "w")) return close();
-  if (lower === "f" || K === "F11" || K === "Enter") return full();
+  if (lower === "f" || K === "F11" || K === "Enter") { if (pip) pipOff(true); return full(); }
+  if (shift && lower === "l") return abLoop();
+  if (shift && (lower === "n" || lower === "p")) return DO.chapter(lower === "n" ? 1 : -1);
+  if (K === "." || lower === "e") return DO.frame(1);
+  if (K === ",") return DO.frame(-1);
+  if (shift && lower === "s") return snap();
+  if (ctrl && lower === "b") return addMark();
+  if (lower === "i") return DO.pip();
   if (lower === "m") return DO.mute();
   if (K === "[" || K === "-") return speedStep(-1);
   if (K === "]" || K === "+") return speedStep(1);
@@ -531,6 +582,127 @@ async function getSub(fileId, lang) {
   } catch (e) { found({ error: e instanceof subs.OsError ? e.message : "The download didn't work: " + e.message }); }
 }
 
+/* ---------- Repeat a part, sleep timer, bookmarks ---------- */
+const fmtT = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = String(s % 60).padStart(2, "0"); return h ? `${h}:${String(m).padStart(2, "0")}:${x}` : `${m}:${x}`; };
+// First press marks A, the second B (the part between repeats), the third ends it. As in VLC.
+function abLoop() {
+  const t = st.time || 0;
+  if (st.abA == null) { player.set("ab-loop-a", String(t)); note("Repeat from " + fmtT(t) + " · press again for the end"); }
+  else if (st.abB == null) {
+    if (t <= st.abA + 0.3) { note("The end must come after " + fmtT(st.abA)); return; }
+    player.set("ab-loop-b", String(t)); note("Repeating " + fmtT(st.abA) + " – " + fmtT(t));
+  } else DO.abClear();
+}
+let sleepT = 0, sleepAt = 0, sleepEnd = false;
+// minutes > 0: pause after that long; -1: at the end of this video; 0: off.
+function setSleep(min, quiet) {
+  clearTimeout(sleepT); sleepAt = 0; sleepEnd = false;
+  if (min === -1) sleepEnd = true;
+  else if (min > 0) { sleepAt = Date.now() + min * 60000; sleepT = setTimeout(sleepNow, min * 60000); }
+  if (player && open) player.set("loop-file", prefs().loop === "one" && !sleepEnd ? "inf" : "no");
+  if (quiet) return;
+  send({ sleepAt, sleepEnd });
+  note(sleepEnd ? "Pauses at the end of this video" : sleepAt ? `Pauses in ${Math.round(min)} min` : "Sleep timer off");
+}
+function sleepNow() {
+  clearTimeout(sleepT); sleepAt = 0; sleepEnd = false;
+  if (player && open) player.set("loop-file", prefs().loop === "one" ? "inf" : "no");
+  send({ sleepAt, sleepEnd });
+  if (open && player) { player.set("pause", "yes"); note("Sleep timer: paused"); }
+}
+const marksOf = (v) => (v && (videos.getState(v.path) || {}).marks) || [];
+function addMark() {
+  const v = cur(), t = Math.round((st.time || 0) * 10) / 10;
+  if (!v) return;
+  const list = marksOf(v).filter((m) => Math.abs(m.t - t) > 1);
+  if (list.length >= 50) return note("Up to 50 bookmarks for a video");
+  list.push({ t }); list.sort((a, b) => a.t - b.t);
+  videos.setState(v.path, { marks: list });
+  send({ marks: list });
+  note("Bookmark at " + fmtT(t));
+}
+
+/* ---------- Snapshots, picture adjustments, deinterlacing, sharpening ---------- */
+const ADJ = { brightness: 0, contrast: 0, saturation: 0, gamma: 0, hue: 0 };
+const SHARP = { light: "unsharp=5:5:0.6:5:5:0", strong: "unsharp=5:5:1.2:5:5:0" };
+const snapDir = () => path.join(app.getPath("pictures"), "PowerBeat X");
+function snap() {
+  const v = cur(); if (!v || !player) return;
+  const dir = snapDir();
+  try { fs.mkdirSync(dir, { recursive: true }); } catch {}
+  const base = `${path.basename(v.path, path.extname(v.path))} ${fmtT(st.time).replace(/:/g, "-")}`.replace(/[<>:"/\\|?*]/g, "_");
+  let f = path.join(dir, base + ".png");
+  for (let n = 2; fs.existsSync(f) && n < 500; n++) f = path.join(dir, `${base} (${n}).png`);
+  const ok = player.command("screenshot-to-file", f, "subtitles") >= 0;
+  note(ok ? "Snapshot saved in Pictures › PowerBeat X" : "The snapshot couldn't be saved");
+  if (ok) send({ lastSnap: f });
+}
+// Filters on the picture need the decoded frames in normal memory, so hardware decoding switches to its copying kind then.
+let vfNow = null;
+const vfWanted = () => [st.mirror ? "hflip" : "", SHARP[prefs().sharpen] ? `lavfi=[${SHARP[prefs().sharpen]}]` : ""].filter(Boolean).join(",");
+const hwdec = () => (!prefs().hw ? "no" : vfWanted() ? "auto-copy-safe" : "auto-safe");
+function applyPicture() {
+  if (!player) return;
+  const p = prefs();
+  for (const k of Object.keys(ADJ)) player.set(k, String(p.adjust[k] || 0));
+  if (player.set("deinterlace", p.deint) < 0 && p.deint === "auto") player.set("deinterlace", "no"); // older mpv: no "auto"
+  const vf = vfWanted();
+  if (vf !== vfNow) {
+    vfNow = vf;
+    player.set("hwdec", hwdec());
+    if (player.set("vf", vf) < 0) { console.warn("video filters not accepted:", vf); vfNow = null; }
+  }
+}
+
+/* ---------- Picture-in-picture: a small window that stays on top ---------- */
+let pip = null, uiOrphan = false;
+function uiBack() { if (win.isMinimized()) { uiOrphan = true; ui.setParentWindow(null); } else { uiOrphan = false; ui.setParentWindow(win); } }
+const PIPFOLLOW = ["move", "resize"];
+function pipAspect() { const r = st.rotate === 90 || st.rotate === 270; const w = st.w || 16, h = st.h || 9; return r ? h / w : w / h; }
+function pipOn() {
+  if (pip || !open || !surface) return;
+  if (win.isFullScreen()) win.setFullScreen(false);
+  const a = screen.getDisplayMatching(win.getBounds()).workArea, ar = Math.min(Math.max(pipAspect(), 0.5), 3);
+  const W = Math.round(ar >= 1 ? 480 : 300), H = Math.round(W / ar);
+  pip = new BrowserWindow({
+    x: a.x + a.width - W - 24, y: a.y + a.height - H - 24, width: W, height: H, frame: false, resizable: false, maximizable: false, minimizable: false,
+    fullscreenable: false, alwaysOnTop: true, show: false, backgroundColor: "#000000", title: cur() ? cur().name : "PowerBeat X", hasShadow: true,
+    icon: path.join(__dirname, "..", "icons", "icon.ico"), webPreferences: { contextIsolation: true, sandbox: true }
+  });
+  pip.setAlwaysOnTop(true, "floating");
+  pip.loadURL("data:text/html,<body style='margin:0;background:%23000'></body>");
+  ui.hide();
+  surface.moveTo(pip);
+  ui.setParentWindow(pip);
+  ui.setFocusable(true);
+  for (const e of PIPFOLLOW) pip.on(e, fit);
+  pip.on("closed", () => { if (pip) { pip = null; if (open) { ui.hide(); surface.moveTo(win); uiBack(); ui.setFocusable(searching); send({ pip: false }); fit(); } } });
+  pip.showInactive();
+  win.minimize();
+  send({ pip: true });
+  fit();
+  ui.focus(); // keys go to the small window's controls now
+  note("Picture in picture");
+}
+function pipOff(showApp) {
+  if (!pip) return;
+  const p = pip; pip = null;
+  ui.hide();
+  surface.moveTo(win);
+  uiBack();
+  ui.setFocusable(searching);
+  send({ pip: false });
+  if (!p.isDestroyed()) p.destroy();
+  if (showApp) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+  fit();
+}
+function pipSize(w) {
+  if (!pip || !(w > 0)) return;
+  const b = pip.getBounds(), a = screen.getDisplayMatching(b).workArea, ar = Math.min(Math.max(pipAspect(), 0.5), 3);
+  const W = Math.round(Math.min(Math.max(w, 220), a.width * 0.8)), H = Math.round(W / ar);
+  pip.setBounds({ x: b.x, y: b.y, width: W, height: H });
+}
+
 /* ---------- Pictures over the seek bar ---------- */
 let pv = null, pvBusy = false, pvWant = null, pvN = 0;
 function preview(t) {
@@ -577,6 +749,8 @@ function register(opts) {
   ipcMain.on("video-prepare", async () => { try { if (!mpv.available() || !win || open) return; await gpusIfNeeded(); await makeUi(); makePlayer(); } catch (e) { console.warn("video-prepare:", e.message); } });
   win.on("closed", () => {
     if (open) savePos();
+    if (pip && !pip.isDestroyed()) pip.destroy();
+    pip = null; clearTimeout(sleepT);
     open = false; keepAwake(false); clearInterval(dropGuard);
     if (pv) pv.kill();
     if (player) player.destroy();
@@ -597,6 +771,6 @@ function register(opts) {
 function snapshot(file, how = "subtitles") { if (!open || !player) return false; return player.command("screenshot-to-file", file, how) >= 0; }
 
 // For the app's tests: read an mpv value, run an mpv command.
-const probe = { get: (n) => (player ? player.get(n) : null), cmd: (...a) => (player ? player.command(...a) : -1), focusable: () => !!(ui && !ui.isDestroyed() && ui.isFocusable()) };
+const probe = { get: (n) => (player ? player.get(n) : null), cmd: (...a) => (player ? player.command(...a) : -1), set: (n, v) => (player ? player.set(n, v) : -1), pip: () => pip, focusable: () => !!(ui && !ui.isDestroyed() && ui.isFocusable()) };
 
 module.exports = { register, isOpen: () => open, close, key, snapshot, probe };

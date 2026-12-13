@@ -40,7 +40,8 @@ function load() {
       moveWindow: user.func("int __stdcall MoveWindow(uintptr_t hwnd, int x, int y, int w, int h, int repaint)"),
       showWindow: user.func("int __stdcall ShowWindow(uintptr_t hwnd, int cmd)"),
       destroyWindow: user.func("int __stdcall DestroyWindow(uintptr_t hwnd)"),
-      setWindowPos: user.func("int __stdcall SetWindowPos(uintptr_t hwnd, uintptr_t after, int x, int y, int w, int h, uint32 flags)")
+      setWindowPos: user.func("int __stdcall SetWindowPos(uintptr_t hwnd, uintptr_t after, int x, int y, int w, int h, uint32 flags)"),
+      setParent: user.func("uintptr_t __stdcall SetParent(uintptr_t child, uintptr_t parent)")
     };
   } catch (e) { console.warn("Videos can't be played:", e.message); api = null; }
   return api;
@@ -62,6 +63,8 @@ function createSurface(win) {
     hwnd: String(hwnd),
     place(r) { w.setWindowPos(hwnd, HWND_TOP, r.x, r.y, Math.max(1, r.width), Math.max(1, r.height), SWP_SHOWWINDOW | SWP_NOACTIVATE); },
     hide() { w.setWindowPos(hwnd, 0, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOACTIVATE | 0x1 | 0x2); },
+    // Moves the picture into another window (picture-in-picture and back). mpv keeps drawing into the same child window.
+    moveTo(other) { return !!w.setParent(hwnd, hwndOf(other)); },
     destroy() { w.destroyWindow(hwnd); }
   };
 }

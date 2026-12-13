@@ -22,8 +22,12 @@ const PREFS = {
   boost: false, eq: true, level: false,
   // Preferred languages ("en, fr"), the subtitle look and the text encoding of subtitle files.
   subLang: "", audioLang: "", sub: null, subCp: "auto",
-  osKey: "" // the OpenSubtitles key, encrypted (subs.js); never handed to a page
+  osKey: "", // the OpenSubtitles key, encrypted (subs.js); never handed to a page
+  // Picture: brightness and the rest (-100 … 100), deinterlacing (auto, yes, no), sharpening (off, light, strong).
+  adjust: null, deint: "auto", sharpen: "off",
+  bgPlay: false // keep playing when the window is minimized
 };
+const ADJUST = { brightness: 0, contrast: 0, saturation: 0, gamma: 0, hue: 0 };
 const SUB_LOOK = { size: 1, color: "#ffffff", border: "thin", box: false, shadow: true, bold: false, pos: 100, font: "", force: false };
 const file = (name) => path.join(app.getPath("userData"), name);
 const thumbs = () => file("thumbs");
@@ -146,7 +150,7 @@ function setState(p, patch) {
   if (keys.length > 2000) for (const k of keys.sort((a, b) => (db.state[a].last || 0) - (db.state[b].last || 0)).slice(0, keys.length - 2000)) delete db.state[k];
   changed();
 }
-const getPrefs = () => { const p = { ...load().prefs }; p.sub = { ...SUB_LOOK, ...(p.sub || {}) }; return p; };
+const getPrefs = () => { const p = { ...load().prefs }; p.sub = { ...SUB_LOOK, ...(p.sub || {}) }; p.adjust = { ...ADJUST, ...(p.adjust || {}) }; return p; };
 // What pages may see: everything but the key itself.
 const pagePrefs = () => { const p = getPrefs(); p.hasKey = !!p.osKey; delete p.osKey; return p; };
 function setPrefs(patch) {
@@ -154,6 +158,7 @@ function setPrefs(patch) {
   for (const k of Object.keys(patch || {})) {
     if (!(k in PREFS)) continue;
     if (k === "sub") { const cur = { ...SUB_LOOK, ...(db.prefs.sub || {}) }; for (const j of Object.keys(patch.sub || {})) if (j in SUB_LOOK) cur[j] = patch.sub[j]; db.prefs.sub = cur; }
+    else if (k === "adjust") { const cur = { ...ADJUST, ...(db.prefs.adjust || {}) }; for (const j of Object.keys(patch.adjust || {})) if (j in ADJUST) cur[j] = Math.max(-100, Math.min(100, Math.round(+patch.adjust[j] || 0))); db.prefs.adjust = cur; }
     else db.prefs[k] = patch[k];
   }
   save(); return getPrefs();
