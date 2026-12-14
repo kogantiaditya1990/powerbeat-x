@@ -1,6 +1,6 @@
 # Video player for PowerBeat X: plan for review
 
-Status: draft, nothing built yet. Written 2026-12-13.
+Status: complete. All seven phases are built and committed (phase 7 on 2026-12-14); DVD menus were skipped to keep the LGPL build. Written 2026-12-13.
 
 ## Decisions (2026-12-13)
 
