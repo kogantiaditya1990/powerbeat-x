@@ -18,4 +18,6 @@ eight themes, including Liquid Glass, with accent colors, adjustable background 
 
 The desktop app remembers your library, the queue and the place in the song. At startup it shows them right away, then checks your folders for new, changed and deleted songs.
 
+To leave some subfolders out of a music folder (ringtones, call recordings and so on), untick them when you add it, or later with **Subfolders…** in Settings, Library. **Skip folders named** leaves out every folder with those names.
+
 Tested from Claude desktop app

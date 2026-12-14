@@ -648,6 +648,8 @@ body.compact #selbar .chip{padding:0 13px;font-size:calc(14px*var(--ts));height:
 <div id="dropHint" class="drop-hint hidden">Drop music to add it</div>
 
 <script src="vendor/jsmediatags.min.js"></script>
+<script src="desktop/exclude.js"></script>
+<script src="desktop/folder-ui.js"></script>
 <script>
 "use strict";
 /* ---------- Icons ---------- */
@@ -1108,9 +1110,10 @@ async function ingest(items,root=null,again=false){
   let added=0,bad=0,i=0,shown=performance.now(),gap=2000;
   // Show progress every 2 s (less often if the page is slow to draw), only on pages that list the library, and never under an active selection.
   const progress=()=>{const n=performance.now();if(n-shown<gap)return;if((S.route.page==="library"||S.route.page==="cat")&&!S.sel)render();shown=performance.now();gap=Math.max(2000,(shown-n)*40)};
-  const work=async()=>{while(i<audio.length&&!stopped()){const t=await addTrack(audio[i++],root);if(t&&!stopped()){added++;if(t.unreadable)bad++;progress()}}};
+  const work=async()=>{while(i<audio.length&&!stopped()){const it=audio[i++];if(root!==null&&leftOut(root,itemPath(it)))continue;const t=await addTrack(it,root);if(t&&!stopped()){added++;if(t.unreadable)bad++;progress()}}};
   await Promise.all([work(),work(),work(),work()]);
   if(stopped())return;
+  if(root!==null)added-=hideExcluded(root); // unticked while its songs were being read
   render();toast(!added?(plText?`Added ${plText}`:"Already in your library"):`Added ${added} track${added===1?"":"s"}${plText?" and "+plText:""}`+(bad?` (${bad} couldn't be opened)`:""));fillDurations();
   if(lrc.length)loadLyrics(S.queue[S.qi]);return added;
 }
@@ -1149,8 +1152,16 @@ async function fillDurations(){
 }
 const fromFileList=(list)=>[...list].map(f=>({name:f.name,path:f.webkitRelativePath||f.name,file:f}));
 async function addFiles(){if(desktop){const items=await desktop.pickFiles();if(items)ingest(items)}else $("fileIn").click()}
-async function addFolder(){if(desktop){const r=await desktop.pickFolder();if(r){const f=store.get("folders",[]);if(!f.includes(r.folder)){f.push(r.folder);store.set("folders",f)}toast("Looking for music…");await loadFolder(r.folder)}}else $("dirIn").click()}
-async function loadFolder(dir){const gen=folderGen,r=await desktop.scanFolder(dir);if(gen===folderGen)await ingest(r.items,dir)}
+async function addFolder(){
+  if(!desktop){$("dirIn").click();return}
+  const r=await desktop.pickFolder();if(!r)return;
+  const had=savedFolder(r.folder),dir=had||r.folder; // added again: the same folder, however it is written
+  const paths=await folderTree(dir,{title:had?"Folders in your library":"Choose what to add",ok:had?"Save":"Add folder",skipIfEmpty:true});if(!paths)return;
+  if(had)await applyExcluded(dir,paths);else{const f=store.get("folders",[]);f.push(dir);store.set("folders",f);setExcluded(dir,paths)}
+  toast("Looking for music…");await loadFolder(dir);
+  if(S.route.page==="settings")render();
+}
+async function loadFolder(dir){const gen=folderGen,r=await desktop.scanFolder(dir,folderRules(dir));if(gen===folderGen)await ingest(r.items,dir)}
 // Compares the saved folders with the library: adds new songs, reads changed ones again and takes out deleted ones.
 let scanning=false;
 async function rescan(asked=false){
@@ -1159,7 +1170,8 @@ async function rescan(asked=false){
   try{
     if(asked)toast("Checking your music folders…");
     for(const f of store.get("folders",[])){
-      const r=await desktop.scanFolder(f);if(gen!==folderGen)return;
+      hideExcluded(f);const rules=folderRules(f),asScanned=JSON.stringify(rules);
+      const r=await desktop.scanFolder(f,rules);if(gen!==folderGen)return;
       if(!r.ok){off.push(f);continue} // drive not connected: its songs stay in the library
       const mine=new Map(S.tracks.filter(t=>t.root===f).map(t=>[t.key,t])),seen=new Set(),fresh=[],redo=[];
       for(const it of r.items){
@@ -1167,7 +1179,8 @@ async function rescan(asked=false){
         const k=itemKey(it),t=mine.get(k);seen.add(k);
         if(!trackKeys.has(k))fresh.push(it);else if(t&&!t.pending&&(t.mtime!==it.mtime||t.size!==it.size||t.unreadable))redo.push([t,it]);
       }
-      if(r.complete){const gone=[...mine.values()].filter(t=>!t.pending&&!seen.has(t.key));if(gone.length){removeTracks(gone);removed+=gone.length;render()}}
+      if(r.complete&&JSON.stringify(folderRules(f))===asScanned){const gone=[...mine.values()].filter(t=>!t.pending&&!seen.has(t.key));if(gone.length){removeTracks(gone);removed+=gone.length;render()}}
+      await pruneExcluded(f);if(gen!==folderGen)return;
       const bad=redo.filter(([t])=>t.unreadable).length;
       const work=async()=>{while(redo.length&&gen===folderGen){const [t,it]=redo.pop();await refreshTrack(t,it)}};
       if(redo.length){changed+=redo.length-bad;await Promise.all([work(),work(),work(),work()]);if(gen!==folderGen)return;render()}
@@ -1196,7 +1209,7 @@ function removeTracks(list){
 }
 // Stops loading from saved folders and takes their songs out of the library. Files on disk, playlists and play counts are kept.
 function forgetFolders(){
-  folderGen++;store.set("folders",[]);
+  folderGen++;store.set("folders",[]);store.set("excluded",{});
   const gone=S.tracks.filter(t=>t.root!==null);if(gone.length)removeTracks(gone);
   render();toast(gone.length?`Folders forgotten, ${gone.length} song${gone.length===1?"":"s"} removed from the library`:"Folders forgotten");
 }
@@ -1808,7 +1821,7 @@ function renderEq(AP){
 /* ---------- Export and import ---------- */
 // The file holds the saved values below and, on the desktop, also the library, the queue and the covers that were picked (desktop/backup.js).
 const isList=v=>Array.isArray(v),isObj=v=>!!v&&typeof v==="object"&&!isList(v);
-const BACKUP={settings:isObj,stats:isObj,playlists:isList,folders:isList,playlistFiles:isList,coverTried:isList,
+const BACKUP={settings:isObj,stats:isObj,playlists:isList,folders:isList,excluded:isObj,skipNames:isList,playlistFiles:isList,coverTried:isList,
   sort:v=>has(SORTS,v),repeat:v=>["off","all","one"].includes(v),eqTab:v=>["eq","peq","tone","reverb"].includes(v),shuffle:v=>typeof v==="boolean"};
 function backupNow(){
   notePlace(deck());const s={};for(const k in BACKUP)s[k]=store.get(k);
@@ -2228,7 +2241,7 @@ function settingsBody(sub){
   if(sub==="viz")body=`<div class="setrow"><div>Visualizer style<small>Shown under the album art in the player.</small></div><select id="vizMode"><option value="bars">Spectrum bars</option><option value="wave">Waveform</option><option value="off">Off</option></select></div>
     <div class="setrow"><div>Spectrum behind the equalizer<small>Shows the sound live behind the sliders, each slider over its own frequencies.</small></div>${pick("eqViz",[["true","On"],["false","Off"]],String(s.eqViz))}</div>`;
   if(sub==="library")body=`<div class="setrow"><div>${S.tracks.length} tracks loaded<small>${desktop?"Your library opens right away. Your folders are then checked for new, changed and deleted songs.":"In the browser, files stay loaded until you close the tab. Playlists, play counts, EQ and settings are remembered."}</small></div><div class="pills"><button class="btn" id="sAdd">Add files</button><button class="btn" id="sDir">Add folder</button></div></div>
-    ${desktop?`<div class="setrow"><div>Music folders<small>${esc(store.get("folders",[]).join(" · ")||"None yet")}</small></div><div class="pills"><button class="btn" id="sRescan">Rescan</button><button class="btn" id="sForget">Forget folders</button></div></div>`:""}
+    ${desktop?`<div class="setrow"><div>Music folders<small>${store.get("folders",[]).length?"Songs in these folders are in your library. Choose Subfolders to leave some out.":"None yet"}</small></div><div class="pills"><button class="btn" id="sRescan">Rescan</button><button class="btn" id="sForget">Forget folders</button></div></div>${folderSettingsRows()}`:""}
     ${desktop?`<div class="setrow"><div>Missing covers<small id="findInfo">${esc(findText())}</small></div><button class="btn" id="sCovers">${FIND.on?"Stop":"Find covers"}</button></div>`:""}
     <div class="setrow"><div>Default sort for song lists<small>Also available from the ⋮ menu on each list.</small></div><select id="sortSel">${Object.entries(SORTS).map(([k,[n]])=>`<option value="${k}"${S.sort===k?" selected":""}>${n}</option>`).join("")}</select></div>
     <div class="setrow"><div>Play history<small>Clears Recently Played and Most Played.</small></div><button class="btn" id="sClearStats">Clear history</button></div>`;
@@ -2271,7 +2284,7 @@ function settingsBody(sub){
   return body;
 }
 // Other words people may search for, by the name of the setting.
-const SET_WORDS={"Theme":"dark mode light skin design colour classic glass black daylight neon hifi","Follow Windows":"automatic system dark mode light theme","Accent color":"colour highlight","Background":"art blur black wallpaper","Background look":"blur brightness saturation colour strength intensity dim","Text size":"font bigger larger smaller zoom","Volume leveling":"loudness normalize replay gain replaygain quiet loud","Play through":"output device speaker headphones bluetooth sound card audio","Pause when headphones disconnect":"unplug bluetooth headset","Continue long tracks":"resume audiobook podcast mix position remember","Skip short songs":"ringtone length duration","Crossfade":"gapless blend fade transition","Sleep timer":"stop night bedtime","Visualizer style":"spectrum waveform bars","Spectrum behind the equalizer":"visualizer eq bars","Music folders":"directory scan library","Missing covers":"album art artwork picture download","Top bar":"winamp windowshade thin dock toolbar strip screen","Other windows":"top bar always on top autohide reserve space","Connect Last.fm":"lastfm scrobble scrobbling history","Play history":"most played recently played counts reset","Keyboard shortcuts":"keys hotkeys","Export everything":"export settings backup copy save file","Import":"import settings restore backup file","Hide at the screen edge":"auto-hide dock side collapse","Hide after":"auto-hide delay"};
+const SET_WORDS={"Theme":"dark mode light skin design colour classic glass black daylight neon hifi","Follow Windows":"automatic system dark mode light theme","Accent color":"colour highlight","Background":"art blur black wallpaper","Background look":"blur brightness saturation colour strength intensity dim","Text size":"font bigger larger smaller zoom","Volume leveling":"loudness normalize replay gain replaygain quiet loud","Play through":"output device speaker headphones bluetooth sound card audio","Pause when headphones disconnect":"unplug bluetooth headset","Continue long tracks":"resume audiobook podcast mix position remember","Skip short songs":"ringtone length duration","Crossfade":"gapless blend fade transition","Sleep timer":"stop night bedtime","Visualizer style":"spectrum waveform bars","Spectrum behind the equalizer":"visualizer eq bars","Music folders":"directory scan library","Skip folders named":"exclude ignore hide subfolder ringtones recordings whatsapp directory","Missing covers":"album art artwork picture download","Top bar":"winamp windowshade thin dock toolbar strip screen","Other windows":"top bar always on top autohide reserve space","Connect Last.fm":"lastfm scrobble scrobbling history","Play history":"most played recently played counts reset","Keyboard shortcuts":"keys hotkeys","Export everything":"export settings backup copy save file","Import":"import settings restore backup file","Hide at the screen edge":"auto-hide dock side collapse","Hide after":"auto-hide delay"};
 const EQ_ITEMS=[["Equalizer","Ten bands, preamp and presets","eq","eq bands bass treble sound preset"],["Bass and treble","Tone knobs below the equalizer","eq","tone"],["Parametric equalizer","Free filters, and corrections for your headphones","peq","autoeq headphones correction peq filter eq"],["Limiter","Keeps boosted sound from distorting","eq","limit clip"],["Tempo","Play faster or slower","tone","speed pitch"],["Balance, stereo and mono","Left, right and stereo width","tone","pan expand volume knob"],["Reverb","Room and hall effects","reverb","echo hall room"]];
 function settingsIndex(){
   const out=[],box=document.createElement("template");
@@ -2356,6 +2369,7 @@ function renderSettings(P,sub){
   if($("vizMode")){$("vizMode").value=s.vizMode;$("vizMode").onchange=e=>{s.vizMode=e.target.value;saveSettings();updateModes()}}
   on("sAdd","onclick",addFiles);on("sDir","onclick",addFolder);on("sRescan","onclick",()=>rescan(true));
   on("sForget","onclick",forgetFolders);
+  bindFolderSettings(P);
   on("sortSel","onchange",e=>{S.sort=e.target.value;store.set("sort",S.sort)});
   on("sClearStats","onclick",()=>{for(const k in S.stats){delete S.stats[k].plays;delete S.stats[k].last;S.stats[k].plays=0}saveStats();toast("Play history cleared")});
   on("sExport","onclick",exportAll);on("sImport","onclick",importAll);
