@@ -81,12 +81,48 @@ process.on("SIGINT", () => {
   process.exit(130);
 });
 
+// After publishing, the release must hold all three files the updater needs. electron-builder can lose an upload
+// (two uploads racing to create a new release) and still look finished, so GitHub itself is asked.
+async function checkRelease() {
+  const { owner, repo } = pkg.build.publish[0];
+  const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+  const res = await fetch(`https://api.github.com/repos/${owner}/${repo}/releases/tags/v${pkg.version}`, {
+    headers: { Accept: "application/vnd.github+json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }
+  });
+  if (!res.ok) throw new Error(`GitHub has no release v${pkg.version} in ${repo} (HTTP ${res.status}).`);
+  const release = await res.json();
+  const exe = `PowerBeat-X-Setup-${pkg.version}.exe`;
+  const assets = new Map(release.assets.map((a) => [a.name, a.size]));
+  const missing = [exe, `${exe}.blockmap`, "latest.yml"].filter((n) => !assets.has(n));
+  if (missing.length) throw new Error(`Release v${pkg.version} is missing ${missing.join(", ")}.`);
+  const size = fs.statSync(path.join(ROOT, "dist", exe)).size;
+  if (assets.get(exe) !== size) throw new Error(`The uploaded ${exe} is ${assets.get(exe)} bytes, but the one built is ${size}.`);
+  if (release.draft) throw new Error(`Release v${pkg.version} is still a draft.`);
+  console.log(`Release v${pkg.version} has the installer, its blockmap and latest.yml.`);
+}
+
+// A failed upload can leave electron-builder's promise unsettled: Node then runs out of work and exits with 0, as
+// if all went well. So unless the build got to the end, the script exits with 1 (and puts the files back).
+let finished = false;
+process.on("exit", () => {
+  if (finished) return;
+  unscramble();
+  console.error("The build stopped before it finished.");
+  process.exitCode = 1;
+});
+
 console.log(`Building the ${edition} edition ${pkg.version}…`);
 if (edition === "paid") scramble();
 build({ projectDir: ROOT, targets: Platform.WINDOWS.createTarget(), config: configFile, publish: publish ? "always" : "never" })
-  .then((files) => console.log(files.filter((f) => f.endsWith(".exe")).join("\n")))
+  .then(async (files) => {
+    console.log(files.filter((f) => f.endsWith(".exe")).join("\n"));
+    if (publish) await checkRelease();
+  })
   .catch((err) => {
     console.error(err);
     process.exitCode = 1;
   })
-  .finally(unscramble);
+  .finally(() => {
+    unscramble();
+    finished = true;
+  });
