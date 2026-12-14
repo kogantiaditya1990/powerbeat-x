@@ -344,6 +344,7 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;border-radiu
 .stepper button[disabled]{opacity:.3}
 
 /* Settings */
+.pccode{font:600 calc(17px*var(--ts)) ui-monospace,Consolas,monospace;letter-spacing:.08em;align-self:center;padding:0 8px}
 .slist{background:var(--card);border-radius:24px;padding:6px}
 .sitem{display:flex;align-items:center;gap:22px;padding:14px 16px;border-radius:18px;width:100%;text-align:left;cursor:pointer}
 .sitem:hover{background:rgb(var(--fg)/6%)}
@@ -648,6 +649,7 @@ body.compact #selbar .chip{padding:0 13px;font-size:calc(14px*var(--ts));height:
 <div id="dropHint" class="drop-hint hidden">Drop music to add it</div>
 
 <script src="vendor/jsmediatags.min.js"></script>
+<script src="desktop/guard.js"></script>
 <script>
 "use strict";
 /* ---------- Icons ---------- */
@@ -728,6 +730,11 @@ function initials(s){return (String(s||"?").trim()[0]||"?").toUpperCase()}
 function setArt(el,t,key){if(t&&t.art){el.style.background=`center/cover url("${t.art}")`;el.textContent=""}else{el.style.background=fallbackBg(key||t?.album||t?.title||"♪");el.textContent=t?initials(key||t.title):"♪"}}
 function toast(msg){const t=$("toast");t.textContent=msg;t.classList.remove("hidden");t.style.opacity=1;clearTimeout(toast.tm);toast.tm=setTimeout(()=>{t.style.opacity=0;setTimeout(()=>t.classList.add("hidden"),300)},2200)}
 const desktop=window.pulseDesktop||null; // provided by the Windows (Electron) shell
+// Licensing, paid edition only (desktop/license.js). LIC.s: the status from the main process. LIC.locked: the free trial
+// is over without a licence (checked again here with desktop/guard.js), so the extras stop: the Audio screen's effects,
+// videos, Last.fm, the top bar and auto-hide. Music, playlists, lyrics, themes and the visualizer keep working.
+const PAID=desktop?.edition==="paid",LIC={s:null,locked:false,asked:null};
+const proLocked=()=>LIC.locked;
 
 /* ---------- State ---------- */
 const DEFAULTS={v:2,accent:"#35e35f",crossfade:0,volume:80,eqOn:true,toneOn:true,limitOn:false,preset:"Flat",userPresets:{},gains:Array(10).fill(0),preamp:0,bass:50,treble:50,balance:0,expand:0,mono:false,tempoOn:false,tempo:1,
@@ -809,7 +816,7 @@ function makeIR(size,fade){
 // The equalizer and tone settings, for video sound (the player uses them if its "Sound effects" choice is on).
 const vSound=()=>{const s=S.settings;return {eqOn:!!s.eqOn,gains:s.gains.slice(),preamp:s.preamp,toneOn:!!s.toneOn,bass:s.bass,treble:s.treble}};
 function applyDsp(){
-  const s=S.settings;
+  const s=proLocked()?{...S.settings,eqOn:false,toneOn:false,peqOn:false,reverbOn:false,mono:false,expand:0,balance:0,tempoOn:false}:S.settings; // effects off without a licence
   if(desktop&&S.vpOpen)desktop.videoSound(vSound());
   for(const d of A.decks){d.el.defaultPlaybackRate=d.el.playbackRate=s.tempoOn?s.tempo:1;d.el.preservesPitch=true}
   if(!A.ctx)return;const t=A.ctx.currentTime,set=(p,v)=>p.setTargetAtTime(v,t,.02);
@@ -1484,7 +1491,7 @@ if(desktop)desktop.onOpenFiles(o=>openFiles(o).catch(e=>console.warn(e)));
 function render(){
   const r=S.route,P=$("page");
   document.body.dataset.page=r.page;document.body.dataset.side=S.side;document.body.classList.toggle("noqueue",!S.queue.length);
-  if(S.side==="video"&&r.page!=="settings"){document.body.dataset.page="videos";return renderVideos(P)}
+  if(S.side==="video"&&r.page!=="settings"){document.body.dataset.page="videos";return proLocked()?renderLocked(P,"Videos","The video player"):renderVideos(P)}
   document.querySelectorAll("[data-nav]").forEach(b=>b.setAttribute("aria-current",b.dataset.nav===navTab()));
   renderSelbar();
   if(r.page==="library")return renderLibrary(P);
@@ -1774,6 +1781,7 @@ function bindSlider(el,get,set){
 /* ---------- Audio screen (EQ / Tone / Reverb) ---------- */
 function statusText(){const s=S.settings,p=[];p.push(s.eqOn?"EQ 10":"EQ OFF");if(s.peqOn)p.push("PEQ");if(s.toneOn)p.push("TON");if(s.limitOn)p.push("LMT");if(s.reverbOn)p.push("RVB");if(s.mono)p.push("MONO");else if(s.expand>0)p.push("WIDE");if(s.tempoOn&&s.tempo!==1)p.push(s.tempo.toFixed(2)+"x");return p.join(" ")}
 function renderAudio(P,tab){
+  if(proLocked())return renderLocked(P,"Audio effects","The equalizer, tone, stereo and reverb",true);
   store.set("eqTab",tab);
   P.innerHTML=`<div class="wrap" style="max-width:1100px"><div class="tabs" role="tablist">${[["eq","tabEq","Equalizer"],["peq","tabPeq","Parametric equalizer"],["tone","tabKnob","Tone and stereo"],["reverb","tabRev","Reverb"]].map(([k,ic,l])=>`<button role="tab" aria-selected="${tab===k}" aria-label="${l}" data-tab="${k}">${icon(ic)}</button>`).join("")}</div><div id="ap"></div></div>`;
   P.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{S.route={page:"eq",tab:b.dataset.tab};render()});
@@ -2003,7 +2011,7 @@ function showFind(){const x=$("findInfo");if(x){x.textContent=findText();$("sCov
 let FM={user:null,key:"",waiting:0,ended:false},fmStep=0;
 const fmTrack=t=>({artist:t.artist,track:t.title,album:known(t.album)?t.album:"",albumArtist:known(t.albumArtist)?t.albumArtist:"",duration:t.duration||0});
 const fmOk=t=>FM.user&&t&&known(t.artist)&&!(t.duration>0&&t.duration<=30); // Last.fm wants an artist and more than 30 seconds
-function fmSay(what,t,at){if(fmOk(t))desktop.lastfm(what,fmTrack(t),at).then(()=>what==="play"&&desktop.lastfm("state")).then(r=>{if(r?.ok){const was=FM.user;FM=r.ok;if(was&&FM.ended)toast("Last.fm is no longer connected. Connect it again in Settings")}}).catch(()=>{})}
+function fmSay(what,t,at){if(fmOk(t)&&!proLocked())desktop.lastfm(what,fmTrack(t),at).then(()=>what==="play"&&desktop.lastfm("state")).then(r=>{if(r?.ok){const was=FM.user;FM=r.ok;if(was&&FM.ended)toast("Last.fm is no longer connected. Connect it again in Settings")}}).catch(()=>{})}
 if(desktop)desktop.lastfm("state").then(r=>{if(r?.ok){FM=r.ok;if(S.route.page==="settings"&&S.route.sub==="lastfm")render()}});
 function syncEqDim(){const s=S.settings;document.querySelectorAll(".vs").forEach(v=>v.classList.toggle("off",!s.eqOn));const tr=$("toneRow");if(tr)tr.classList.toggle("dimmed",!s.toneOn);const st=$("status");if(st)st.textContent=statusText()}
 let dspSaveT=0;
@@ -2183,7 +2191,7 @@ function openPicker(kind,target){
 }
 
 /* ---------- Settings ---------- */
-const SETS=[["look","Look and Feel","Themes, text size, accent color, background","palette","#6f5fd6"],["audio","Audio","Volume leveling, speakers, crossfade, sleep timer","vol","#c0506a"],["viz","Visualization","Spectrum bars, waveform, off","viz","#8f5fd0"],["library","Library","Add music, music folders, rescan, clear","folder","#3f78d0"],...(desktop?[["lastfm","Last.fm","Keep track of what you play on Last.fm","history","#b3261e"]]:[]),["misc","Misc","Keyboard shortcuts, export and import settings","keyboard","#2f8ca8"],...(desktop?[["edge","Auto-hide","Hide at the screen edge, show on hover","edgeR","#4f8f5a"]]:[]),...(desktop?[["bar","Top bar","A thin player at the top of the screen","bar","#a0662f"],["videos","Videos","Video folders, hidden folders, NEW tag","video","#c4475c"],["files","Opening files","Songs and videos from Explorer, default apps","folder","#7a5cc4"]]:[]),["about","About","Version and credits","info","#6b6b70"]];
+const SETS=[...(PAID?[["licence","Licence","Free trial, licence key, updates","check","#c99a2e"]]:[]),["look","Look and Feel","Themes, text size, accent color, background","palette","#6f5fd6"],["audio","Audio","Volume leveling, speakers, crossfade, sleep timer","vol","#c0506a"],["viz","Visualization","Spectrum bars, waveform, off","viz","#8f5fd0"],["library","Library","Add music, music folders, rescan, clear","folder","#3f78d0"],...(desktop?[["lastfm","Last.fm","Keep track of what you play on Last.fm","history","#b3261e"]]:[]),["misc","Misc","Keyboard shortcuts, export and import settings","keyboard","#2f8ca8"],...(desktop?[["edge","Auto-hide","Hide at the screen edge, show on hover","edgeR","#4f8f5a"]]:[]),...(desktop?[["bar","Top bar","A thin player at the top of the screen","bar","#a0662f"],["videos","Videos","Video folders, hidden folders, NEW tag","video","#c4475c"],["files","Opening files","Songs and videos from Explorer, default apps","folder","#7a5cc4"]]:[]),["about","About","Version and credits","info","#6b6b70"]];
 const ACCENTS=[["Green","#35e35f"],["Lime","#c6f21e"],["Cyan","#2fd4ff"],["Blue","#4d8dff"],["Violet","#a78bff"],["Pink","#ff4fa3"],["Red","#ff453a"],["Amber","#ff9f1c"],["White","#f2f2f2"]];
 // accent: the theme's own accent color, used until the user picks another one for it. art: shows blurred album art.
 const THEMES=[
@@ -2267,9 +2275,52 @@ function settingsBody(sub){
     <div class="setrow"><div>Hide after<small>How long it waits once the mouse moves away.</small></div>${chips("delay",[[300,"Right away"],[1000,"1 second"],[2000,"2 seconds"]],g.delay)}</div>
     <div class="setrow"><div>Good to know<small>Drag the player up or down to choose its place, or across to the other side of the screen. To keep it open for a while, use the side button at the top of the player.</small></div></div>`;
   }
-  if(sub==="about")body=`<div class="setrow"><img src="icons/icon.svg" alt="" width="64" height="64"><div style="flex:1"><b style="font-size:calc(20px*var(--ts))">PowerBeat X</b> ${desktop?.version||""}<small>A local music player for Windows and the web. Tags are read with jsmediatags. All audio processing (EQ, tone, stereo, reverb, limiter) runs on your device.</small></div></div>`;
+  if(proLocked()&&["lastfm","edge","bar","videos"].includes(sub))return lockRow({lastfm:"Last.fm",edge:"Auto-hide",bar:"The top bar",videos:"Videos"}[sub],sub==="videos");
+  if(sub==="licence")body=licenceBody();
+  if(sub==="about")body=(desktop?`<div class="setrow"><div>Edition<small>${esc(editionLine())}</small></div>${PAID?`<button class="btn" data-lic>Licence</button>`:""}</div>`:"")+`<div class="setrow"><img src="icons/icon.svg" alt="" width="64" height="64"><div style="flex:1"><b style="font-size:calc(20px*var(--ts))">PowerBeat X</b> ${desktop?.version||""}<small>A local music player for Windows and the web. Tags are read with jsmediatags. All audio processing (EQ, tone, stereo, reverb, limiter) runs on your device.</small></div></div>`;
   return body;
 }
+/* ---------- Licence (paid edition) ---------- */
+// What stops once the trial is over, and a button to the Licence page.
+const lockRow=(what,many)=>`<div class="setrow"><div>${esc(what)} ${many?"need":"needs"} a licence<small>The free trial is over. Music keeps playing; a licence for this PC brings back the Audio screen's effects, videos, Last.fm, the top bar and auto-hide.</small></div><button class="btn pri" data-lic>Get a licence</button></div>`;
+const bindLock=P=>P.querySelectorAll("[data-lic]").forEach(b=>b.onclick=()=>go({page:"settings",sub:"licence"}));
+function renderLocked(P,title,what,many){P.innerHTML=`<div class="wrap" style="max-width:820px">${headerHtml(title,{more:false})}<div class="slist">${lockRow(what,many)}</div></div>`;bindHeader(P);bindLock(P)}
+function editionLine(){const L=LIC.s;if(!PAID)return "Personal edition";if(!L)return "";
+  return L.state==="licensed"?`Licensed to ${L.name} (${L.id})`:L.state==="trial"?`Free trial, ${L.daysLeft} day${L.daysLeft===1?"":"s"} left`:"The free trial is over"}
+function licenceBody(){
+  const L=LIC.s;if(!L)return `<div class="setrow"><div>Looking at the licence…</div></div>`;
+  const what="the Audio screen's effects, videos, Last.fm, the top bar and auto-hide";
+  let body=`<div class="setrow"><div>${L.state==="licensed"?`Licensed to ${esc(L.name)}<small>Licence ${esc(L.id)} for this PC. Thank you for buying PowerBeat X!</small>`
+    :L.state==="trial"?`Free trial: ${L.daysLeft} day${L.daysLeft===1?"":"s"} left<small>Everything works until ${esc(new Date(L.trialEndsAt).toLocaleString([],{dateStyle:"medium",timeStyle:"short"}))}. After that, music keeps playing, but ${what} need a licence.</small>`
+    :`The free trial is over<small>${L.revoked?"This licence key has been withdrawn. ":""}Music keeps playing. A licence brings back ${what}.</small>`}</div></div>`;
+  if(L.state!=="licensed")body+=`<div class="setrow"><div>Buy a licence: ${esc(L.price)}<small>One-time, for this PC. Pay by UPI to ${esc(L.upi)}, then send us this PC's code and the payment reference on WhatsApp (${esc(L.whatsapp)}) or by email (${esc(L.email)}). We send you a licence key.</small></div><div class="pills">${L.canPay?`<button class="btn pri" data-lc="pay">Buy now</button>`:""}<button class="btn" data-lc="whatsapp">WhatsApp</button><button class="btn" data-lc="email">Email</button></div></div>
+    <div class="setrow"><div>This PC's code<small>The key you get works on this PC only.</small></div><div class="pills"><b class="pccode">${esc(L.pc||"")}</b><button class="btn" id="licCopy">Copy</button></div></div>
+    <div class="setrow"><form class="fmform" id="licForm"><input id="licKey" placeholder="Paste your licence key" aria-label="Licence key" autocomplete="off" spellcheck="false"><div class="pills"><button class="btn pri" id="licGo">Activate</button></div><small>The key starts with PB1 and is one long line: copy all of it.</small></form></div>`;
+  const u=L.update||{},note={dev:"Updates are off when running from source.",idle:L.state==="licensed"?"Looks for updates at start-up and every few hours.":"Updates come with a licence.",checking:"Looking for updates…",latest:`You have the latest version (${esc(u.current||"")}).`,downloading:`Downloading version ${esc(u.version||"")}: ${u.percent||0}%`,ready:`Version ${esc(u.version||"")} is ready. It is put in when you close PowerBeat X.`,error:"Updates couldn't be checked just now. It tries again later."}[u.state]||"";
+  body+=`<div class="setrow"><div>Updates<small>${note}</small></div>${u.state==="ready"?`<button class="btn pri" id="licUpd">Restart to update</button>`:L.state==="licensed"&&["idle","latest","error"].includes(u.state)?`<button class="btn" id="licChk">Check now</button>`:""}</div>`;
+  return body;
+}
+function bindLicence(P){
+  bindLock(P);if(S.route.sub!=="licence")return;
+  if(LIC.asked!==S.route){LIC.asked=S.route;desktop.licence("status").then(licenceSet)} // opened: look at the withdrawn list now
+  P.querySelectorAll("[data-lc]").forEach(b=>b.onclick=()=>desktop.licence("contact",b.dataset.lc));
+  const c=$("licCopy");if(c)c.onclick=async()=>{await desktop.licence("copy-pc");toast("PC code copied")};
+  const u=$("licUpd");if(u)u.onclick=()=>desktop.licence("update-install");
+  const k=$("licChk");if(k)k.onclick=()=>desktop.licence("update-check");
+  const f=$("licForm");if(f)f.onsubmit=async e=>{e.preventDefault();const key=$("licKey").value.trim();if(!key){$("licKey").focus();return}
+    $("licGo").disabled=true;const r=await desktop.licence("activate",key);
+    if(!r.ok){if($("licGo"))$("licGo").disabled=false;toast(r.error);return}
+    $("licKey").blur();toast(`Licensed to ${r.name}. Thank you!`);licenceSet(await desktop.licence("status"))};
+}
+// A new status from the main process: at start, when the licence changes, and with update progress.
+async function licenceSet(s){
+  if(!PAID||!s)return;
+  const locked=s.state==="expired"||!(await licenceAllows(s.guard)),was=LIC.locked,same=JSON.stringify(s)===JSON.stringify(LIC.s);
+  LIC.s=s;LIC.locked=locked;
+  if(locked!==was){applyDsp();if(locked){if(S.barOn)showBar(false);if(S.vpOpen)desktop.closeVideo();toast("The free trial is over. Music keeps playing; the extras need a licence.")}render();return}
+  if(!same&&S.route.page==="settings"&&["licence","about"].includes(S.route.sub)&&document.activeElement?.id!=="licKey")render();
+}
+if(PAID){desktop.onLicence(licenceSet);desktop.licence("status").then(licenceSet)}
 // Other words people may search for, by the name of the setting.
 const SET_WORDS={"Theme":"dark mode light skin design colour classic glass black daylight neon hifi","Follow Windows":"automatic system dark mode light theme","Accent color":"colour highlight","Background":"art blur black wallpaper","Background look":"blur brightness saturation colour strength intensity dim","Text size":"font bigger larger smaller zoom","Volume leveling":"loudness normalize replay gain replaygain quiet loud","Play through":"output device speaker headphones bluetooth sound card audio","Pause when headphones disconnect":"unplug bluetooth headset","Continue long tracks":"resume audiobook podcast mix position remember","Skip short songs":"ringtone length duration","Crossfade":"gapless blend fade transition","Sleep timer":"stop night bedtime","Visualizer style":"spectrum waveform bars","Spectrum behind the equalizer":"visualizer eq bars","Music folders":"directory scan library","Missing covers":"album art artwork picture download","Top bar":"winamp windowshade thin dock toolbar strip screen","Other windows":"top bar always on top autohide reserve space","Connect Last.fm":"lastfm scrobble scrobbling history","Play history":"most played recently played counts reset","Keyboard shortcuts":"keys hotkeys","Export everything":"export settings backup copy save file","Import":"import settings restore backup file","Hide at the screen edge":"auto-hide dock side collapse","Hide after":"auto-hide delay"};
 const EQ_ITEMS=[["Equalizer","Ten bands, preamp and presets","eq","eq bands bass treble sound preset"],["Bass and treble","Tone knobs below the equalizer","eq","tone"],["Parametric equalizer","Free filters, and corrections for your headphones","peq","autoeq headphones correction peq filter eq"],["Limiter","Keeps boosted sound from distorting","eq","limit clip"],["Tempo","Play faster or slower","tone","speed pitch"],["Balance, stereo and mono","Left, right and stereo width","tone","pan expand volume knob"],["Reverb","Room and hall effects","reverb","echo hall room"]];
@@ -2311,7 +2362,7 @@ function renderSettings(P,sub){
   if(!sub){renderSettingsList(P);return}
   const name=SETS.find(x=>x[0]===sub)[1],body=settingsBody(sub);
   P.innerHTML=`<div class="wrap" style="max-width:820px">${headerHtml(name,{back:true,more:false})}<div class="slist">${body}</div></div>`;
-  bindHeader(P);
+  bindHeader(P);bindLicence(P);
   const on=(id,ev,fn)=>{const e=$(id);if(e)e[ev]=fn};
   P.querySelectorAll(".swatch").forEach(b=>b.onclick=()=>{setAccent(b.dataset.c);renderSettings(P,sub)});
   P.querySelectorAll("[data-th]").forEach(b=>b.onclick=()=>{s[themeKey()]=b.dataset.th;saveSettings();applyLook();renderSettings(P,sub);P.querySelector(`[data-th="${b.dataset.th}"]`).focus({preventScroll:true})});
@@ -2491,7 +2542,7 @@ async function setCompact(on){hideMenu();await desktop.setCompact(on);showCompac
 $("pCompact").onclick=()=>setCompact(!S.compact);
 // The top bar is a small window of its own (desktop/bar.js). This page is hidden meanwhile, keeps playing and tells the bar what to show.
 let barTimer=0,barText="",barTurn=0,bbuf=null;
-async function setBar(on){hideMenu();if(!desktop||on===!!S.barOn)return;showBar(on);await desktop.setBar(on,barOptions())}
+async function setBar(on){hideMenu();if(!desktop||on===!!S.barOn)return;if(on&&proLocked()){toast("The top bar needs a licence");go({page:"settings",sub:"licence"});return}showBar(on);await desktop.setBar(on,barOptions())}
 const barOptions=()=>{const s=S.settings;return {how:s.barHow,away:s.barAway,size:s.barSize,delay:s.barDelay}};
 function showBar(on){S.barOn=on;clearInterval(barTimer);barText="";barTurn=0;if(on){barState();barTimer=setInterval(barTick,40)}}
 function barTick(){lastTick=performance.now();tickPlayback();if(barTurn++%5===0)barState();if(S.settings.vizMode!=="off"&&A.analyser&&!deck().el.paused)desktop.toBar("levels",barLevels())}

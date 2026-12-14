@@ -56,5 +56,9 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   closeVideo: () => ipcRenderer.send("video-close"),
   videoGpus: () => ipcRenderer.invoke("video-gpus"),
   videoPrefsChanged: () => ipcRenderer.send("video-prefs-changed"),
-  onVideo: (cb) => ipcRenderer.on("video", (_e, what, data) => cb(what, data))
+  onVideo: (cb) => ipcRenderer.on("video", (_e, what, data) => cb(what, data)),
+  // Licensing (license.js): "personal" or "paid"; the status, activate(key), contact(kind), copy-pc, update-install, update-check.
+  edition: ipcRenderer.sendSync("licence-edition"),
+  licence: (what, ...args) => (["status", "activate", "contact", "copy-pc", "update-install", "update-check"].includes(what) ? ipcRenderer.invoke("licence-" + what, ...args) : null),
+  onLicence: (cb) => ipcRenderer.on("licence", (_e, s) => cb(s))
 });

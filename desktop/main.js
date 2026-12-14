@@ -1,6 +1,6 @@
 // Windows desktop shell for PowerBeat X. Loads the same index.html as the web version
 // and gives it native file/folder access through preload.js.
-const { app, BrowserWindow, ipcMain, dialog, globalShortcut, Menu, shell, nativeTheme, screen } = require("electron");
+const { app, BrowserWindow, ipcMain, dialog, globalShortcut, Menu, shell, nativeTheme, screen, clipboard, powerMonitor } = require("electron");
 // One copy of the app at a time: opening a file while it runs hands the file to the running copy,
 // which is told before anything else here loads, so the second copy quits at once.
 const first = app.requestSingleInstanceLock();
@@ -16,6 +16,10 @@ const online = require("./online");
 const backup = require("./backup");
 const videos = require("./videos");
 const video = require("./video");
+const licence = require("./license");
+const { checkLicense, machineCode } = require("./license-core");
+const LICENCE_PUBLIC_KEY = require("./license-key");
+const { initUpdates, checkForUpdates, installUpdate, updateStatus } = require("./updates");
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
 let win, edge;
@@ -157,6 +161,7 @@ function setBar(on, how) {
 
 function createWindow() {
   loadState();
+  if (!proOk) { state.bar = false; state.edge = { ...state.edge, side: null }; } // the trial is over: no top bar or auto-hide
   const compact = !!state.compact;
   win = new BrowserWindow({
     ...(compact ? (state.small ? onScreen(state.small) : SMALL) : FULL), minWidth: compact ? 360 : 420, minHeight: compact ? 620 : 600, show: !state.bar,
@@ -204,7 +209,7 @@ ipcMain.handle("pick-folder", async () => {
   return { folder: r.filePaths[0] }; // the page scans it next, so it can show a message first
 });
 ipcMain.handle("scan-folder", (_e, dir) => scan(dir));
-online.register(ipcMain);
+online.register(ipcMain, { allowed: () => proOk });
 videos.register(ipcMain, { getWindow: () => win, during: (fn) => edge.during(fn) });
 backup.register(ipcMain, { during: (fn) => edge.during(fn), getWindow: () => win, setEdge: (o) => setEdge(o) });
 ipcMain.handle("load-library", () => library.load());
@@ -288,7 +293,7 @@ ipcMain.on("set-look", (_e, light, bg) => {
   if (win && /^#[0-9a-f]{6}$/i.test(bg)) win.setBackgroundColor(bg);
 });
 
-ipcMain.handle("set-bar", (_e, on, how) => setBar(!!on, how));
+ipcMain.handle("set-bar", (_e, on, how) => (on && !proOk ? false : setBar(!!on, how)));
 ipcMain.on("is-bar", (e) => { e.returnValue = !!state.bar; });
 ipcMain.on("bar-show", (_e, what, data) => { if (what === "state" || what === "levels") bar.send("bar-" + what, data); }); // from the player to the bar
 ipcMain.on("bar-do", (_e, what, value) => { if (!win) return; if (what === "close") win.close(); else win.webContents.send("bar-do", what, value); }); // and back
@@ -304,7 +309,7 @@ function setEdge(o) {
   saveState();
   return info;
 }
-ipcMain.handle("set-edge", (_e, o) => setEdge(o));
+ipcMain.handle("set-edge", (_e, o) => setEdge(proOk ? o : { ...o, side: null }));
 ipcMain.on("is-compact", (e) => { e.returnValue = !!state.compact; });
 ipcMain.handle("get-edge", () => edge.info());
 ipcMain.on("edge-hold", (_e, on) => edge.hold(on));
@@ -312,10 +317,59 @@ ipcMain.on("edge-hold", (_e, on) => edge.hold(on));
 ipcMain.handle("take-opened", () => { pageReady = true; const o = waiting; waiting = noFiles(); return o; }); // the page is ready for opened files
 ipcMain.handle("default-apps", () => shell.openExternal("ms-settings:defaultapps"));
 
-app.whenReady().then(() => {
+// ---------- Licence (paid edition) ----------
+// license.js runs the trial and the keys. This is a second, separate check, with its own reading of the PC code,
+// and the page makes a third (guard.js) with what pageGuard() sends it, so patching one of them isn't enough.
+// Once the trial is over without a licence, the music keeps playing but the extras stop: the top bar and auto-hide
+// close here, the video player and Last.fm refuse (video.js, online.js), and the page turns off the Audio screen.
+let guardPc = null, proOk = true, lastLicence = "";
+const readReg = (args) => new Promise((res) => require("child_process").execFile("reg", args, { windowsHide: true }, (err, out) => res(err ? "" : String(out))));
+async function readMachineId() {
+  const m = /MachineGuid\s+REG_SZ\s+(\S+)/.exec(await readReg(["query", "HKLM\\SOFTWARE\\Microsoft\\Cryptography", "/v", "MachineGuid"]));
+  return m ? m[1] : `${require("os").hostname()}|${require("os").userInfo().username}`;
+}
+function pageGuard() {
+  if (licence.EDITION !== "paid") return null;
+  const d = licence.licenceData();
+  return { until: d.trialStart + licence.TRIAL_MS, key: d.key, pc: guardPc, revoked: d.revoked };
+}
+function guardAllows(g) {
+  if (!g || Date.now() < g.until) return true;
+  const r = checkLicense(g.key, LICENCE_PUBLIC_KEY, g.pc, licence.KEY_FORMAT);
+  return r.ok && !g.revoked.includes(r.record.id);
+}
+const licenceInfo = () => ({ ...licence.licenseStatus(), guard: pageGuard(), update: updateStatus() });
+// Every minute, and whenever the licence or an update changes. The page hears about it when anything it shows changed.
+function refreshLicence() {
+  const ok = !licence.licenseLocked() && guardAllows(pageGuard());
+  if (ok !== proOk) {
+    proOk = ok;
+    if (!ok && win) { if (state.bar) setBar(false); if (edge.options().side) setEdge({ side: null }); video.close(); }
+  }
+  const now = JSON.stringify(licenceInfo());
+  if (now !== lastLicence) { lastLicence = now; if (win) win.webContents.send("licence", licenceInfo()); }
+}
+ipcMain.on("licence-edition", (e) => { e.returnValue = licence.EDITION; });
+ipcMain.handle("licence-status", () => { licence.refreshRevocations(); return licenceInfo(); }); // Settings › Licence opened: look at the withdrawn list now
+ipcMain.handle("licence-activate", (_e, key) => { const r = licence.activateLicense(key); if (r.ok) { refreshLicence(); setTimeout(checkForUpdates, 3000); } return r; });
+ipcMain.handle("licence-contact", (_e, kind) => shell.openExternal(licence.contactLink(["pay", "whatsapp"].includes(kind) ? kind : "email")));
+ipcMain.handle("licence-copy-pc", () => clipboard.writeText(licence.licenseStatus().pc || ""));
+ipcMain.handle("licence-update-install", () => installUpdate());
+ipcMain.handle("licence-update-check", () => checkForUpdates());
+
+app.whenReady().then(async () => {
   if (!first) return;
+  await licence.initLicense(refreshLicence);
+  if (licence.EDITION === "paid") {
+    guardPc = machineCode(await readMachineId(), licence.PRODUCT);
+    proOk = !licence.licenseLocked() && guardAllows(pageGuard());
+    setInterval(refreshLicence, 60000);
+    powerMonitor.on("resume", refreshLicence);
+  }
+  lastLicence = JSON.stringify(licenceInfo());
+  initUpdates(refreshLicence);
   createWindow();
-  video.register({ win, edge });
+  video.register({ win, edge, allowed: () => proOk });
   openPaths(fileArgs(process.argv));
   win.webContents.once("did-finish-load", () => setTimeout(videos.start, 1500)); // video folders are looked through after the music
   const send = (k) => { if (video.isOpen()) video.key({ key: { play: "MediaPlayPause", next: "MediaTrackNext", prev: "MediaTrackPrevious" }[k] }); else if (win) win.webContents.send("media-key", k); };

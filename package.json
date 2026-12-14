@@ -6,12 +6,18 @@
   "scripts": {
     "start": "electron .",
     "predist": "node scripts/get-mpv.js",
-    "dist": "electron-builder --win nsis portable",
-    "get-mpv": "node scripts/get-mpv.js"
+    "dist": "node scripts/build-edition.js personal",
+    "predist:paid": "node scripts/get-mpv.js",
+    "dist:paid": "node scripts/build-edition.js paid",
+    "prerelease": "node scripts/get-mpv.js",
+    "release": "node scripts/build-edition.js paid --publish",
+    "get-mpv": "node scripts/get-mpv.js",
+    "test": "node --test"
   },
   "devDependencies": {
     "electron": "^33.2.1",
-    "electron-builder": "^25.1.8"
+    "electron-builder": "^26.18.0",
+    "javascript-obfuscator": "^4.2.2"
   },
   "build": {
     "appId": "app.pulse.player",
@@ -95,9 +101,18 @@
     ],
     "asarUnpack": [
       "vendor/mpv/**"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "kogantiaditya1990",
+        "repo": "powerbeat-x-releases",
+        "releaseType": "release"
+      }
     ]
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "koffi": "3.5.0"
   }
 }

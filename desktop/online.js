@@ -131,11 +131,13 @@ async function flush() {
 
 // Errors are sent as text, so the page can show them.
 const answer = (fn) => async (_e, ...a) => { try { return { ok: await fn(...a) }; } catch (e) { return { error: e.message }; } };
-function register(ipcMain) {
+// allowed(): false once the paid edition's trial is over without a licence (main.js): Last.fm stops then.
+function register(ipcMain, { allowed = () => true } = {}) {
   const on = (name, fn) => ipcMain.handle(name, answer(fn));
+  const pro = (fn) => (...a) => { if (!allowed()) throw new Error("Last.fm needs a licence. See Settings › Licence."); return fn(...a); };
   on("find-covers", findCovers); on("get-cover", getCover); on("headphones", headphones); on("headphone-eq", headphoneEq);
-  on("fm-state", async () => { flush(); return fmState(); }); on("fm-start", (k, s) => fmStart(String(k), String(s))); on("fm-finish", fmFinish); on("fm-forget", fmForget);
-  on("fm-now", fmNow); on("fm-play", fmPlay);
+  on("fm-state", async () => { flush(); return fmState(); }); on("fm-start", pro((k, s) => fmStart(String(k), String(s)))); on("fm-finish", fmFinish); on("fm-forget", fmForget);
+  on("fm-now", pro(fmNow)); on("fm-play", pro(fmPlay));
   on("fm-page", () => shell.openExternal("https://www.last.fm/api/account/create"));
 }
 module.exports = { register, api };

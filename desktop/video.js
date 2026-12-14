@@ -879,7 +879,9 @@ let pvJob = null;
 function register(opts) {
   app.on("will-quit", () => caster.shutdown());
   win = opts.win; edge = opts.edge || null;
-  ipcMain.handle("video-play", (_e, items, at, lk) => play(items, at, lk));
+  // allowed(): false once the paid edition's trial is over without a licence (main.js): no video player then.
+  const allowed = opts.allowed || (() => true);
+  ipcMain.handle("video-play", (_e, items, at, lk) => (allowed() ? play(items, at, lk) : { error: "The video player needs a licence. See Settings › Licence." }));
   ipcMain.handle("video-gpus", async () => (gpuList || (await findGpus())));
   // Settings › Videos › Video sites.
   const ytdlDone = (r) => { ytdlOpts(); return r; }, ytdlErr = (e) => ({ ...ytdl.state(), error: e.message });
@@ -896,7 +898,7 @@ function register(opts) {
   ipcMain.on("vp-hello", (e) => { if (ui && e.sender === ui.webContents) { applyLook(); e.sender.send("vp-state", { ...st, ...flags() }); } });
   ipcMain.handle("video-is-open", () => open);
   // The Video side was opened: load mpv and the controls now, so the first video starts sooner.
-  ipcMain.on("video-prepare", async () => { try { if (!mpv.available() || !win || open) return; await gpusIfNeeded(); await makeUi(); makePlayer(); } catch (e) { console.warn("video-prepare:", e.message); } });
+  ipcMain.on("video-prepare", async () => { try { if (!allowed() || !mpv.available() || !win || open) return; await gpusIfNeeded(); await makeUi(); makePlayer(); } catch (e) { console.warn("video-prepare:", e.message); } });
   win.on("closed", () => {
     if (open) savePos();
     if (pip && !pip.isDestroyed()) pip.destroy();
