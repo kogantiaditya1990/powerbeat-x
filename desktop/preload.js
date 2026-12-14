@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   droppedFile: (f) => { const p = webUtils.getPathForFile(f); return p ? { name: f.name, path: p, url: pathToFileURL(p).href, size: f.size, mtime: Math.floor(f.lastModified) } : null; },
   // Export and import (backup.js). Each answers { ok } or { error }.
   backup: (what, ...args) => (["save", "open", "prepare", "apply"].includes(what) ? ipcRenderer.invoke("backup-" + what, ...args) : null),
+  // Import and export of single playlists (playlist-files.js). open(library), save(options, playlists).
+  playlists: (what, ...args) => (["open", "save"].includes(what) ? ipcRenderer.invoke("playlists-" + what, ...args) : null),
   // Online extras (online.js). Each answers { ok } or { error }.
   findCovers: (words) => ipcRenderer.invoke("find-covers", words),
   getCover: (url) => ipcRenderer.invoke("get-cover", url),
