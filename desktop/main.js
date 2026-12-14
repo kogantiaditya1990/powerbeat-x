@@ -15,6 +15,7 @@ const library = require("./library");
 const online = require("./online");
 const backup = require("./backup");
 const videos = require("./videos");
+const folders = require("./folders");
 const video = require("./video");
 const licence = require("./license");
 const { checkLicense, machineCode } = require("./license-core");
@@ -64,19 +65,6 @@ async function fileItem(p) {
   const s = await fs.stat(p);
   return { name: path.basename(p), path: p, url: pathToFileURL(p).href, size: s.size, mtime: Math.floor(s.mtimeMs) };
 }
-// ok: the folder could be opened. complete: so could everything in it, so a song that is not listed was really deleted.
-async function scan(dir, out = { ok: true, complete: true, items: [] }, top = true) {
-  let entries;
-  try { entries = await fs.readdir(dir, { withFileTypes: true }); } catch { out.complete = false; if (top) out.ok = false; return out; }
-  const files = entries.filter((e) => !e.isDirectory() && AUDIO.test(e.name));
-  for (let i = 0; i < files.length; i += 32) {
-    const part = await Promise.all(files.slice(i, i + 32).map((e) => fileItem(path.join(dir, e.name)).catch(() => null)));
-    for (const it of part) if (it) out.items.push(it); else out.complete = false;
-  }
-  for (const e of entries) if (e.isDirectory()) await scan(path.join(dir, e.name), out, false);
-  return out;
-}
-
 const MAX_HEAD = 32 * 1024 * 1024; // upper limit for one file's tags; FLACs with large scans reach 17 MB
 async function tagLength(read) {
   const h = await read(0, 10);
@@ -209,7 +197,7 @@ ipcMain.handle("pick-folder", async () => {
   if (r.canceled) return null;
   return { folder: r.filePaths[0] }; // the page scans it next, so it can show a message first
 });
-ipcMain.handle("scan-folder", (_e, dir) => scan(dir));
+folders.register(ipcMain, { audio: AUDIO, item: fileItem });
 online.register(ipcMain, { allowed: () => proOk });
 videos.register(ipcMain, { getWindow: () => win, during: (fn) => edge.during(fn) });
 backup.register(ipcMain, { during: (fn) => edge.during(fn), getWindow: () => win, setEdge: (o) => setEdge(o) });
