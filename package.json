@@ -5,6 +5,7 @@
   "main": "desktop/main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node --test",
     "predist": "node scripts/get-mpv.js",
     "dist": "electron-builder --win nsis portable",
     "get-mpv": "node scripts/get-mpv.js"

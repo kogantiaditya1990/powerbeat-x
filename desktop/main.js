@@ -16,6 +16,7 @@ const online = require("./online");
 const backup = require("./backup");
 const videos = require("./videos");
 const video = require("./video");
+const playlistFiles = require("./playlist-files");
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
 let win, edge;
@@ -207,6 +208,7 @@ ipcMain.handle("scan-folder", (_e, dir) => scan(dir));
 online.register(ipcMain);
 videos.register(ipcMain, { getWindow: () => win, during: (fn) => edge.during(fn) });
 backup.register(ipcMain, { during: (fn) => edge.during(fn), getWindow: () => win, setEdge: (o) => setEdge(o) });
+playlistFiles.register(ipcMain, { during: (fn) => edge.during(fn), getWindow: () => win });
 ipcMain.handle("load-library", () => library.load());
 ipcMain.handle("save-library", (_e, tracks) => library.save(tracks));
 ipcMain.handle("save-cover", (_e, bytes, type) => library.saveCover(bytes, type));

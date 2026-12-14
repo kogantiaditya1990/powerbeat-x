@@ -1,0 +1,10 @@
+#EXTM3U
+#PLAYLIST:Road Trip
+#EXTINF:215,Asha - Morning Song
+Albums/First/01 Morning.mp3
+#EXTINF:-1 tvg-id="x, y",Night Radio
+http://radio.example.com/live
+#EXTINF:180,Beyoncé - Naïve
+/storage/emulated/0/Music/Second/02 Na%C3%AFve.flac
+
+file:///C:/Users/Me/My%20Music/%E0%B0%AA%E0%B0%BE%E0%B0%9F.mp3

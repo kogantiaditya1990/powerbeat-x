@@ -1,0 +1,1 @@
+{"app":"powerbeat-x","kind":"playlist","v":1,"playlists":[{"name":"One","tracks":[{"path":"a/b.mp3","title":"B","artist":"A","duration":10}]},{"name":"Two","tracks":[{"path":"http://radio.example.com/live","title":"Night Radio"}]}]}

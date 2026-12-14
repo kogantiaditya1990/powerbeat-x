@@ -1,0 +1,13 @@
+<?wpl version="1.0"?>
+<smil>
+    <head>
+        <meta name="Generator" content="Microsoft Windows Media Player -- 12.0"/>
+        <title>Old Favourites</title>
+    </head>
+    <body>
+        <seq>
+            <media src="..\Music\Rock &amp; Roll\01 Go.mp3"/>
+            <media src="\\nas\share\Music\02 Stop.wma"/>
+        </seq>
+    </body>
+</smil>
