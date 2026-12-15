@@ -400,6 +400,17 @@ select :is(option,optgroup){background-color:color-mix(in srgb,var(--bg) 88%,rgb
 .ppic{width:84px;height:42px;border-radius:9px;background:rgb(var(--fg)/5%);flex:none;overflow:hidden}
 .prow .pmore{flex:none;width:40px;height:40px}.prow .pmore svg{width:20px;height:20px}
 #modalBody{display:grid;gap:10px}
+#modal.wide form{width:min(640px,94vw);max-height:92vh;overflow:auto}
+.tagform{display:grid;grid-template-columns:repeat(6,1fr);gap:10px 12px}
+.tagform label{grid-column:span 3;display:grid;gap:5px}
+.tagform label.short{grid-column:span 2}
+.tagform span{font-size:calc(13px*var(--ts));font-weight:600;color:var(--muted)}
+.tagform input{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:0;user-select:text;font-size:calc(14.5px*var(--ts));min-width:0}
+.tagform input:focus{border-color:var(--accent)}
+.tagcover{display:flex;align-items:center;gap:12px}
+.tagcover span{flex:1;color:var(--muted);font-size:calc(14px*var(--ts))}
+#tagArt{width:56px;height:56px;border-radius:10px;background:var(--field);overflow:hidden;flex:none}#tagArt img{width:100%;height:100%;object-fit:cover}
+.taghint{font-size:calc(13px*var(--ts))}
 #modalBody .lost{display:flex;align-items:center;gap:12px;background:var(--field);border-radius:14px;padding:10px 12px}#modalBody .lost span{flex:1;min-width:0}#modalBody .lost :is(b,small){display:block;overflow-wrap:anywhere;font-size:calc(14px*var(--ts))}#modalBody .lost small{color:var(--dim);font-size:calc(13px*var(--ts))}#modalBody .lost .btn{flex:none}
 #modal .opt{display:grid;grid-template-columns:22px 1fr;gap:12px;align-items:start;padding:14px;border:1px solid var(--line);border-radius:16px;cursor:pointer}
 #modal .opt:has(input:checked){border-color:var(--accent);background:rgb(var(--fg)/4%)}
@@ -1481,7 +1492,7 @@ function vRename(v){
   ask("Rename video",vStem(v.name),name=>{desktop.video("rename",v.path,name).then(async r=>{if(r.error){toast(r.error);return}S.opened=(S.opened||[]).map(o=>o.path===v.path?{...o,path:r.path,name:r.path.split(/[\\/]/).pop()}:o);await loadVideos();fillVideos();toast("Renamed")})},{ok:"Rename"});
 }
 function confirmBox(title,html,ok,cb){
-  $("modalTitle").textContent=title;$("modalInput").classList.add("hidden");$("modalText").classList.add("hidden");
+  $("modal").classList.remove("wide");$("modalTitle").textContent=title;$("modalInput").classList.add("hidden");$("modalText").classList.add("hidden");
   const b=$("modalBody");b.innerHTML=html;b.classList.remove("hidden");$("modalOk").textContent=ok;$("modal").classList.remove("hidden");$("modalOk").focus();
   $("modalForm").onsubmit=e=>{e.preventDefault();$("modal").classList.add("hidden");cb()};$("modalCancel").onclick=()=>$("modal").classList.add("hidden");
 }
@@ -1620,7 +1631,7 @@ function groupGrid(L,groups,open){
     c.onclick=()=>open(g);c.onkeydown=e=>{if(e.key==="Enter")open(g)};c.oncontextmenu=e=>{e.preventDefault();groupMenu(c,g)};grid.appendChild(c)}
   L.appendChild(grid);
 }
-function groupMenu(anchor,g){const list=trackOrder(g.tracks);showMenu(anchor,[["play","Play",()=>setQueue(list,0,g.name)],["shuffle","Shuffle",()=>{S.shuffle=true;store.set("shuffle",true);updateModes();setQueue(list,Math.floor(Math.random()*list.length),g.name)}],["queueAdd","Add to queue",()=>enqueue(list)],["playlist","Add to playlist…",()=>playlistMenu(anchor,list)],...(desktop&&!g.pl&&list[0]&&known(list[0].album)&&list.every(t=>t.album===list[0].album)?[["album","Find cover…",()=>coverPicker(list)]]:[]),...(g.pl?playlistItems(g.pl,render):[])])}
+function groupMenu(anchor,g){const list=trackOrder(g.tracks);showMenu(anchor,[["play","Play",()=>setQueue(list,0,g.name)],["shuffle","Shuffle",()=>{S.shuffle=true;store.set("shuffle",true);updateModes();setQueue(list,Math.floor(Math.random()*list.length),g.name)}],["queueAdd","Add to queue",()=>enqueue(list)],["playlist","Add to playlist…",()=>playlistMenu(anchor,list)],...(desktop&&!g.pl&&list[0]&&known(list[0].album)&&list.every(t=>t.album===list[0].album)?[["album","Find cover…",()=>coverPicker(list)]]:[]),...(list.some(canTag)?[["edit","Edit tags…",()=>tagEditor(list)]]:[]),...(g.pl?playlistItems(g.pl,render):[])])}
 // Menu entries that manage one playlist. after: where to go once it is hidden or removed.
 function playlistItems(pl,after){return [
   ["edit","Rename playlist",()=>ask("Rename playlist",pl.name,n=>{pl.name=n;savePlaylists();render()})],
@@ -1631,7 +1642,7 @@ function playlistItems(pl,after){return [
 // Removing keeps the songs. A playlist that came from a file can also have that file moved to the Recycle Bin.
 function removePlaylist(pl,after){
   const file=desktop&&pl.src,opt=(v,t,s)=>`<label class="opt"><input type="radio" name="rm" value="${v}"${v==="app"?" checked":""}><span><b>${t}</b><small>${s}</small></span></label>`;
-  $("modalTitle").textContent=`Remove "${pl.name}"?`;$("modalInput").classList.add("hidden");$("modalText").classList.add("hidden");
+  $("modal").classList.remove("wide");$("modalTitle").textContent=`Remove "${pl.name}"?`;$("modalInput").classList.add("hidden");$("modalText").classList.add("hidden");
   const B=$("modalBody"),ok=$("modalOk");B.classList.remove("hidden");
   B.innerHTML=file?opt("app","Only from PowerBeat X","The playlist file stays on your PC, so you can add it again later.")+opt("disk","From PowerBeat X and from storage",`Also moves this file to the Recycle Bin:<br>${esc(pl.src)}`)+`<p>Your songs are not deleted either way.</p>`
     :`<p>This playlist is only in PowerBeat X, so there is no file to delete. Your songs are not deleted.</p>`;
@@ -1668,13 +1679,59 @@ function renderSelbar(){
   const b=$("selbar");if(!S.sel){b.classList.add("hidden");return}
   const n=S.sel.ids.size,picked=()=>S.sel.list.filter(t=>S.sel.ids.has(t.id));
   b.classList.remove("hidden");
-  b.innerHTML=`<b>${n} selected</b><button class="chip" data-s="all">${n===S.sel.list.length?"None":"All"}</button><button class="chip" data-s="play"${n?"":" disabled"}>${icon("play")}Play</button><button class="chip" data-s="queue"${n?"":" disabled"}>${icon("queueAdd")}Queue</button><button class="chip" data-s="pl"${n?"":" disabled"}>${icon("playlist")}Playlist</button><button class="chip" data-s="x" aria-label="Cancel selection">${icon("close")}</button>`;
+  b.innerHTML=`<b>${n} selected</b><button class="chip" data-s="all">${n===S.sel.list.length?"None":"All"}</button><button class="chip" data-s="play"${n?"":" disabled"}>${icon("play")}Play</button><button class="chip" data-s="queue"${n?"":" disabled"}>${icon("queueAdd")}Queue</button><button class="chip" data-s="pl"${n?"":" disabled"}>${icon("playlist")}Playlist</button>${desktop&&desktop.tags?`<button class="chip" data-s="tags"${n?"":" disabled"}>${icon("edit")}Tags</button>`:""}<button class="chip" data-s="x" aria-label="Cancel selection">${icon("close")}</button>`;
   const q=(s)=>b.querySelector(`[data-s="${s}"]`);
   q("all").onclick=()=>{if(n===S.sel.list.length)S.sel.ids.clear();else S.sel.list.forEach(t=>S.sel.ids.add(t.id));render()};
   q("play").onclick=()=>{const l=picked();S.sel=null;setQueue(l,0,"Selection");render()};
   q("queue").onclick=()=>{enqueue(picked());S.sel=null;render()};
   q("pl").onclick=()=>playlistMenu(q("pl"),picked(),()=>{S.sel=null;render()});
   q("x").onclick=()=>{S.sel=null;render()};
+  if(q("tags"))q("tags").onclick=()=>{const l=picked();S.sel=null;render();tagEditor(l)};
+}
+/* Tag editor (desktop): title, artists, album, genre, composer, year, track, disc and cover, for one song or many.
+   With many songs, a field whose songs differ shows "Several values" and is left alone unless something is typed. */
+const TAGF=[["title","Title"],["artist","Artist"],["albumArtist","Album artist"],["album","Album"],["genre","Genre"],["composer","Composer"],["year","Year"],["track","Track"],["disc","Disc"]];
+const canTag=t=>!!(desktop&&desktop.tags&&t&&t.path&&!t.file&&!t.stream&&!t.url?.startsWith?.("http"));
+async function tagEditor(list){
+  list=[...new Set(list)].filter(canTag);
+  if(!list.length){toast("These songs' tags can't be edited here");return}
+  if(list.length>1000){toast("Edit up to 1,000 songs at a time");return}
+  toast(list.length>1?`Reading ${list.length} songs…`:"Reading tags…");
+  const read=await desktop.tags("read",list.map(t=>t.path)),ok=read.filter(r=>r.ok),bad=read.length-ok.length;
+  if(!ok.length){toast(read[0]?.error||"These songs' tags can't be read");return}
+  const songs=ok.map(r=>list.find(t=>t.path===r.path)),many=ok.length>1;
+  const shown=TAGF.filter(([k])=>!many||(k!=="title"&&k!=="track"));
+  const orig={};for(const [k] of shown){const vals=new Set(ok.map(r=>String(r[k]??"")));orig[k]=vals.size===1?[...vals][0]:null}
+  let cover=null; // null: keep; {set,preview}; {remove:true}
+  const art=!many&&songs[0].art;
+  $("modalTitle").textContent=many?`Edit tags of ${ok.length} songs`:"Edit tags";
+  $("modalInput").classList.add("hidden");$("modalText").classList.add("hidden");
+  const b=$("modalBody");b.classList.remove("hidden");$("modal").classList.add("wide");
+  b.innerHTML=`${bad?`<p>${bad} song${bad>1?"s":""} can't be read and will be left alone.</p>`:""}
+    <div class="tagform">${shown.map(([k,n])=>`<label class="${/year|track|disc/.test(k)?"short":""}"><span>${n}</span><input data-tag="${k}" autocomplete="off" spellcheck="false" ${/year|track|disc/.test(k)?'inputmode="numeric"':""} value="${esc(orig[k]??"")}" placeholder="${orig[k]===null?"Several values":""}"></label>`).join("")}</div>
+    <div class="tagcover"><div id="tagArt">${art?`<img src="${esc(art)}" alt="">`:""}</div><span id="tagCoverTxt">${many?"Covers stay as they are":"Cover"}</span><button type="button" class="btn" id="tagPick">Change…</button><button type="button" class="btn" id="tagNoCover">Remove</button></div>
+    <p class="taghint">Separate several artists or genres with “;”. Tags are written into the song files, so other players see them too.</p>`;
+  const coverText=t=>{$("tagCoverTxt").textContent=t};
+  $("tagPick").onclick=async()=>{const r=await desktop.tags("pick-cover");if(!r)return;if(r.error){toast(r.error);return}cover={set:r.path};$("tagArt").innerHTML=`<img src="${r.preview}" alt="">`;coverText(many?`New cover for all ${ok.length} songs`:"New cover")};
+  $("tagNoCover").onclick=()=>{cover={remove:true};$("tagArt").innerHTML="";coverText(many?`No cover for all ${ok.length} songs`:"No cover")};
+  $("modalOk").textContent="Save";$("modal").classList.remove("hidden");(b.querySelector("input")||$("modalOk")).focus();
+  const close=()=>{$("modal").classList.add("hidden");$("modal").classList.remove("wide")};
+  $("modalCancel").onclick=close;
+  $("modalForm").onsubmit=async e=>{e.preventDefault();
+    const changes={};
+    for(const inp of b.querySelectorAll("[data-tag]")){const k=inp.dataset.tag,v=inp.value.trim();
+      if(/year|track|disc/.test(k)&&v&&!/^\d{1,4}$/.test(v)){toast(`${TAGF.find(f=>f[0]===k)[1]} must be a number`);inp.focus();return}
+      if(orig[k]===null?v!=="":v!==orig[k])changes[k]=v}
+    if(!Object.keys(changes).length&&!cover){close();return}
+    close();toast(many?`Saving ${ok.length} songs…`:"Saving…");
+    const res=await desktop.tags("write",ok.map(r=>r.path),changes,cover);
+    const done=res.filter(r=>r.ok),cur=S.queue[S.qi];
+    for(const r of done){const t=songs.find(s=>s.path===r.path);if(!t)continue;if(cover)t.ownCover=false;
+      await refreshTrack(t,{name:t.path.split("/").pop(),size:r.size,mtime:r.mtime})}
+    render();if(cur&&songs.includes(cur))onTrackChange();
+    const failed=res.filter(r=>!r.ok);
+    toast(failed.length?`${done.length?`Saved ${done.length}. `:""}${failed.length} couldn't be changed: ${failed[0].error}`:`Saved the tags${many?` of ${done.length} songs`:""}`);
+  };
 }
 
 /* Search */
@@ -1737,6 +1794,7 @@ function trackMenu(anchor,t,opt={}){
     ["playlist","Add to playlist…",()=>playlistMenu(anchor,[t])],
     ...(t.stream?[]:[["album","Go to album",()=>go({page:"cat",cat:"albums",key:t.album})],["mic","Go to artist",()=>go({page:"cat",cat:"artists",key:t.artist})],["folder","Go to folder",()=>go({page:"cat",cat:"tree",key:t.dir})]]),...assignItem("song",t.key)];
   if(desktop&&t.path&&!t.file&&!t.stream)items.push(["album","Find cover…",()=>coverPicker(albumMates(t))]);
+  if(canTag(t))items.push(["edit","Edit tags…",()=>tagEditor([t])]);
   if(desktop&&t.root===null&&!t.stream)items.push(["del","Remove from library",()=>{removeTracks([t]);render();toast("Removed from the library. The file is still on your PC.")}]);
   if(opt.playlist)items.push(["del","Remove from playlist",()=>{const k=opt.playlist.keys.indexOf(t.key);if(k>=0)opt.playlist.keys.splice(k,1);savePlaylists();render()}]);
   if(opt.queue)items.push(["del","Remove from queue",()=>{const i=opt.index;S.queue.splice(i,1);if(i<S.qi)S.qi--;else if(i===S.qi){if(S.queue.length)playIndex(Math.min(i,S.queue.length-1));else clearQueue()}render()}]);
@@ -1759,7 +1817,7 @@ function hideMenu(){$("menu").classList.add("hidden")}
 addEventListener("pointerdown",e=>{if(!e.target.closest("#menu"))hideMenu()});
 $("menu").addEventListener("keydown",e=>{const bs=[...$("menu").querySelectorAll("button")],i=bs.indexOf(document.activeElement);if(e.key==="ArrowDown"){e.preventDefault();bs[(i+1)%bs.length].focus()}else if(e.key==="ArrowUp"){e.preventDefault();bs[(i-1+bs.length)%bs.length].focus()}});
 function ask(title,value,cb,{multiline=false,ok="Save"}={}){
-  $("modalTitle").textContent=title;const inp=$("modalInput"),ta=$("modalText");
+  $("modal").classList.remove("wide");$("modalTitle").textContent=title;const inp=$("modalInput"),ta=$("modalText");
   $("modalBody").classList.add("hidden");inp.classList.toggle("hidden",multiline);ta.classList.toggle("hidden",!multiline);
   const f=multiline?ta:inp;f.value=value;$("modalOk").textContent=ok;$("modal").classList.remove("hidden");f.focus();f.select();
   $("modalForm").onsubmit=e=>{e.preventDefault();const v=f.value.trim();if(!v)return;if(cb(v)!==false)$("modal").classList.add("hidden")};
@@ -1886,7 +1944,7 @@ $("backupIn").onchange=async e=>{
   askImport(d.made,countOf(isList(s.playlists)?s.playlists.length:0,"playlist"),"<p>This replaces your settings and playlists.</p>",async()=>{if(!storeAll({...s}))throw Error("There is not enough room to import this file");location.reload()});
 };
 function askImport(made,what,html,go){
-  const B=$("modalBody"),ok=$("modalOk"),when=new Date(made||NaN);$("modalTitle").textContent="Import this file?";$("modalInput").classList.add("hidden");$("modalText").classList.add("hidden");B.classList.remove("hidden");B.onchange=B.onclick=null;
+  const B=$("modalBody"),ok=$("modalOk"),when=new Date(made||NaN);$("modal").classList.remove("wide");$("modalTitle").textContent="Import this file?";$("modalInput").classList.add("hidden");$("modalText").classList.add("hidden");B.classList.remove("hidden");B.onchange=B.onclick=null;
   B.innerHTML=`<p>${isNaN(when)?"":`Saved on ${esc(when.toLocaleDateString(undefined,{day:"numeric",month:"long",year:"numeric"}))}. `}${esc(what)}.</p>`+html;
   ok.textContent="Import";ok.disabled=false;const close=()=>{$("modal").classList.add("hidden");B.onclick=null};$("modal").classList.remove("hidden");ok.focus();
   $("modalCancel").onclick=()=>{if(!ok.disabled)close()};

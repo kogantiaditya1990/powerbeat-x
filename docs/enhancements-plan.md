@@ -8,8 +8,8 @@ Each feature is built, tested in the app and shown before the next one starts. E
 | # | Feature | Status |
 |---|---|---|
 | 1 | Online lyrics | done |
-| 2 | Tag editor | in progress |
-| 3 | Seek-bar preview thumbnails (video) | planned |
+| 2 | Tag editor | done |
+| 3 | Seek-bar preview thumbnails (video) | in progress |
 | 4 | Library updates itself (folder watching) | planned |
 | 5 | Smart playlists | planned |
 | 6 | Internet radio directory | later |
