@@ -27,6 +27,7 @@ const tags = require("./tags");
 const watch = require("./watch");
 const radio = require("./radio");
 const { createTaskbar } = require("./taskbar");
+const { createRemote } = require("./remote");
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
 let win, edge;
@@ -62,7 +63,12 @@ async function openPaths(paths) {
 let quitting = false;
 app.on("before-quit", () => { quitting = true; });
 const taskbar = createTaskbar({ getWindow: () => win, send: (what) => win && win.webContents.send("media-do", what), toFront, quit: () => { quitting = true; app.quit(); } });
-ipcMain.on("taskbar", (_e, what, data) => { if (what === "state") taskbar.update(data); else if (what === "tray") taskbar.setMode(data); });
+// The phone remote (remote.js): off until Settings > Phone remote turns it on.
+const remote = createRemote({ file: path.join(app.getPath("userData"), "remote.json"), artRoot: app.getPath("userData"),
+  send: (what, value) => win && win.webContents.send("media-do", what, value), page: readFileSync(path.join(__dirname, "remote.html"), "utf8") });
+app.on("before-quit", () => remote.stop());
+ipcMain.on("taskbar", (_e, what, data) => { if (what === "state") { taskbar.update(data); remote.update(data); } else if (what === "tray") taskbar.setMode(data); });
+ipcMain.handle("remote", (_e, what) => (what === "start" ? remote.start() : what === "stop" ? (remote.stop(), { on: false }) : what === "renew" ? remote.renew() : remote.info()));
 
 function toFront() {
   if (!win || bar.isOpen()) return;

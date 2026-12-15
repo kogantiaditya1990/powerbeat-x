@@ -114,6 +114,7 @@
   "dependencies": {
     "electron-updater": "^6.8.11",
     "koffi": "3.5.0",
-    "node-taglib-sharp": "6.0.3"
+    "node-taglib-sharp": "6.0.3",
+    "qrcode-generator": "2.0.4"
   }
 }
