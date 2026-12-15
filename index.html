@@ -411,6 +411,11 @@ select :is(option,optgroup){background-color:color-mix(in srgb,var(--bg) 88%,rgb
 .tagcover span{flex:1;color:var(--muted);font-size:calc(14px*var(--ts))}
 #tagArt{width:56px;height:56px;border-radius:10px;background:var(--field);overflow:hidden;flex:none}#tagArt img{width:100%;height:100%;object-fit:cover}
 .taghint{font-size:calc(13px*var(--ts))}
+.smname{display:grid;gap:5px}.smname span,.smstart span{font-size:calc(13px*var(--ts));font-weight:600;color:var(--muted)}
+.smname input,.smrule input,#smLimit{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:0;user-select:text;font-size:calc(14.5px*var(--ts));min-width:0}
+.smstart{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.smmatch{display:flex;flex-wrap:wrap;align-items:center;gap:8px}#smLimit{width:80px}
+.smrules{display:grid;gap:8px}.smrule{display:grid;grid-template-columns:1.2fr 1.3fr 1fr auto;gap:8px;align-items:center}.smrule select{min-width:0}
 #modalBody .lost{display:flex;align-items:center;gap:12px;background:var(--field);border-radius:14px;padding:10px 12px}#modalBody .lost span{flex:1;min-width:0}#modalBody .lost :is(b,small){display:block;overflow-wrap:anywhere;font-size:calc(14px*var(--ts))}#modalBody .lost small{color:var(--dim);font-size:calc(13px*var(--ts))}#modalBody .lost .btn{flex:none}
 #modal .opt{display:grid;grid-template-columns:22px 1fr;gap:12px;align-items:start;padding:14px;border:1px solid var(--line);border-radius:16px;cursor:pointer}
 #modal .opt:has(input:checked){border-color:var(--accent);background:rgb(var(--fg)/4%)}
@@ -672,6 +677,7 @@ body.compact #selbar .chip{padding:0 13px;font-size:calc(14px*var(--ts));height:
 <script src="desktop/guard.js"></script>
 <script src="desktop/playlist-ui.js"></script>
 <script src="desktop/exclude.js"></script>
+<script src="desktop/smart.js"></script>
 <script src="desktop/folder-ui.js"></script>
 <script>
 "use strict";
@@ -1286,7 +1292,7 @@ function treeChildren(prefix){
   if(prefix===""&&folders.size===1&&!tracks.length){const [only]=folders.keys();if(!only)return {folders:[],tracks:[]};if(!only)return {folders:[],tracks:[]};const deeper=treeChildren(only);if(deeper.folders.length&&!deeper.tracks.length)return deeper}
   return {folders:[...folders.entries()].sort((a,b)=>byNumber(a[0],b[0])),tracks:trackOrder(tracks)};
 }
-const tracksByKey=()=>addStreams(new Map(S.tracks.map(t=>[t.key,t]))),playlistTracks=(pl,m)=>pl.keys.map(k=>m.get(k)).filter(Boolean);
+const tracksByKey=()=>addStreams(new Map(S.tracks.map(t=>[t.key,t]))),playlistTracks=(pl,m)=>pl.smart?smartList(pl):pl.keys.map(k=>m.get(k)).filter(Boolean);
 function catTracks(cat,key){
   if(cat==="songs")return sortList(S.tracks);
   if(cat==="recent")return SORTS.added[1]&&S.tracks.slice().sort(SORTS.added[1]).slice(0,100);
@@ -1587,26 +1593,26 @@ function renderCat(P,r){
     let pl=null;if(cat==="playlists"){pl=S.playlists.find(p=>p.id===key);if(!pl)return go({page:"cat",cat:"playlists",key:null},false);title=pl.name}
     if(cat==="folders")title=key.split("/").pop()||key;
     const a0=list[0];
-    const sub=(cat==="albums"&&a0?`${a0.albumArtist||a0.artist}${a0.year!=="Unknown year"?" · "+a0.year:""} · `:"")+`${list.length} tracks · ${fmt(list.reduce((s,t)=>s+(t.duration||0),0))}`+(pl?playlistNote(pl,list):"")+(pl&&pl.missing?` · ${pl.missing} not found`:"");
+    const sub=(cat==="albums"&&a0?`${a0.albumArtist||a0.artist}${a0.year!=="Unknown year"?" · "+a0.year:""} · `:"")+`${list.length} tracks · ${fmt(list.reduce((s,t)=>s+(t.duration||0),0))}`+(pl&&pl.smart?" · "+esc(Smart.describe(pl.smart)):pl?playlistNote(pl,list):"")+(pl&&pl.missing?` · ${pl.missing} not found`:"");
     P.innerHTML=`<div class="wrap">${headerHtml(title,{back:true,sub})}${actionPills(list,title)}<div id="tl"></div></div>`;
     bindActions(P,list,title);
     bindHeader(P,()=>{const items=[];if(["songs"].includes(cat)||(key!=null&&!["albums","folders"].includes(cat)))items.push(...sortMenuItems());
       if(pl)items.push(...playlistItems(pl,back));
       items.push(["playlist","Add all to playlist…",()=>playlistMenu(P.querySelector('[data-act="more"]'),list)],["queueAdd","Add all to queue",()=>{enqueue(list)}],...(cat==="albums"?assignItem("album",key):cat==="folders"?assignItem("folder",key):[]));return items});
-    trackRows($("tl"),list,{label:title,playlist:pl});
-    if(pl)playlistExtras($("tl"),pl);
-    if(!list.length)$("tl").innerHTML=`<div class="empty">${cat==="history"?"Nothing played yet.":cat==="top"?"Play some music and your most played tracks show up here.":pl?"This playlist is empty. Use the ⋮ menu on any song to add it.":"No music yet. Add files or a folder from the Library menu."}</div>`;
+    trackRows($("tl"),list,{label:title,playlist:pl&&!pl.smart?pl:null});
+    if(pl&&!pl.smart)playlistExtras($("tl"),pl);
+    if(!list.length)$("tl").innerHTML=`<div class="empty">${cat==="history"?"Nothing played yet.":cat==="top"?"Play some music and your most played tracks show up here.":pl&&pl.smart?"No songs match these rules right now. Use ⋮ › Edit rules to change them.":pl?"This playlist is empty. Use the ⋮ menu on any song to add it.":"No music yet. Add files or a folder from the Library menu."}</div>`;
     return;
   }
   // group lists
   const title=catName(cat);
   if(cat==="playlists"){
     const shown=shownPlaylists(),hid=S.playlists.length-shown.length;if(!hid)S.showHidden=false;
-    P.innerHTML=`<div class="wrap">${headerHtml(title,{back:true,sub:`${shown.length} playlist${shown.length===1?"":"s"}${hid?` · ${hid} hidden`:""}`})}<div class="pills" style="margin:0 0 16px"><button class="opill" data-act="new">${icon("add")}New playlist</button>${desktop?`<button class="opill" data-act="import">${icon("add")}Import</button><button class="opill" data-act="export">${icon("save")}Export</button>`:""}${hid?`<button class="opill" data-act="hidden" aria-pressed="${!!S.showHidden}">${icon(S.showHidden?"hide":"show")}${S.showHidden?"Don't show hidden":`Show hidden (${hid})`}</button>`:""}</div><div id="gl"></div></div>`;
-    bindHeader(P,()=>[["add","New playlist",()=>newPlaylist()],...(desktop?[["add","Import playlists…",importPlaylistFiles],["save","Export playlists…",()=>exportPlaylists()]]:[])]);P.querySelector('[data-act="new"]').onclick=()=>newPlaylist();
+    P.innerHTML=`<div class="wrap">${headerHtml(title,{back:true,sub:`${shown.length} playlist${shown.length===1?"":"s"}${hid?` · ${hid} hidden`:""}`})}<div class="pills" style="margin:0 0 16px"><button class="opill" data-act="new">${icon("add")}New playlist</button><button class="opill" data-act="smart">${icon("trend")}Smart playlist</button>${desktop?`<button class="opill" data-act="import">${icon("add")}Import</button><button class="opill" data-act="export">${icon("save")}Export</button>`:""}${hid?`<button class="opill" data-act="hidden" aria-pressed="${!!S.showHidden}">${icon(S.showHidden?"hide":"show")}${S.showHidden?"Don't show hidden":`Show hidden (${hid})`}</button>`:""}</div><div id="gl"></div></div>`;
+    bindHeader(P,()=>[["add","New playlist",()=>newPlaylist()],["trend","New smart playlist…",()=>smartEditor()],...(desktop?[["add","Import playlists…",importPlaylistFiles],["save","Export playlists…",()=>exportPlaylists()]]:[])]);P.querySelector('[data-act="new"]').onclick=()=>newPlaylist();P.querySelector('[data-act="smart"]').onclick=()=>smartEditor();
     if(desktop){P.querySelector('[data-act="import"]').onclick=importPlaylistFiles;P.querySelector('[data-act="export"]').onclick=()=>exportPlaylists()}
     if(hid)P.querySelector('[data-act="hidden"]').onclick=()=>{S.showHidden=!S.showHidden;render()};
-    const m=tracksByKey(),gs=(S.showHidden?S.playlists:shown).map(p=>{const ts=playlistTracks(p,m);return {key:p.id,pl:p,name:p.name,sub:`${p.hidden?"Hidden · ":""}${p.keys.length} tracks${p.missing?` · ${p.missing} not found`:""}`,tracks:ts,icon:"list"}});
+    const m=tracksByKey(),gs=(S.showHidden?S.playlists:shown).map(p=>{const ts=playlistTracks(p,m);return {key:p.id,pl:p,name:p.name,sub:`${p.hidden?"Hidden · ":""}${p.smart?"Smart · ":""}${p.keys.length} tracks${p.missing?` · ${p.missing} not found`:""}`,tracks:ts,icon:p.smart?"trend":"list"}});
     groupRows($("gl"),gs,g=>go({page:"cat",cat:"playlists",key:g.key}));
     if(!gs.length)$("gl").innerHTML=`<div class="empty">${hid?"All your playlists are hidden.":"No playlists yet. Create one, or use the ⋮ menu on any song."}</div>`;return;
   }
@@ -1637,6 +1643,7 @@ function groupGrid(L,groups,open){
 function groupMenu(anchor,g){const list=trackOrder(g.tracks);showMenu(anchor,[["play","Play",()=>setQueue(list,0,g.name)],["shuffle","Shuffle",()=>{S.shuffle=true;store.set("shuffle",true);updateModes();setQueue(list,Math.floor(Math.random()*list.length),g.name)}],["queueAdd","Add to queue",()=>enqueue(list)],["playlist","Add to playlist…",()=>playlistMenu(anchor,list)],...(desktop&&!g.pl&&list[0]&&known(list[0].album)&&list.every(t=>t.album===list[0].album)?[["album","Find cover…",()=>coverPicker(list)]]:[]),...(list.some(canTag)?[["edit","Edit tags…",()=>tagEditor(list)]]:[]),...(g.pl?playlistItems(g.pl,render):[])])}
 // Menu entries that manage one playlist. after: where to go once it is hidden or removed.
 function playlistItems(pl,after){return [
+  ...(pl.smart?[["trend","Edit rules…",()=>smartEditor(pl)]]:[]),
   ["edit","Rename playlist",()=>ask("Rename playlist",pl.name,n=>{pl.name=n;savePlaylists();render()})],
   pl.hidden?["show","Unhide playlist",()=>{delete pl.hidden;savePlaylists();toast(`${pl.name} is visible again`);render()}]
     :["hide","Hide playlist",()=>{pl.hidden=true;savePlaylists();toast(`${pl.name} is hidden. Use Show hidden to see it.`);after()}],
@@ -1695,6 +1702,52 @@ function renderSelbar(){
    With many songs, a field whose songs differ shows "Several values" and is left alone unless something is typed. */
 const TAGF=[["title","Title"],["artist","Artist"],["albumArtist","Album artist"],["album","Album"],["genre","Genre"],["composer","Composer"],["year","Year"],["track","Track"],["disc","Disc"]];
 const canTag=t=>!!(desktop&&desktop.tags&&t&&t.path&&!t.file&&!t.stream&&!t.url?.startsWith?.("http"));
+/* Smart playlists (desktop/smart.js): made from rules and worked out again whenever they are shown. */
+function smartList(pl){const l=Smart.tracks(pl.smart,S.tracks,S.stats);pl.keys=l.map(t=>t.key);return l}
+const SMART_START=[["Recently added",{rules:[{f:"added",op:"within",v:"30"}],sort:"added"}],["Most played",{rules:[{f:"plays",op:"gt",v:"0"}],sort:"plays",limit:50}],
+  ["Never played",{rules:[{f:"plays",op:"eq",v:"0"}],sort:"added"}],["Not played lately",{rules:[{f:"plays",op:"gt",v:"2"},{f:"played",op:"notwithin",v:"60"}],sort:"plays"}]];
+function smartEditor(pl){
+  let sm=Smart.tidy(pl?pl.smart:{rules:[{f:"genre",op:"is",v:""}]});
+  $("modalTitle").textContent=pl?`Edit "${pl.name}"`:"New smart playlist";
+  $("modalInput").classList.add("hidden");$("modalText").classList.add("hidden");
+  const b=$("modalBody");b.classList.remove("hidden");$("modal").classList.add("wide");
+  const opt=(list,cur)=>list.map(([v,n])=>`<option value="${v}"${v===cur?" selected":""}>${esc(n)}</option>`).join("");
+  const draw=()=>{
+    b.innerHTML=`<label class="smname"><span>Name</span><input id="smName" autocomplete="off" value="${esc(pl?pl.name:(b.dataset.name||""))}" placeholder="My smart playlist"></label>
+      ${pl?"":`<div class="smstart"><span>Start from</span>${SMART_START.map(([n],i)=>`<button type="button" class="chip" data-start="${i}">${esc(n)}</button>`).join("")}</div>`}
+      <div class="smmatch">Songs that match <select id="smMatch" aria-label="Match">${opt([["all","all"],["any","any"]],sm.match)}</select> of these rules</div>
+      <div class="smrules">${sm.rules.map((r,i)=>{const kind=Smart.FIELDS[r.f][1];return `<div class="smrule" data-i="${i}">
+        <select data-r="f" aria-label="Rule ${i+1}">${opt(Object.entries(Smart.FIELDS).map(([k,v])=>[k,v[0]]),r.f)}</select>
+        <select data-r="op" aria-label="Rule ${i+1} test">${opt(Smart.OPS[kind],r.op)}</select>
+        <input data-r="v" value="${esc(r.v)}" ${kind==="text"?"":'inputmode="numeric"'} aria-label="Rule ${i+1} value" placeholder="${kind==="date"?"days":kind==="num"?"number":"text"}">
+        <button type="button" class="ib" data-del="${i}" aria-label="Remove rule ${i+1}">${icon("close")}</button></div>`}).join("")}</div>
+      <div><button type="button" class="chip" id="smAdd">${icon("add")}Add rule</button></div>
+      <div class="smmatch">Order <select id="smSort" aria-label="Order">${opt([["","Library order"],...Smart.SORTS],sm.sort)}</select> at most <input id="smLimit" inputmode="numeric" value="${sm.limit||""}" placeholder="all" aria-label="Most songs"> songs</div>
+      <p id="smCount" class="taghint"></p>`;
+    count();
+  };
+  const read=()=>{const n=$("smName");if(n)b.dataset.name=n.value;
+    sm={match:$("smMatch").value,sort:$("smSort").value,limit:$("smLimit").value,rules:[...b.querySelectorAll(".smrule")].map(r=>({f:r.querySelector('[data-r="f"]').value,op:r.querySelector('[data-r="op"]').value,v:r.querySelector('[data-r="v"]').value.trim()}))};
+    sm=Smart.tidy(sm)};
+  const count=()=>{const n=Smart.tracks(sm,S.tracks,S.stats).length;$("smCount").textContent=`${n} song${n===1?"":"s"} match right now. The playlist keeps itself up to date.`};
+  b.oninput=e=>{if(e.target.id==="smName")return;read();count()};
+  b.onchange=e=>{if(e.target.dataset.r==="f"){read();draw()}};
+  b.onclick=e=>{const s=e.target.closest("[data-start],[data-del],#smAdd");if(!s)return;read();
+    if(s.dataset.start!=null){const [n,v]=SMART_START[+s.dataset.start];sm=Smart.tidy(v);if(!b.dataset.name)b.dataset.name=n}
+    else if(s.dataset.del!=null)sm.rules.splice(+s.dataset.del,1);
+    else sm.rules.push({f:"genre",op:"is",v:""});
+    draw()};
+  b.dataset.name="";draw();$("modalOk").textContent=pl?"Save":"Create";$("modal").classList.remove("hidden");$("smName").focus();
+  const close=()=>{$("modal").classList.add("hidden");$("modal").classList.remove("wide");b.oninput=b.onchange=b.onclick=null};
+  $("modalCancel").onclick=close;
+  $("modalForm").onsubmit=e=>{e.preventDefault();read();const name=$("smName").value.trim();
+    if(!name){toast("Give the playlist a name");$("smName").focus();return}
+    const bad=sm.rules.find(r=>r.v===""||(Smart.FIELDS[r.f][1]!=="text"&&!/^\d+(\.\d+)?$/.test(r.v)));
+    if(bad){toast(Smart.FIELDS[bad.f][1]==="text"?"Fill in every rule, or remove the empty one":`${Smart.FIELDS[bad.f][0]} needs a number`);return}
+    if(pl){pl.name=name;pl.smart=sm}else{pl={id:"p"+Date.now(),name,keys:[],smart:sm};S.playlists.push(pl)}
+    smartList(pl);savePlaylists();close();toast(`Saved ${name}`);
+    if(S.route.page==="cat"&&S.route.cat==="playlists")render();else go({page:"cat",cat:"playlists",key:pl.id})};
+}
 async function tagEditor(list){
   list=[...new Set(list)].filter(canTag);
   if(!list.length){toast("These songs' tags can't be edited here");return}
@@ -1804,7 +1857,7 @@ function trackMenu(anchor,t,opt={}){
   showMenu(anchor,items);
 }
 function playlistMenu(anchor,tracks,after){
-  const items=shownPlaylists().map(p=>["list",p.name,()=>{let n=0;for(const t of tracks)if(!p.keys.includes(t.key)){p.keys.push(t.key);n++}keepStreams(p,tracks);savePlaylists();toast(`Added ${n} to ${p.name}`);after&&after()}]);
+  const items=shownPlaylists().filter(p=>!p.smart).map(p=>["list",p.name,()=>{let n=0;for(const t of tracks)if(!p.keys.includes(t.key)){p.keys.push(t.key);n++}keepStreams(p,tracks);savePlaylists();toast(`Added ${n} to ${p.name}`);after&&after()}]);
   items.push(["add","New playlist…",()=>newPlaylist(tracks,after)]);
   setTimeout(()=>showMenu(anchor,items),0);
 }
@@ -1918,7 +1971,7 @@ async function exportAll(){
 // Puts the saved values in place, or leaves all of them as they were. Returns a function that takes them back.
 function storeAll(s){
   const old={},back=()=>{for(const k in old)try{old[k]==null?localStorage.removeItem(k):localStorage.setItem(k,old[k])}catch{}store.locked=false};
-  if(isList(s.playlists))s.playlists=s.playlists.filter(p=>isObj(p)&&typeof p.name==="string"&&isList(p.keys)).map((p,i)=>({...p,id:String(p.id||"p"+Date.now()+"-"+i)}));
+  if(isList(s.playlists))s.playlists=s.playlists.filter(p=>isObj(p)&&typeof p.name==="string"&&isList(p.keys)).map((p,i)=>({...p,id:String(p.id||"p"+Date.now()+"-"+i),...(p.smart?{smart:Smart.tidy(p.smart)}:{})}));
   store.locked=true; // nothing may save the old values again before the restart
   try{for(const k in BACKUP)if(BACKUP[k](s[k])){const n="pulse."+k;old[n]=localStorage.getItem(n);localStorage.setItem(n,JSON.stringify(s[k]))}}catch{back();return null}
   return back;
