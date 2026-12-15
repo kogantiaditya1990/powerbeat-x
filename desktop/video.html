@@ -299,8 +299,8 @@ $("lock").onclick=()=>go("lock","on");$("lockbtn").onclick=()=>{if(S.locked==="o
 $("end").onclick=()=>{left=!left;paint()};
 // The side panel: "video" (⋮), "audio", "subs" and "search". A second click on the same button closes it.
 let mKind="video";
-function openPanel(kind){const same=menuOpen()&&mKind===kind;if(mKind==="search"&&kind!=="search")go("searchOpen",false);mKind=kind;if(same){closePanel();return}menu();$("menu").classList.add("show");show();if(kind==="search")setTimeout(()=>{const q=$("fQ");if(q){q.focus();q.select()}},60)}
-function closePanel(){if(mKind==="search")go("searchOpen",false);$("menu").classList.remove("show")}
+function openPanel(kind){const same=menuOpen()&&mKind===kind;if((mKind==="search"||mKind==="speech")&&kind!=="search"&&kind!=="speech")go("searchOpen",false);mKind=kind;if(same){closePanel();return}menu();$("menu").classList.add("show");show();if(kind==="search")setTimeout(()=>{const q=$("fQ");if(q){q.focus();q.select()}},60)}
+function closePanel(){if(mKind==="search"||mKind==="speech")go("searchOpen",false);$("menu").classList.remove("show")}
 $("more").onclick=()=>openPanel("video");$("sleepc").onclick=()=>openPanel("video");
 $("pipb").onclick=()=>go("pip",true);$("pipx").onclick=()=>go("pip",false);$("aonlyBack").onclick=()=>go("audioOnly");$("aud").onclick=()=>openPanel("audio");$("castb").onclick=()=>{if(!(menuOpen()&&mKind==="cast"))go("castFind");openPanel("cast")};$("subb").onclick=()=>openPanel("subs");
 $("replay").onclick=()=>go("toggle");$("endNext").onclick=()=>go("next");
@@ -321,6 +321,7 @@ function menu(){
   else if(mKind==="cast")m.innerHTML=castPanel();
   else if(mKind==="subs")m.innerHTML=subsPanel();
   else if(mKind==="search"){searchPanel();return}
+  else if(mKind==="speech"){speechPanel();return}
   else m.innerHTML=videoPanel();
   wire();
 }
@@ -355,7 +356,7 @@ function subsPanel(){
   const L=S.subLook||{},sw=c=>`<button class="sw${(L.color||"#ffffff").toLowerCase()===c[0]?" on":""}" data-k="look" data-f="color" data-v="${c[0]}" title="${c[1]}" aria-label="${c[1]}" style="background:${c[0]}"></button>`;
   return `${head("Subtitles")}${S.subVis===false?`<div class="row"><button data-k="subVis" class="on">Hidden: show them</button></div>`:""}
   <h3>Subtitle</h3>${tracks("sub",S.sid,"setSub","Off")}
-  <div class="row" style="margin-top:8px"><button data-k="loadSub">Open a file…</button><button data-k="openSearch">Search online…</button></div>
+  <div class="row" style="margin-top:8px"><button data-k="loadSub">Open a file…</button><button data-k="openSearch">Search online…</button><button data-k="openSpeech">From speech…</button></div>
   <p class="hint">You can also drop a subtitle file on the video.</p>
   <h3>Second subtitle</h3>${(S.tracks||[]).filter(t=>t.type==="sub").length>1?tracks("sub",S.sid2,"setSub2","Off"):`<p class="hint">With two or more subtitles, one more can show at the top, for example to learn a language.</p>`}
   <h3>Timing</h3><div class="val"><button class="ib" data-k="subDelay" data-v="-0.1" aria-label="Earlier">−</button><output>${secs(S.sdelay)}</output><button class="ib" data-k="subDelay" data-v="0.1" aria-label="Later">+</button><div class="row"><button data-k="subDelay0">In sync</button></div></div>
@@ -430,6 +431,7 @@ function act(k,v,f){const L=S.subLook||{};
     if(k==="lookFont"){go("look",{font:v});return}
     if(k==="lookFlag"){go("look",{[v]:v==="shadow"?L.shadow===false:!L[v]});return}
     if(k==="openSearch"){openPanel("search");go("searchOpen",true);return}
+    if(k==="openSpeech"){openPanel("speech");go("searchOpen",true);go("whisper","state");return}
   go(k,v===undefined?undefined:k==="speed"?+v:v)}
 
 /* ---------- The right-click menu ---------- */
@@ -477,6 +479,7 @@ function cmItems(){
       "-",
       {t:"Open a file…",run:()=>act("loadSub")},
       {t:"Search online…",run:()=>act("openSearch")},
+      {t:"Make from speech…",run:()=>act("openSpeech")},
       {t:"Timing and look…",run:()=>openPanel("subs")}]},
     {t:"Playback",sub:()=>[
       {h:"Repeat"},...radio([["off","Off"],["all","All"],["one","This video"]],S.loop,v=>act("loop",v)),
@@ -553,6 +556,34 @@ addEventListener("resize",()=>{if(cmOpen())cmClose()});
 
 /* ---------- Finding subtitles online ---------- */
 let F={list:null,status:"",bad:false,busy:false};
+/* Subtitles from speech (desktop/whisper.js). */
+const W={model:"base",lang:"auto",english:false,state:null,busy:false,status:"",bad:false};
+const W_LANGS=[["auto","Find the language"],["en","English"],["hi","Hindi"],["te","Telugu"],["ta","Tamil"],["kn","Kannada"],["ml","Malayalam"],["mr","Marathi"],["bn","Bengali"],["es","Spanish"],["fr","French"],["de","German"],["it","Italian"],["pt","Portuguese"],["ru","Russian"],["ja","Japanese"],["ko","Korean"],["zh","Chinese"],["ar","Arabic"]];
+const W_PHASE={tool:"Downloading Whisper",model:"Downloading the speech model",sound:"Reading the sound",listen:"Listening and writing"};
+function speechMsg(w){
+  if(w.state)W.state=w.state;
+  if(w.phase){W.busy=true;W.bad=false;W.status=`${W_PHASE[w.phase]||"Working"}… ${w.progress>0?Math.round(w.progress*100)+" %":""}`}
+  if(w.done){W.busy=false;W.bad=false;W.status=`Added ${w.done}`}
+  if(w.error){W.busy=false;W.bad=true;W.status=w.error}
+  const st=mKind==="speech"&&$("wStatus"); // kept up to date while the controls are hidden too
+  if(w.phase&&st){st.textContent=W.status;st.className="status";return}
+  if(mKind==="speech"&&$("wGo"))speechPanel();
+}
+function speechPanel(){
+  const m=$("menu"),st=W.state,ms=st?st.models:null,opt=(list,cur)=>list.map(([v,n])=>`<option value="${v}"${v===cur?" selected":""}>${esc(n)}</option>`).join("");
+  const need=st?[!st.tool&&"the Whisper program (about 5 MB)",ms&&!ms[W.model].have&&`the ${ms[W.model].label.toLowerCase()} speech model (${ms[W.model].mb} MB)`].filter(Boolean):[];
+  m.innerHTML=`${head("Subtitles from speech")}<p class="hint">Whisper listens to the video and writes subtitles for it, here on this PC: nothing is uploaded. A long film can take several minutes.</p>
+  <h3>Quality</h3><div class="frow"><select id="wModel" aria-label="Quality">${opt(Object.entries(ms||{tiny:{label:"Fast",mb:75},base:{label:"Good",mb:142},small:{label:"Best",mb:466}}).map(([k,v])=>[k,`${v.label} (${v.mb} MB${v.have?", downloaded":""})`]),W.model)}</select></div>
+  <h3>Spoken language</h3><div class="frow"><select id="wLang" aria-label="Spoken language">${opt(W_LANGS,W.lang)}</select></div>
+  <div class="row"><button data-w="english" class="${W.english?"on":""}" aria-pressed="${W.english}">Write them in English</button></div>
+  ${need.length&&!W.busy?`<p class="hint">The first time, this downloads ${need.join(" and ")}, once.</p>`:""}
+  <div class="status${W.bad?" bad":""}" id="wStatus">${esc(W.status)}</div>
+  <div class="row" style="margin-top:10px"><button class="go" id="wGo">${W.busy?"Stop":"Make subtitles"}</button><button data-k="back">Back to subtitles</button></div>`;
+  $("mClose").onclick=closePanel;m.querySelector("[data-k=back]").onclick=()=>openPanel("subs");
+  $("wModel").onchange=e=>{W.model=e.target.value;speechPanel()};$("wLang").onchange=e=>{W.lang=e.target.value};
+  m.querySelector("[data-w=english]").onclick=()=>{W.english=!W.english;speechPanel()};
+  $("wGo").onclick=()=>{if(W.busy){go("whisper","stop");return}W.busy=true;W.bad=false;W.status="Starting…";speechPanel();go("whisper","make",{model:W.model,lang:W.lang,english:W.english})};
+}
 function searchPanel(){
   const m=$("menu");
   if(!S.hasKey){m.innerHTML=`${head("Find subtitles")}<p class="hint" style="font-size:15px">Subtitles are searched on OpenSubtitles.com with a free key of your own. Add it once in the app's Settings → Videos, then search here.</p><div class="row" style="margin-top:12px"><button data-k="back">Back</button></div>`;
@@ -572,6 +603,7 @@ function results(){
   r.querySelectorAll("button").forEach(b=>b.onclick=()=>{const x=F.list[+b.dataset.i];F.busy=true;F.status="Downloading…";F.bad=false;$("fStatus").textContent=F.status;$("fStatus").className="status";r.querySelectorAll("button").forEach(y=>y.disabled=true);go("getSub",x.fileId,x.lang)});
 }
 vp.onFound(m=>{
+  if(m.whisper){speechMsg(m.whisper);return}
   F.busy=false;
   if(m.error){F.status=m.error;F.bad=true}
   else if(m.list){F.list=m.list;F.status=m.list.length?`${m.list.length} found`:"";F.bad=false}

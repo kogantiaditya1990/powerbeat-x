@@ -11,6 +11,7 @@ const ytdl = require("./ytdl");
 const { createCaster } = require("./castctl");
 const videos = require("./videos");
 const subs = require("./subs");
+const whisper = require("./whisper");
 
 const ZOOMS = ["fit", "fill", "stretch", "100"];
 const ASPECTS = ["-1", "16:9", "4:3", "21:9", "2.35:1", "1:1"];
@@ -399,6 +400,7 @@ const DO = {
   viewZoom: (d) => turnView(0, 0, (+d || 0) * 8),
   viewReset: () => { if (st.v360) { st.look = { ...LOOK0 }; vfNow = null; applyPicture(); note("View reset"); } },
   search: (q, lang) => findSubs(q, lang),
+  whisper: (what, opt) => speech(what, opt),
   getSub: (fileId, lang) => getSub(fileId, lang),
   preview: (t) => preview(+t),
   focus: () => { if (!searching && win && !win.isFocused()) win.focus(); }
@@ -597,6 +599,15 @@ function searchOpen(on) {
 const found = (m) => { if (ui && !ui.isDestroyed()) ui.webContents.send("vp-found", m); };
 // Subtitles for a link go to the app's own subtitles folder, named after the video.
 const subFor = (v) => (net.isUrl(v.path) ? path.join(app.getPath("userData"), "subtitles", (v.name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").slice(0, 80) || "video") + ".mkv") : v.path);
+// Subtitles from speech (whisper.js): made on this PC, then added like a subtitle file.
+function speech(what, opt) {
+  if (what === "state") return found({ whisper: { state: whisper.state() } });
+  if (what === "stop") return whisper.stop();
+  const v = cur(); if (what !== "make" || !v) return;
+  whisper.make(v.path, opt || {}, (p) => found({ whisper: p })).then(
+    (file) => { if (cur() === v) addSub(file); found({ whisper: { done: path.basename(file), state: whisper.state() } }); },
+    (e) => found({ whisper: { error: e.message === "Stopped" ? "Stopped." : e.message, state: whisper.state() } }));
+}
 async function findSubs(q, lang) {
   const v = cur(); if (!v) return;
   try { found({ list: await subs.search(videos.osKey(), { file: net.isUrl(v.path) ? null : v.path, query: q, lang }) }); }

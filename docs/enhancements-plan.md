@@ -17,7 +17,7 @@ Each feature is built, tested in the app and shown before the next one starts. E
 | 8 | Duplicate finder | done |
 | 9 | Pitch and speed for music; audiobook mode | done |
 | 10 | Phone remote (QR code, same Wi-Fi) | done |
-| 11 | Auto subtitles from speech (Whisper), subtitle translation | later |
+| 11 | Auto subtitles from speech (Whisper), subtitle translation | done (translation into English only; the real Whisper download not yet tried) |
 | 12 | Discord status | later |
 
 Paid edition: none of these lock after the trial except where they belong to something that already locks
