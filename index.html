@@ -1186,14 +1186,17 @@ async function addFolder(){
   const had=savedFolder(r.folder),dir=had||r.folder; // added again: the same folder, however it is written
   const paths=await folderTree(dir,{title:had?"Folders in your library":"Choose what to add",ok:had?"Save":"Add folder",skipIfEmpty:true});if(!paths)return;
   if(had)await applyExcluded(dir,paths);else{const f=store.get("folders",[]);f.push(dir);store.set("folders",f);setExcluded(dir,paths)}
-  toast("Looking for music…");await loadFolder(dir);
+  toast("Looking for music…");await loadFolder(dir);syncWatch();
   if(S.route.page==="settings")render();
 }
 async function loadFolder(dir){const gen=folderGen,r=await desktop.scanFolder(dir,folderRules(dir));if(gen===folderGen)await ingest(r.items,dir)}
 // Compares the saved folders with the library: adds new songs, reads changed ones again and takes out deleted ones.
-let scanning=false;
-async function rescan(asked=false){
-  if(!desktop)return;if(scanning){if(asked)toast("Already checking your music folders");return}
+// The main process watches the music folders (watch.js) and says when something in them changed.
+let scanning=false,scanAgain=false;
+const syncWatch=()=>{if(desktop&&desktop.watchFolders)desktop.watchFolders(store.get("folders",[])).catch(()=>{})};
+if(desktop&&desktop.onLibraryChanged)desktop.onLibraryChanged(()=>{if(scanning)scanAgain=true;else rescan(false,true)});
+async function rescan(asked=false,auto=false){
+  if(!desktop)return;if(scanning){if(asked)toast("Already checking your music folders");else scanAgain=true;return}
   scanning=true;const gen=folderGen,off=[];let added=0,changed=0,removed=0;
   try{
     if(asked)toast("Checking your music folders…");
@@ -1219,8 +1222,8 @@ async function rescan(asked=false){
     fillDurations();
     const n=(k,w)=>`${k} ${k===1?"song":"songs"} ${w}`,parts=[added&&n(added,"added"),changed&&n(changed,"updated"),removed&&n(removed,"removed")].filter(Boolean);
     if(off.length)toast(`Can't open ${off[0].split(/[\\/]/).pop()||off[0]}. Is the drive connected?`);
-    else if(changed||removed||(asked&&added))toast("Library: "+parts.join(", "));else if(asked)toast("Your library is up to date");
-  }finally{scanning=false}
+    else if(changed||removed||((asked||auto)&&added))toast("Library: "+parts.join(", "));else if(asked)toast("Your library is up to date");
+  }finally{scanning=false;if(scanAgain){scanAgain=false;setTimeout(()=>rescan(false,true),1000)}}
 }
 // Takes songs out of the library. Files on disk, playlists and play counts are kept.
 function removeTracks(list){
@@ -1237,7 +1240,7 @@ function removeTracks(list){
 }
 // Stops loading from saved folders and takes their songs out of the library. Files on disk, playlists and play counts are kept.
 function forgetFolders(){
-  folderGen++;store.set("folders",[]);store.set("excluded",{});
+  folderGen++;store.set("folders",[]);store.set("excluded",{});syncWatch();
   const gone=S.tracks.filter(t=>t.root!==null);if(gone.length)removeTracks(gone);
   render();toast(gone.length?`Folders forgotten, ${gone.length} song${gone.length===1?"":"s"} removed from the library`:"Folders forgotten");
 }
@@ -2782,7 +2785,7 @@ $("vol").value=S.settings.volume;paintRange($("vol"));
 document.body.classList.toggle("desk",!!desktop);showCompact(!!desktop?.compact);
 cleanPeq();applyLook();applyDsp();updateModes();onTrackChange();render();requestAnimationFrame(tick);if(desktop?.bar)showBar(true);
 addEventListener("resize",()=>{if($("curve"))drawCurve();drawPeq()});
-if(desktop)(async()=>{try{await loadLibrary();render();{const m=sessionStorage.getItem("pulse.imported");if(m){sessionStorage.removeItem("pulse.imported");toast(m)}}await restoreSession()}catch(e){sessionReady=true;console.warn(e)}try{await openFiles(await desktop.takeOpened())}catch(e){console.warn(e)}if(S.side==="video")setTimeout(()=>desktop.prepareVideo(),2500);await rescan()})();
+if(desktop)(async()=>{try{await loadLibrary();render();{const m=sessionStorage.getItem("pulse.imported");if(m){sessionStorage.removeItem("pulse.imported");toast(m)}}await restoreSession()}catch(e){sessionReady=true;console.warn(e)}try{await openFiles(await desktop.takeOpened())}catch(e){console.warn(e)}if(S.side==="video")setTimeout(()=>desktop.prepareVideo(),2500);await rescan();syncWatch()})();
 </script>
 </body>
 </html>

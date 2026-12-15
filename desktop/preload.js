@@ -19,6 +19,9 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   // Export and import (backup.js). Each answers { ok } or { error }.
   backup: (what, ...args) => (["save", "open", "prepare", "apply"].includes(what) ? ipcRenderer.invoke("backup-" + what, ...args) : null),
   // Import and export of single playlists (playlist-files.js). open(library), save(options, playlists).
+  // The library updates itself (watch.js): the music folders to watch, and a call when something in them changed.
+  watchFolders: (dirs) => ipcRenderer.invoke("watch-folders", dirs),
+  onLibraryChanged: (cb) => ipcRenderer.on("library-changed", () => cb()),
   // The tag editor (tags.js): read(paths), write(paths, changes, cover), pickCover().
   tags: (what, ...args) => (["read", "write", "pick-cover"].includes(what) ? ipcRenderer.invoke("tags-" + what, ...args) : null),
   // Lyrics from LRCLIB (lyrics.js): find(song, {save}), wrong(song).

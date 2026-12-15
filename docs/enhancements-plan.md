@@ -9,9 +9,9 @@ Each feature is built, tested in the app and shown before the next one starts. E
 |---|---|---|
 | 1 | Online lyrics | done |
 | 2 | Tag editor | done |
-| 3 | Seek-bar preview thumbnails (video) | in progress |
-| 4 | Library updates itself (folder watching) | planned |
-| 5 | Smart playlists | planned |
+| 3 | Seek-bar preview thumbnails (video) | done (already in the player) |
+| 4 | Library updates itself (folder watching) | done |
+| 5 | Smart playlists | in progress |
 | 6 | Internet radio directory | later |
 | 7 | Taskbar progress and thumbnail buttons, tray icon | later |
 | 8 | Duplicate finder | later |
