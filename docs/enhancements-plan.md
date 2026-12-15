@@ -14,7 +14,7 @@ Each feature is built, tested in the app and shown before the next one starts. E
 | 5 | Smart playlists | done |
 | 6 | Internet radio directory | done |
 | 7 | Taskbar progress and thumbnail buttons, tray icon | done |
-| 8 | Duplicate finder | later |
+| 8 | Duplicate finder | done |
 | 9 | Pitch and speed for music; audiobook mode | later |
 | 10 | Phone remote (QR code, same Wi-Fi) | later |
 | 11 | Auto subtitles from speech (Whisper), subtitle translation | later |

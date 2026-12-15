@@ -411,6 +411,9 @@ select :is(option,optgroup){background-color:color-mix(in srgb,var(--bg) 88%,rgb
 .tagcover span{flex:1;color:var(--muted);font-size:calc(14px*var(--ts))}
 #tagArt{width:56px;height:56px;border-radius:10px;background:var(--field);overflow:hidden;flex:none}#tagArt img{width:100%;height:100%;object-fit:cover}
 .taghint{font-size:calc(13px*var(--ts))}
+.dupgrp{border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:12px}.dupgrp header{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.dupgrp .grow,.duprow .grow{min-width:0;flex:1}.dupgrp b,.dupgrp small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dupgrp small{color:var(--muted);font-size:calc(13px*var(--ts))}
+.duprow{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:12px;opacity:.72}.duprow.keep{opacity:1;background:rgb(var(--fg)/6%)}
 .radsearch input{width:100%;background:var(--field);border:1px solid var(--line);border-radius:var(--pill);padding:12px 18px;outline:0;user-select:text;font-size:calc(15px*var(--ts))}
 .radsearch input:focus{border-color:var(--accent)}
 .radtabs,.radtags{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.radtags h3{width:100%;margin:10px 0 2px}
@@ -685,6 +688,7 @@ body.compact #selbar .chip{padding:0 13px;font-size:calc(14px*var(--ts));height:
 <script src="desktop/playlist-ui.js"></script>
 <script src="desktop/exclude.js"></script>
 <script src="desktop/smart.js"></script>
+<script src="desktop/dupes.js"></script>
 <script src="desktop/folder-ui.js"></script>
 <script>
 "use strict";
@@ -1322,7 +1326,7 @@ function go(route,push=true){
   if(innerWidth<1100)$("player").classList.remove("open");
 }
 function back(){if(S.hist.length)go(S.hist.pop(),false);else go({page:"library"},false)}
-function navTab(){const p=S.route.page;return p==="cat"||p==="settings"||p==="radio"?"library":p}
+function navTab(){const p=S.route.page;return p==="cat"||p==="settings"||p==="radio"||p==="dupes"?"library":p}
 document.querySelectorAll("[data-nav]").forEach(b=>{b.innerHTML=icon({library:"navLib",eq:"navEq",search:"navSearch",queue:"navQueue"}[b.dataset.nav]);
   b.onclick=()=>{const n=b.dataset.nav;if(n==="eq")go({page:"eq",tab:store.get("eqTab","eq")});else go({page:n})}});
 
@@ -1553,6 +1557,7 @@ function render(){
   if(r.page==="eq")return renderAudio(P,r.tab||"eq");
   if(r.page==="queue")return renderQueue(P);
   if(r.page==="radio"&&desktop)return renderRadio(P);
+  if(r.page==="dupes"&&desktop)return renderDupes(P);
   if(r.page==="settings")return renderSettings(P,r.sub);
 }
 const sideSwitch=()=>desktop?`<div class="side" role="tablist" aria-label="Music or video">${[["music","Music"],["video","Video"]].map(([k,n])=>`<button role="tab" data-side="${k}" aria-selected="${S.side===k}" title="${n} player (Ctrl+Tab)">${n}</button>`).join("")}</div>`:"";
@@ -1560,7 +1565,7 @@ function headerHtml(title,{back=false,sub="",more=true}={}){
   return `<header class="ph">${back?`<button class="circ sm ghost" data-act="back" aria-label="Back">${icon("back")}</button>`:""}<div style="min-width:0;flex:1"><h1>${esc(title)}</h1>${sub?`<div class="sub">${esc(sub)}</div>`:""}</div>${back?"":sideSwitch()}${more?`<button class="circ" data-act="more" aria-label="More options">${icon("more")}</button>`:""}</header>`;
 }
 function bindHeader(P,moreItems){const b=P.querySelector('[data-act="back"]');if(b)b.onclick=back;P.querySelectorAll(".side [data-side]").forEach(x=>x.onclick=()=>setSide(x.dataset.side));const m=P.querySelector('[data-act="more"]');if(m&&moreItems)m.onclick=()=>showMenu(m,moreItems())}
-function libMenu(){return [...(desktop?[["video","Video player",()=>setSide("video")]]:[]),["add","Add files",addFiles],["addFolder","Add folder",addFolder],...(desktop?[["history","Rescan music folders",()=>rescan(true)]]:[]),...(desktop?[[S.compact?"full":"phone",S.compact?"Full window":"Compact mode",()=>setCompact(!S.compact)],["bar","Top bar",()=>setBar(true)],["edgeR","Auto-hide",()=>go({page:"settings",sub:"edge"})]]:[]),["palette","Themes",()=>go({page:"settings",sub:"look"})],["settings","Settings",()=>go({page:"settings"})]]}
+function libMenu(){return [...(desktop?[["video","Video player",()=>setSide("video")]]:[]),["add","Add files",addFiles],["addFolder","Add folder",addFolder],...(desktop?[["history","Rescan music folders",()=>rescan(true)],["album","Find duplicate songs",()=>go({page:"dupes"})]]:[]),...(desktop?[[S.compact?"full":"phone",S.compact?"Full window":"Compact mode",()=>setCompact(!S.compact)],["bar","Top bar",()=>setBar(true)],["edgeR","Auto-hide",()=>go({page:"settings",sub:"edge"})]]:[]),["palette","Themes",()=>go({page:"settings",sub:"look"})],["settings","Settings",()=>go({page:"settings"})]]}
 
 function renderLibrary(P){
   P.innerHTML=`<div class="wrap">${headerHtml("Library")}
@@ -1758,6 +1763,45 @@ function renderRadio(P){
   const T=$("radTags"),tags=()=>{T.innerHTML=`<h3>Genres</h3>${RAD.tags.map(t=>`<button class="chip" data-tag="${esc(t)}">${esc(t)}</button>`).join("")}`;
     T.onclick=e=>{const b=e.target.closest("[data-tag]");if(b){RAD.q=b.dataset.tag;RAD.tab="search";render();$("page").scrollTop=0}}};
   if(RAD.tags)tags();else if(RAD.tags!==false){RAD.tags=false;desktop.radio("find","tags").then(r=>{RAD.tags=r&&r.ok&&r.ok.length?r.ok:null;if(RAD.tags&&S.route.page==="radio"&&document.getElementById("radTags"))render()})}
+}
+/* Duplicate finder (desktop/dupes.js): copies of the same song. The copies not kept go to the Recycle Bin; playlists
+   and play counts move over to the copy that is kept. Groups marked "Not duplicates" are kept in "dupesIgnored". */
+const DUP={keep:new Map()};
+function dupeInfo(t){const ext=(t.path.split(".").pop()||"").toUpperCase(),k=Dupes.kbps(t);
+  return [ext,Dupes.lossless(t)?"lossless":k?`about ${k} kbit/s`:"",t.size?`${(t.size/1048576).toFixed(1)} MB`:"",t.duration?fmt(t.duration):""].filter(Boolean).join(" · ")}
+function renderDupes(P){
+  const ignored=new Set(store.get("dupesIgnored",[])),groups=Dupes.find(S.tracks.filter(t=>!t.pending),ignored);
+  for(const g of groups)if(!DUP.keep.has(g.id)||!g.tracks.includes(DUP.keep.get(g.id)))DUP.keep.set(g.id,g.tracks[0]);
+  const extra=groups.reduce((n,g)=>n+g.tracks.length-1,0);
+  P.innerHTML=`<div class="wrap">${headerHtml("Duplicate songs",{back:true,more:false,sub:groups.length?`${groups.length} song${groups.length===1?"":"s"} with copies · ${extra} cop${extra===1?"y":"ies"} could go`:"No copies found"}) }
+    ${groups.length?`<p class="taghint">Songs match when their title, artist and length agree. The copy to keep is chosen for you (lossless first, then the highest bitrate); pick another with its button. Copies not kept go to the Recycle Bin, and your playlists and play counts move to the copy you keep.</p>
+    <div class="pills" style="margin:12px 0 18px"><button class="opill" data-act="clean">${icon("del")}Move ${extra} cop${extra===1?"y":"ies"} to the Recycle Bin…</button></div>`:`<div class="empty">No duplicate songs in your library.${ignored.size?` ${ignored.size} group${ignored.size===1?" is":"s are"} marked as not duplicates. <button class="chip" data-act="unignore">Show them again</button>`:""}</div>`}
+    <div id="dupList">${groups.map((g,gi)=>`<section class="dupgrp" data-g="${gi}"><header><div class="grow"><b>${esc(g.tracks[0].title)}</b><small>${esc(g.tracks[0].artist)} · ${g.tracks.length} copies</small></div><button class="chip" data-not="${gi}">Not duplicates</button></header>
+      ${g.tracks.map((t,ti)=>{const keep=DUP.keep.get(g.id)===t;return `<div class="duprow${keep?" keep":""}"><button class="ib" data-play="${gi}:${ti}" aria-label="Play this copy">${icon("play")}</button><div class="grow"><b>${esc(dupeInfo(t))}</b><small title="${esc(t.path)}">${esc(t.path)}</small></div><button class="chip${keep?" on":""}" data-keep="${gi}:${ti}" aria-pressed="${keep}">${keep?"Keep":"Keep this"}</button></div>`}).join("")}</section>`).join("")}</div></div>`;
+  bindHeader(P);
+  const two=s=>s.split(":").map(Number);
+  P.onclick=e=>{const b=e.target.closest("[data-keep],[data-play],[data-not],[data-act]");if(!b)return;
+    if(b.dataset.keep){const [gi,ti]=two(b.dataset.keep);DUP.keep.set(groups[gi].id,groups[gi].tracks[ti]);render()}
+    else if(b.dataset.play){const [gi,ti]=two(b.dataset.play);setQueue([groups[gi].tracks[ti]],0,"Duplicates")}
+    else if(b.dataset.not){const g=groups[+b.dataset.not];store.set("dupesIgnored",[...ignored,g.id]);toast("Marked as not duplicates");render()}
+    else if(b.dataset.act==="unignore"){store.set("dupesIgnored",[]);render()}
+    else if(b.dataset.act==="clean")dupeClean(groups)};
+}
+function dupeClean(groups){
+  const pairs=groups.flatMap(g=>{const keep=DUP.keep.get(g.id);return g.tracks.filter(t=>t!==keep).map(t=>[t,keep])});
+  confirmBox("Move copies to the Recycle Bin?",`<p>${pairs.length} file${pairs.length===1?"":"s"} will be moved to the Recycle Bin, so you can still get ${pairs.length===1?"it":"them"} back from there. The copy you keep of each song stays.</p><p>Playlists and play counts move to the copies you keep.</p>`,"Move to Recycle Bin",async()=>{
+    // Playlists and counts first, so nothing points at a file that's gone.
+    for(const [t,keep] of pairs){
+      for(const pl of S.playlists){if(pl.smart)continue;const i=pl.keys.indexOf(t.key);if(i<0)continue;if(pl.keys.includes(keep.key))pl.keys.splice(i,1);else pl.keys[i]=keep.key}
+      const a=S.stats[t.key];if(a){const b=S.stats[keep.key]||(S.stats[keep.key]={});b.plays=(b.plays||0)+(a.plays||0);b.last=Math.max(b.last||0,a.last||0);b.added=Math.min(b.added||Infinity,a.added||Infinity);if(!isFinite(b.added))delete b.added}
+    }
+    savePlaylists();store.set("stats",S.stats);
+    const list=pairs.map(p=>p[0]);removeTracks(list); // stops any of them that's playing, so the file isn't in use
+    const res=await desktop.trashSongs(list.map(t=>t.path)),bad=res.filter(r=>!r.ok);
+    libraryChanged();render();
+    if(bad.length){toast(`${res.length-bad.length} moved to the Recycle Bin. ${bad.length} couldn't be moved: ${bad[0].error}`);rescan()} // puts the ones still there back
+    else toast(`Moved ${res.length} cop${res.length===1?"y":"ies"} to the Recycle Bin`);
+  });
 }
 function smartList(pl){const l=Smart.tracks(pl.smart,S.tracks,S.stats);pl.keys=l.map(t=>t.key);return l}
 const SMART_START=[["Recently added",{rules:[{f:"added",op:"within",v:"30"}],sort:"added"}],["Most played",{rules:[{f:"plays",op:"gt",v:"0"}],sort:"plays",limit:50}],

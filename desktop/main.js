@@ -286,6 +286,16 @@ ipcMain.handle("read-text", async (_e, p) => {
 });
 
 // Moves a playlist file to the Recycle Bin. Playlist files only, never music.
+// The duplicate finder moves the copies not kept to the Recycle Bin, one by one.
+ipcMain.handle("trash-songs", async (_e, paths) => {
+  const out = [];
+  for (const p of Array.isArray(paths) ? paths.slice(0, 5000) : []) {
+    if (typeof p !== "string" || !path.isAbsolute(p) || !AUDIO.test(p) || /\.(lrc|m3u8?)$/i.test(p)) { out.push({ path: p, ok: false, error: "Not a song file." }); continue; }
+    try { await shell.trashItem(path.normalize(p)); out.push({ path: p, ok: true }); }
+    catch (e) { out.push({ path: p, ok: false, error: /ENOENT|not found|cannot find/i.test(String(e && e.message)) ? "The file isn't there any more." : "The file is in use or can't be moved." }); }
+  }
+  return out;
+});
 ipcMain.handle("trash-playlist", async (_e, p) => {
   if (!path.isAbsolute(p) || !/\.m3u8?$/i.test(p)) throw new Error("Not a playlist file");
   try { await fs.access(p); } catch (e) { if (e.code === "ENOENT") return "missing"; throw e; }
