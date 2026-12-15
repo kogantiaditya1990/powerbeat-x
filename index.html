@@ -253,6 +253,8 @@ body:not(.desk) :is(#pCompact,#pTop),body.compact #pTop,body:not(.compact) #pEdg
 #lyrics{position:absolute;inset:0;border-radius:26px;background:#000c;backdrop-filter:blur(10px);overflow:auto;padding:26px 20px;text-align:center;font-size:calc(18px*var(--ts));font-weight:600;line-height:1.75;color:#ffffff80;scroll-behavior:smooth}
 #lyrics p{margin:0 0 6px}
 #lyrics p.cur{color:#fff;font-size:calc(21px*var(--ts))}
+#lyrics .lyrsrc{margin:14px 0 4px;font-size:calc(12.5px*var(--ts));font-weight:500;opacity:.6}
+#lyrics .lyrsrc button{text-decoration:underline;font:inherit;color:inherit}
 .pmeta{min-width:0}
 #pTitle{font-size:calc(28px*var(--ts));font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pSub{font-weight:600;color:rgb(var(--fg)/78%);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -747,7 +749,7 @@ const PAID=desktop?.edition==="paid",LIC={s:null,locked:false,asked:null};
 const proLocked=()=>LIC.locked;
 
 /* ---------- State ---------- */
-const DEFAULTS={v:2,accent:"#35e35f",crossfade:0,volume:80,eqOn:true,toneOn:true,limitOn:false,preset:"Flat",userPresets:{},gains:Array(10).fill(0),preamp:0,bass:50,treble:50,balance:0,expand:0,mono:false,tempoOn:false,tempo:1,
+const DEFAULTS={v:2,lyricsOnline:true,lyricsSave:false,accent:"#35e35f",crossfade:0,volume:80,eqOn:true,toneOn:true,limitOn:false,preset:"Flat",userPresets:{},gains:Array(10).fill(0),preamp:0,bass:50,treble:50,balance:0,expand:0,mono:false,tempoOn:false,tempo:1,
   reverbOn:false,rv:{damp:.35,filter:.1,fade:.45,preDelay:.08,preDelayMix:.25,size:.4,mix:.25},rvPreset:"Medium Room",rvUserPresets:{},vizMode:"bars",bgStyle:"art",bgIntensity:.8,theme:"classic",accents:{},assign:{song:{},album:{},folder:{}},auto:null,
   themeAuto:false,themeLight:"daylight",themeDark:"classic",bgBlur:1,bgColor:1,bgBright:1,textSize:1,eqViz:true,
   peqOn:false,peq:[],peqPre:0,peqName:"",
@@ -2215,7 +2217,7 @@ function openPicker(kind,target){
 }
 
 /* ---------- Settings ---------- */
-const SETS=[...(PAID?[["licence","Licence","Free trial, licence key, updates","check","#c99a2e"]]:[]),["look","Look and Feel","Themes, text size, accent color, background","palette","#6f5fd6"],["audio","Audio","Volume leveling, speakers, crossfade, sleep timer","vol","#c0506a"],["viz","Visualization","Spectrum bars, waveform, off","viz","#8f5fd0"],["library","Library","Add music, music folders, rescan, clear","folder","#3f78d0"],...(desktop?[["lastfm","Last.fm","Keep track of what you play on Last.fm","history","#b3261e"]]:[]),["misc","Misc","Keyboard shortcuts, export and import settings","keyboard","#2f8ca8"],...(desktop?[["edge","Auto-hide","Hide at the screen edge, show on hover","edgeR","#4f8f5a"]]:[]),...(desktop?[["bar","Top bar","A thin player at the top of the screen","bar","#a0662f"],["videos","Videos","Video folders, hidden folders, NEW tag","video","#c4475c"],["files","Opening files","Songs and videos from Explorer, default apps","folder","#7a5cc4"]]:[]),["about","About","Version and credits","info","#6b6b70"]];
+const SETS=[...(PAID?[["licence","Licence","Free trial, licence key, updates","check","#c99a2e"]]:[]),["look","Look and Feel","Themes, text size, accent color, background","palette","#6f5fd6"],["audio","Audio","Volume leveling, speakers, crossfade, sleep timer","vol","#c0506a"],["viz","Visualization","Spectrum bars, waveform, off","viz","#8f5fd0"],["library","Library","Add music, music folders, rescan, clear","folder","#3f78d0"],...(desktop?[["lyrics","Lyrics","Find lyrics online, save them next to songs","lyrics","#2f9e8f"]]:[]),...(desktop?[["lastfm","Last.fm","Keep track of what you play on Last.fm","history","#b3261e"]]:[]),["misc","Misc","Keyboard shortcuts, export and import settings","keyboard","#2f8ca8"],...(desktop?[["edge","Auto-hide","Hide at the screen edge, show on hover","edgeR","#4f8f5a"]]:[]),...(desktop?[["bar","Top bar","A thin player at the top of the screen","bar","#a0662f"],["videos","Videos","Video folders, hidden folders, NEW tag","video","#c4475c"],["files","Opening files","Songs and videos from Explorer, default apps","folder","#7a5cc4"]]:[]),["about","About","Version and credits","info","#6b6b70"]];
 const ACCENTS=[["Green","#35e35f"],["Lime","#c6f21e"],["Cyan","#2fd4ff"],["Blue","#4d8dff"],["Violet","#a78bff"],["Pink","#ff4fa3"],["Red","#ff453a"],["Amber","#ff9f1c"],["White","#f2f2f2"]];
 // accent: the theme's own accent color, used until the user picks another one for it. art: shows blurred album art.
 const THEMES=[
@@ -2257,6 +2259,8 @@ function settingsBody(sub){
     <div class="setrow"><div>Crossfade<small>Blend the end of one track into the next. Off keeps playback gapless.</small></div><div style="display:flex;align-items:center;gap:12px;min-width:260px"><input type="range" id="cf" min="0" max="12" step="1" value="${s.crossfade}"><b id="cfv" style="min-width:110px">${s.crossfade?s.crossfade+" s":"Off (gapless)"}</b></div></div>
     <div class="setrow"><div>Sleep timer<small>${left?`Pausing in about ${left} min.`:"Fade out and pause after a set time."}</small></div><div class="pills">${[15,30,45,60,90].map(m=>`<button class="chip" data-sleep="${m}">${m} min</button>`).join("")}${S.sleepAt?`<button class="chip on" data-sleep="0">Cancel</button>`:""}</div></div>
     <div class="setrow"><div>Equalizer, tone, limiter and reverb<small>Open the audio screen from the second tab in the dock.</small></div><button class="btn" id="goEq">Open</button></div>`;
+  if(sub==="lyrics")body=`<div class="setrow"><div>Find lyrics online<small>For songs without a .lrc file or lyrics in their tags, LRCLIB (lrclib.net) is asked while the lyrics panel is open. Only the song's title, artist, album and length are sent, once per song.</small></div>${pick("lyricsOnline",[["true","On"],["false","Off"]],String(s.lyricsOnline))}</div>
+    <div class="setrow"><div>Save found lyrics next to the songs<small>As a .lrc file named like the song, so other players show them too. A file that is already there is never replaced.</small></div>${pick("lyricsSave",[["true","On"],["false","Off"]],String(s.lyricsSave))}</div>`;
   if(sub==="viz")body=`<div class="setrow"><div>Visualizer style<small>Shown under the album art in the player.</small></div><select id="vizMode"><option value="bars">Spectrum bars</option><option value="wave">Waveform</option><option value="off">Off</option></select></div>
     <div class="setrow"><div>Spectrum behind the equalizer<small>Shows the sound live behind the sliders, each slider over its own frequencies.</small></div>${pick("eqViz",[["true","On"],["false","Off"]],String(s.eqViz))}</div>`;
   if(sub==="library")body=`<div class="setrow"><div>${S.tracks.length} tracks loaded<small>${desktop?"Your library opens right away. Your folders are then checked for new, changed and deleted songs.":"In the browser, files stay loaded until you close the tab. Playlists, play counts, EQ and settings are remembered."}</small></div><div class="pills"><button class="btn" id="sAdd">Add files</button><button class="btn" id="sDir">Add folder</button></div></div>
@@ -2346,7 +2350,7 @@ async function licenceSet(s){
 }
 if(PAID){desktop.onLicence(licenceSet);desktop.licence("status").then(licenceSet)}
 // Other words people may search for, by the name of the setting.
-const SET_WORDS={"Theme":"dark mode light skin design colour classic glass black daylight neon hifi","Follow Windows":"automatic system dark mode light theme","Accent color":"colour highlight","Background":"art blur black wallpaper","Background look":"blur brightness saturation colour strength intensity dim","Text size":"font bigger larger smaller zoom","Volume leveling":"loudness normalize replay gain replaygain quiet loud","Play through":"output device speaker headphones bluetooth sound card audio","Pause when headphones disconnect":"unplug bluetooth headset","Continue long tracks":"resume audiobook podcast mix position remember","Skip short songs":"ringtone length duration","Crossfade":"gapless blend fade transition","Sleep timer":"stop night bedtime","Visualizer style":"spectrum waveform bars","Spectrum behind the equalizer":"visualizer eq bars","Music folders":"directory scan library","Skip folders named":"exclude ignore hide subfolder ringtones recordings whatsapp directory","Missing covers":"album art artwork picture download","Top bar":"winamp windowshade thin dock toolbar strip screen","Other windows":"top bar always on top autohide reserve space","Connect Last.fm":"lastfm scrobble scrobbling history","Play history":"most played recently played counts reset","Keyboard shortcuts":"keys hotkeys","Export everything":"export settings backup copy save file","Import":"import settings restore backup file","Hide at the screen edge":"auto-hide dock side collapse","Hide after":"auto-hide delay"};
+const SET_WORDS={"Theme":"dark mode light skin design colour classic glass black daylight neon hifi","Follow Windows":"automatic system dark mode light theme","Accent color":"colour highlight","Background":"art blur black wallpaper","Background look":"blur brightness saturation colour strength intensity dim","Text size":"font bigger larger smaller zoom","Volume leveling":"loudness normalize replay gain replaygain quiet loud","Play through":"output device speaker headphones bluetooth sound card audio","Pause when headphones disconnect":"unplug bluetooth headset","Continue long tracks":"resume audiobook podcast mix position remember","Skip short songs":"ringtone length duration","Crossfade":"gapless blend fade transition","Sleep timer":"stop night bedtime","Visualizer style":"spectrum waveform bars","Find lyrics online":"lrclib internet download synced lyrics words","Save found lyrics next to the songs":"lrc file folder","Spectrum behind the equalizer":"visualizer eq bars","Music folders":"directory scan library","Skip folders named":"exclude ignore hide subfolder ringtones recordings whatsapp directory","Missing covers":"album art artwork picture download","Top bar":"winamp windowshade thin dock toolbar strip screen","Other windows":"top bar always on top autohide reserve space","Connect Last.fm":"lastfm scrobble scrobbling history","Play history":"most played recently played counts reset","Keyboard shortcuts":"keys hotkeys","Export everything":"export settings backup copy save file","Import":"import settings restore backup file","Hide at the screen edge":"auto-hide dock side collapse","Hide after":"auto-hide delay"};
 const EQ_ITEMS=[["Equalizer","Ten bands, preamp and presets","eq","eq bands bass treble sound preset"],["Bass and treble","Tone knobs below the equalizer","eq","tone"],["Parametric equalizer","Free filters, and corrections for your headphones","peq","autoeq headphones correction peq filter eq"],["Limiter","Keeps boosted sound from distorting","eq","limit clip"],["Tempo","Play faster or slower","tone","speed pitch"],["Balance, stereo and mono","Left, right and stereo width","tone","pan expand volume knob"],["Reverb","Room and hall effects","reverb","echo hall room"]];
 function settingsIndex(){
   const out=[],box=document.createElement("template");
@@ -2611,20 +2615,46 @@ if(desktop){
 }
 $("eqBtn").onclick=()=>go({page:"eq",tab:"eq"});$("queueBtn").onclick=()=>go({page:"queue"});
 $("pMore").onclick=e=>{const t=S.queue[S.qi];if(t)trackMenu(e.currentTarget,t);else showMenu(e.currentTarget,libMenu())};
-$("lyrBtn").onclick=()=>{const l=$("lyrics");l.classList.toggle("hidden");const on=!l.classList.contains("hidden");$("lyrBtn").classList.toggle("on",on);$("lyrBtn").classList.toggle("dim",!on);lyrIdx=-1};
+$("lyrBtn").onclick=()=>{const l=$("lyrics");l.classList.toggle("hidden");const on=!l.classList.contains("hidden");$("lyrBtn").classList.toggle("on",on);$("lyrBtn").classList.toggle("dim",!on);lyrIdx=-1;const t=S.queue[S.qi];if(on&&lyrOnline(t)&&!WEBLYR.has(t.key))loadLyrics(t)};
 $("art").ondblclick=togglePlay;
 
 /* Lyrics */
 let LYR=[],lyrIdx=-1;
+// A song's own lyrics (a .lrc file next to it, or its tags) come first. Without them, and with the lyrics panel open,
+// LRCLIB is asked (Settings › Lyrics). WEBLYR keeps the answers for this run, by song key.
+const WEBLYR=new Map();let lyrAsk=0;
+const lyrInfo=t=>({title:t.title,artist:t.artist,album:t.album,duration:t.duration||0,path:t.path});
+const lyrOnline=t=>!!(desktop&&desktop.lyrics&&S.settings.lyricsOnline&&t&&t.path&&!t.stream);
 function loadLyrics(t){
-  const box=$("lyrics");LYR=[];lyrIdx=-1;
+  const box=$("lyrics");LYR=[];lyrIdx=-1;const ask=++lyrAsk;
   if(!t){box.innerHTML="<p>No track playing</p>";return}
   const raw=S.lyricsFiles.get(baseName(t.path.split("/").pop()).toLowerCase())||S.lyricsFiles.get(t.title.toLowerCase())||t.lyrics||"";
-  if(!raw){box.innerHTML=`<p>No lyrics for this track.</p><p style="font-size:calc(14px*var(--ts));font-weight:500">Add a .lrc file with the same name as the audio file to see synced lyrics.</p>`;return}
+  if(raw){showLyrics(raw);return}
+  const web=WEBLYR.get(t.key);
+  if(web&&web.text){showLyrics(web.text,t);return}
+  if(lyrOnline(t)&&!web&&!box.classList.contains("hidden")){
+    box.innerHTML="<p>Looking for lyrics…</p>";
+    desktop.lyrics("find",lyrInfo(t),{save:!!S.settings.lyricsSave}).then(r=>{
+      if(r.error)WEBLYR.set(t.key,{error:r.error});
+      else WEBLYR.set(t.key,r.found?(r.instrumental?{instrumental:true}:{text:r.synced||r.plain}):{none:true});
+      if(ask===lyrAsk)loadLyrics(t);
+      if(r.error)WEBLYR.delete(t.key); // asked again the next time the panel opens
+    },()=>{if(ask===lyrAsk)box.innerHTML="<p>No lyrics for this track.</p>"});
+    return}
+  const small=m=>`<p style="font-size:calc(14px*var(--ts));font-weight:500">${m}</p>`;
+  if(web&&web.instrumental){box.innerHTML="<p>Instrumental</p>";return}
+  if(web&&web.error){box.innerHTML="<p>No lyrics for this track.</p>"+small(web.error==="offline"?"LRCLIB couldn't be reached. Check the internet connection.":"LRCLIB didn't answer. Try again later.");return}
+  box.innerHTML="<p>No lyrics for this track.</p>"+small(web&&web.none?"None found online either. Add a .lrc file with the same name as the audio file to see synced lyrics.":"Add a .lrc file with the same name as the audio file to see synced lyrics.");
+}
+// Shows lyrics: synced lines (with [mm:ss] times) follow the song; plain ones are shown as they are.
+// from: the song, when they came from LRCLIB (adds the source and "Not right?").
+function showLyrics(raw,from){
+  const box=$("lyrics");
   const lines=[];for(const ln of raw.split(/\r?\n/)){const tags=[...ln.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];const text=ln.replace(/\[[^\]]*\]/g,"").trim();
     if(tags.length)for(const m of tags)lines.push({t:+m[1]*60+ +m[2],text});else if(text&&!/^\[/.test(ln))lines.push({t:-1,text})}
   const synced=lines.some(l=>l.t>=0);LYR=synced?lines.filter(l=>l.t>=0).sort((a,b)=>a.t-b.t):[];
-  box.innerHTML=(synced?LYR:lines).map(l=>`<p>${esc(l.text)||"♪"}</p>`).join("");
+  box.innerHTML=(synced?LYR:lines).map(l=>`<p>${esc(l.text)||"♪"}</p>`).join("")+(from?`<div class="lyrsrc">Lyrics from LRCLIB · <button type="button" id="lyrWrong">Not right?</button></div>`:"");
+  if(from)$("lyrWrong").onclick=()=>{desktop.lyrics("wrong",lyrInfo(from));WEBLYR.set(from.key,{none:true});loadLyrics(from);toast("Removed. Lyrics won't be looked up for this song again.")};
 }
 function syncLyrics(c){if(!LYR.length)return;let i=-1;for(let k=0;k<LYR.length;k++){if(LYR[k].t<=c+.15)i=k;else break}
   if(i!==lyrIdx){lyrIdx=i;const ps=$("lyrics").children;for(let k=0;k<ps.length;k++)ps[k].classList.toggle("cur",k===i);if(i>=0&&ps[i]&&!$("lyrics").classList.contains("hidden"))ps[i].scrollIntoView({block:"center"})}}

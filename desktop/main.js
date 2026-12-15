@@ -22,6 +22,7 @@ const { checkLicense, machineCode } = require("./license-core");
 const LICENCE_PUBLIC_KEY = require("./license-key");
 const { initUpdates, checkForUpdates, installUpdate, updateStatus } = require("./updates");
 const playlistFiles = require("./playlist-files");
+const lyrics = require("./lyrics");
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
 let win, edge;
@@ -201,6 +202,7 @@ folders.register(ipcMain, { audio: AUDIO, item: fileItem });
 online.register(ipcMain, { allowed: () => proOk });
 videos.register(ipcMain, { getWindow: () => win, during: (fn) => edge.during(fn) });
 backup.register(ipcMain, { during: (fn) => edge.during(fn), getWindow: () => win, setEdge: (o) => setEdge(o) });
+lyrics.register(ipcMain);
 playlistFiles.register(ipcMain, { during: (fn) => edge.during(fn), getWindow: () => win });
 ipcMain.handle("load-library", () => library.load());
 ipcMain.handle("save-library", (_e, tracks) => library.save(tracks));

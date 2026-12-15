@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   // Export and import (backup.js). Each answers { ok } or { error }.
   backup: (what, ...args) => (["save", "open", "prepare", "apply"].includes(what) ? ipcRenderer.invoke("backup-" + what, ...args) : null),
   // Import and export of single playlists (playlist-files.js). open(library), save(options, playlists).
+  // Lyrics from LRCLIB (lyrics.js): find(song, {save}), wrong(song).
+  lyrics: (what, ...args) => (["find", "wrong"].includes(what) ? ipcRenderer.invoke("lyrics-" + what, ...args) : null),
   playlists: (what, ...args) => (["open", "save"].includes(what) ? ipcRenderer.invoke("playlists-" + what, ...args) : null),
   // Online extras (online.js). Each answers { ok } or { error }.
   findCovers: (words) => ipcRenderer.invoke("find-covers", words),
