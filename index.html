@@ -411,6 +411,8 @@ select :is(option,optgroup){background-color:color-mix(in srgb,var(--bg) 88%,rgb
 .tagcover span{flex:1;color:var(--muted);font-size:calc(14px*var(--ts))}
 #tagArt{width:56px;height:56px;border-radius:10px;background:var(--field);overflow:hidden;flex:none}#tagArt img{width:100%;height:100%;object-fit:cover}
 .taghint{font-size:calc(13px*var(--ts))}
+.pctl .skip{font-weight:700;font-size:calc(14px*var(--ts))}.pctl [hidden]{display:none}
+.pitchrow{justify-content:center;gap:14px;align-items:center}.pitchrow span{color:rgb(var(--fg)/63%)}.pitchrow b{min-width:130px}.pitchrow .stepper{position:static;transform:none;flex-direction:row}
 .dupgrp{border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:12px}.dupgrp header{display:flex;align-items:center;gap:12px;margin-bottom:6px}
 .dupgrp .grow,.duprow .grow{min-width:0;flex:1}.dupgrp b,.dupgrp small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dupgrp small{color:var(--muted);font-size:calc(13px*var(--ts))}
 .duprow{display:flex;align-items:center;gap:10px;padding:6px 4px;border-radius:12px;opacity:.72}.duprow.keep{opacity:1;background:rgb(var(--fg)/6%)}
@@ -660,9 +662,11 @@ body.compact #selbar .chip{padding:0 13px;font-size:calc(14px*var(--ts));height:
     <div class="ptimes"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
     <div class="pctl">
       <button class="ib dim" id="shuffleBtn" aria-label="Shuffle"></button>
+      <button class="ib skip" id="bkBtn" aria-label="Back 30 seconds" hidden>−30</button>
       <button class="ib" id="prevBtn" aria-label="Previous"></button>
       <button id="pPlay" aria-label="Play"></button>
       <button class="ib" id="nextBtn" aria-label="Next"></button>
+      <button class="ib skip" id="fwBtn" aria-label="Forward 30 seconds" hidden>+30</button>
       <button class="ib dim badge" id="repeatBtn" aria-label="Repeat"></button>
     </div>
     <div class="psub">
@@ -780,7 +784,7 @@ const PAID=desktop?.edition==="paid",LIC={s:null,locked:false,asked:null};
 const proLocked=()=>LIC.locked;
 
 /* ---------- State ---------- */
-const DEFAULTS={v:2,lyricsOnline:true,lyricsSave:false,tray:"on",accent:"#35e35f",crossfade:0,volume:80,eqOn:true,toneOn:true,limitOn:false,preset:"Flat",userPresets:{},gains:Array(10).fill(0),preamp:0,bass:50,treble:50,balance:0,expand:0,mono:false,tempoOn:false,tempo:1,
+const DEFAULTS={v:2,lyricsOnline:true,lyricsSave:false,tray:"on",pitch:0,bookSpeed:1,accent:"#35e35f",crossfade:0,volume:80,eqOn:true,toneOn:true,limitOn:false,preset:"Flat",userPresets:{},gains:Array(10).fill(0),preamp:0,bass:50,treble:50,balance:0,expand:0,mono:false,tempoOn:false,tempo:1,
   reverbOn:false,rv:{damp:.35,filter:.1,fade:.45,preDelay:.08,preDelayMix:.25,size:.4,mix:.25},rvPreset:"Medium Room",rvUserPresets:{},vizMode:"bars",bgStyle:"art",bgIntensity:.8,theme:"classic",accents:{},assign:{song:{},album:{},folder:{}},auto:null,
   themeAuto:false,themeLight:"daylight",themeDark:"classic",bgBlur:1,bgColor:1,bgBright:1,textSize:1,eqViz:true,
   peqOn:false,peq:[],peqPre:0,peqName:"",
@@ -838,7 +842,7 @@ function ensureCtx(){
   A.dry=g();A.rvIn=g();A.preDelay=ctx.createDelay(1);A.rvHP=ctx.createBiquadFilter();A.rvHP.type="highpass";A.rvLP=ctx.createBiquadFilter();A.rvLP.type="lowpass";
   A.conv=ctx.createConvolver();A.wet=g();A.early=g();A.sum=g();
   A.limiter=ctx.createDynamicsCompressor();A.master=g();A.analyser=ctx.createAnalyser();A.analyser.fftSize=2048;A.analyser.smoothingTimeConstant=.78;
-  let n=A.pre;for(const f of A.filters){n.connect(f);n=f}
+  let n=A.pre;for(const f of A.filters){n.connect(f);n=f} // A.pre → (pitch, once used) → equalizer
   n.connect(A.bass);A.bass.connect(A.treble);A.treble.connect(A.peqPre);n=A.peqPre;for(const f of A.peq){n.connect(f);n=f}n.connect(A.split);
   A.split.connect(A.mLL,0);A.mLL.connect(A.merge,0,0);A.split.connect(A.mRL,1);A.mRL.connect(A.merge,0,0);
   A.split.connect(A.mLR,0);A.mLR.connect(A.merge,0,1);A.split.connect(A.mRR,1);A.mRR.connect(A.merge,0,1);
@@ -851,6 +855,19 @@ function ensureCtx(){
   applyDsp();applyLevel(true);applyOutput();
 }
 const toneDb=(p)=>(p-50)/50*12;
+// Speed: long tracks (audiobooks) have their own speed; other songs use the Tempo card's, when it is on.
+function deckRate(t){const s=S.settings;if(t&&isLong(t)&&s.bookSpeed>0&&s.bookSpeed!==1)return s.bookSpeed;return !proLocked()&&s.tempoOn?s.tempo:1}
+// Pitch without speed (desktop/pitch-worklet.js), put in after A.pre the first time it's changed from 0.
+let pitchLoad=null;
+function applyPitch(semi){
+  const r=Math.pow(2,clamp(semi,-12,12)/12);
+  if(A.pitch){A.pitch.parameters.get("ratio").value=r;return}
+  if(r===1||pitchLoad||!A.ctx.audioWorklet)return;
+  pitchLoad=A.ctx.audioWorklet.addModule("desktop/pitch-worklet.js?2").then(()=>{
+    const node=new AudioWorkletNode(A.ctx,"pitch-shift",{numberOfInputs:1,numberOfOutputs:1,outputChannelCount:[2],channelCount:2,channelCountMode:"explicit"});
+    A.pre.disconnect();A.pre.connect(node);node.connect(A.filters[0]);A.pitch=node;
+    applyPitch(proLocked()?0:S.settings.pitch||0)}).catch(e=>{console.warn("pitch",e);pitchLoad=null});
+}
 function makeIR(size,fade){
   const sr=A.ctx.sampleRate,len=.25+size*5.75,n=Math.floor(sr*len),b=A.ctx.createBuffer(2,n,sr),pow=1.2+fade*7;
   for(let c=0;c<2;c++){const d=b.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,pow)}
@@ -859,10 +876,10 @@ function makeIR(size,fade){
 // The equalizer and tone settings, for video sound (the player uses them if its "Sound effects" choice is on).
 const vSound=()=>{const s=S.settings;return {eqOn:!!s.eqOn,gains:s.gains.slice(),preamp:s.preamp,toneOn:!!s.toneOn,bass:s.bass,treble:s.treble}};
 function applyDsp(){
-  const s=proLocked()?{...S.settings,eqOn:false,toneOn:false,peqOn:false,reverbOn:false,mono:false,expand:0,balance:0,tempoOn:false}:S.settings; // effects off without a licence
+  const s=proLocked()?{...S.settings,eqOn:false,toneOn:false,peqOn:false,reverbOn:false,mono:false,expand:0,balance:0,tempoOn:false,pitch:0}:S.settings; // effects off without a licence
   if(desktop&&S.vpOpen)desktop.videoSound(vSound());
-  for(const d of A.decks){d.el.defaultPlaybackRate=d.el.playbackRate=s.tempoOn?s.tempo:1;d.el.preservesPitch=true}
-  if(!A.ctx)return;const t=A.ctx.currentTime,set=(p,v)=>p.setTargetAtTime(v,t,.02);
+  for(const d of A.decks){d.el.defaultPlaybackRate=d.el.playbackRate=deckRate(d.track);d.el.preservesPitch=true}
+  if(!A.ctx)return;applyPitch(s.pitch||0);const t=A.ctx.currentTime,set=(p,v)=>p.setTargetAtTime(v,t,.02);
   A.filters.forEach((f,i)=>set(f.gain,s.eqOn?s.gains[i]:0));
   set(A.pre.gain,s.eqOn?Math.pow(10,s.preamp/20):1);
   set(A.bass.gain,s.toneOn?toneDb(s.bass):0);set(A.treble.gain,s.toneOn?toneDb(s.treble):0);
@@ -884,7 +901,7 @@ function setLimiter(){
   const L=A.limiter;if(S.settings.limitOn||A.boosting){L.threshold.value=-1.5;L.knee.value=0;L.ratio.value=20;L.attack.value=.002;L.release.value=.15}else{L.threshold.value=0;L.knee.value=0;L.ratio.value=1}
 }
 const deck=()=>A.decks[A.cur],other=()=>A.decks[1-A.cur];
-async function loadInto(d,t){if(d.track!==t){d.track=t;d.el.src=await trackUrl(t);d.el.playbackRate=S.settings.tempoOn?S.settings.tempo:1}applyLevel()}
+async function loadInto(d,t){if(d.track!==t){d.track=t;d.el.src=await trackUrl(t);d.el.defaultPlaybackRate=d.el.playbackRate=deckRate(t)}applyLevel()}
 async function trackUrl(t){if(t.url)return t.url;if(t.file){t.url=URL.createObjectURL(t.file);return t.url}return ""}
 async function playIndex(i,{fade=false}={}){
   if(i<0||i>=S.queue.length)return;
@@ -2020,6 +2037,7 @@ function bindSlider(el,get,set){
 
 /* ---------- Audio screen (EQ / Tone / Reverb) ---------- */
 function statusText(){const s=S.settings,p=[];p.push(s.eqOn?"EQ 10":"EQ OFF");if(s.peqOn)p.push("PEQ");if(s.toneOn)p.push("TON");if(s.limitOn)p.push("LMT");if(s.reverbOn)p.push("RVB");if(s.mono)p.push("MONO");else if(s.expand>0)p.push("WIDE");if(s.tempoOn&&s.tempo!==1)p.push(s.tempo.toFixed(2)+"x");return p.join(" ")}
+const pitchText=v=>!v?"Normal":`${v>0?"+":"−"}${Math.abs(v)} semitone${Math.abs(v)===1?"":"s"}`;
 function renderAudio(P,tab){
   if(proLocked())return renderLocked(P,"Audio effects","The equalizer, tone, stereo and reverb",true);
   store.set("eqTab",tab);
@@ -2283,6 +2301,7 @@ function renderTone(AP){
     <div class="stepper" style="position:absolute;right:0;top:50%;transform:translateY(-50%)"><button id="tPlus" aria-label="Faster">+</button><button id="tMinus" aria-label="Slower">−</button></div>
   </div>
   <div style="text-align:center;color:rgb(var(--fg)/63%);font-size:calc(16px*var(--ts));margin-top:-4px" id="tempoV">${s.tempo.toFixed(2)}x</div>
+  <div class="lineup pitchrow"><span>Pitch</span><div class="stepper"><button id="pMinus" aria-label="Lower pitch">−</button><button id="pPlus" aria-label="Higher pitch">+</button></div><b id="pitchV" aria-live="polite">${pitchText(s.pitch)}</b></div>
   <div class="lineup"><button class="tog" id="monoTog" aria-pressed="${s.mono}">Mono</button><button class="opill" id="toneReset">Reset</button></div>
   <div style="display:flex;justify-content:center;margin-top:6px">${knobHtml({id:"kVol",label:"Volume",big:true,size:290,min:0,max:100,step:1,def:80,arc:"min",get:()=>S.settings.volume,set:v=>{S.settings.volume=v;dspChanged();$("vol").value=v;paintRange($("vol"))},fmt:v=>Math.round(v)+"%",wheel:3})}</div>`;
   bindKnobs(AP);
@@ -2291,7 +2310,9 @@ function renderTone(AP){
   $("monoTog").onclick=e=>{S.settings.mono=!S.settings.mono;e.currentTarget.setAttribute("aria-pressed",S.settings.mono);dspChanged();sync()};
   const step=(d)=>{S.settings.tempo=clamp(Math.round((S.settings.tempo+d)*100)/100,.5,2);$("kTempo").update();$("tempoV").textContent=S.settings.tempo.toFixed(2)+"x";dspChanged()};
   $("tPlus").onclick=()=>step(.05);$("tMinus").onclick=()=>step(-.05);
-  $("toneReset").onclick=()=>{Object.assign(S.settings,{balance:0,expand:0,mono:false,tempoOn:false,tempo:1});dspChanged();renderTone(AP)};
+  const pstep=d=>{S.settings.pitch=clamp((S.settings.pitch||0)+d,-6,6);$("pitchV").textContent=pitchText(S.settings.pitch);dspChanged()};
+  $("pPlus").onclick=()=>pstep(1);$("pMinus").onclick=()=>pstep(-1);
+  $("toneReset").onclick=()=>{Object.assign(S.settings,{balance:0,expand:0,mono:false,tempoOn:false,tempo:1,pitch:0});dspChanged();renderTone(AP)};
   sync();
 }
 function renderReverb(AP){
@@ -2469,6 +2490,7 @@ function settingsBody(sub){
     <div class="setrow"><div>Play through<small>${A.ctx&&!A.ctx.setSinkId?"Not supported here.":"Speakers or headphones for this app only. Windows default follows your choice in Windows."}</small></div><select id="outSel" style="max-width:320px"><option value="">Windows default</option>${s.output?`<option value="${esc(s.output.id)}" selected>${esc(s.output.label)}</option>`:""}</select></div>
     <div class="setrow"><div>Pause when headphones disconnect<small>Also when the speakers you play through are unplugged or switched off. Not every headphone jack tells Windows.</small></div>${pick("pauseUnplug",[["true","On"],["false","Off"]],String(s.pauseUnplug))}</div>
     <div class="setrow"><div>Continue long tracks<small>Audiobooks and long mixes start again where you stopped them.</small></div>${pick("resumeLong",[[0,"Off"],[10,"Over 10 min"],[20,"Over 20 min"],[30,"Over 30 min"]],s.resumeLong)}</div>
+    <div class="setrow"><div>Audiobook mode<small>For long tracks (as set above): their own speed, and 30-second skip buttons instead of shuffle and repeat. Pitch stays natural.</small></div>${pick("bookSpeed",[[1,"1x"],[1.1,"1.1x"],[1.25,"1.25x"],[1.5,"1.5x"],[1.75,"1.75x"],[2,"2x"]],s.bookSpeed)}</div>
     <div class="setrow"><div>Skip short songs<small>Passed over when playing in order or shuffled. Clicking one still plays it.</small></div>${pick("skipShort",[[0,"Off"],[10,"Under 10 s"],[30,"Under 30 s"],[60,"Under 1 min"]],s.skipShort)}</div>
     <div class="setrow"><div>Crossfade<small>Blend the end of one track into the next. Off keeps playback gapless.</small></div><div style="display:flex;align-items:center;gap:12px;min-width:260px"><input type="range" id="cf" min="0" max="12" step="1" value="${s.crossfade}"><b id="cfv" style="min-width:110px">${s.crossfade?s.crossfade+" s":"Off (gapless)"}</b></div></div>
     <div class="setrow"><div>Sleep timer<small>${left?`Pausing in about ${left} min.`:"Fade out and pause after a set time."}</small></div><div class="pills">${[15,30,45,60,90].map(m=>`<button class="chip" data-sleep="${m}">${m} min</button>`).join("")}${S.sleepAt?`<button class="chip on" data-sleep="0">Cancel</button>`:""}</div></div>
@@ -2566,7 +2588,7 @@ async function licenceSet(s){
 }
 if(PAID){desktop.onLicence(licenceSet);desktop.licence("status").then(licenceSet)}
 // Other words people may search for, by the name of the setting.
-const SET_WORDS={"Tray icon":"system tray notification area minimise minimize close background keep running","Taskbar button":"progress thumbnail buttons preview play pause next previous","Theme":"dark mode light skin design colour classic glass black daylight neon hifi","Follow Windows":"automatic system dark mode light theme","Accent color":"colour highlight","Background":"art blur black wallpaper","Background look":"blur brightness saturation colour strength intensity dim","Text size":"font bigger larger smaller zoom","Volume leveling":"loudness normalize replay gain replaygain quiet loud","Play through":"output device speaker headphones bluetooth sound card audio","Pause when headphones disconnect":"unplug bluetooth headset","Continue long tracks":"resume audiobook podcast mix position remember","Skip short songs":"ringtone length duration","Crossfade":"gapless blend fade transition","Sleep timer":"stop night bedtime","Visualizer style":"spectrum waveform bars","Find lyrics online":"lrclib internet download synced lyrics words","Save found lyrics next to the songs":"lrc file folder","Spectrum behind the equalizer":"visualizer eq bars","Music folders":"directory scan library","Skip folders named":"exclude ignore hide subfolder ringtones recordings whatsapp directory","Missing covers":"album art artwork picture download","Top bar":"winamp windowshade thin dock toolbar strip screen","Other windows":"top bar always on top autohide reserve space","Connect Last.fm":"lastfm scrobble scrobbling history","Play history":"most played recently played counts reset","Keyboard shortcuts":"keys hotkeys","Export everything":"export settings backup copy save file","Import":"import settings restore backup file","Hide at the screen edge":"auto-hide dock side collapse","Hide after":"auto-hide delay"};
+const SET_WORDS={"Audiobook mode":"audio book podcast speed faster skip 30 seconds spoken word","Pitch":"key semitone transpose karaoke","Tray icon":"system tray notification area minimise minimize close background keep running","Taskbar button":"progress thumbnail buttons preview play pause next previous","Theme":"dark mode light skin design colour classic glass black daylight neon hifi","Follow Windows":"automatic system dark mode light theme","Accent color":"colour highlight","Background":"art blur black wallpaper","Background look":"blur brightness saturation colour strength intensity dim","Text size":"font bigger larger smaller zoom","Volume leveling":"loudness normalize replay gain replaygain quiet loud","Play through":"output device speaker headphones bluetooth sound card audio","Pause when headphones disconnect":"unplug bluetooth headset","Continue long tracks":"resume audiobook podcast mix position remember","Skip short songs":"ringtone length duration","Crossfade":"gapless blend fade transition","Sleep timer":"stop night bedtime","Visualizer style":"spectrum waveform bars","Find lyrics online":"lrclib internet download synced lyrics words","Save found lyrics next to the songs":"lrc file folder","Spectrum behind the equalizer":"visualizer eq bars","Music folders":"directory scan library","Skip folders named":"exclude ignore hide subfolder ringtones recordings whatsapp directory","Missing covers":"album art artwork picture download","Top bar":"winamp windowshade thin dock toolbar strip screen","Other windows":"top bar always on top autohide reserve space","Connect Last.fm":"lastfm scrobble scrobbling history","Play history":"most played recently played counts reset","Keyboard shortcuts":"keys hotkeys","Export everything":"export settings backup copy save file","Import":"import settings restore backup file","Hide at the screen edge":"auto-hide dock side collapse","Hide after":"auto-hide delay"};
 const EQ_ITEMS=[["Equalizer","Ten bands, preamp and presets","eq","eq bands bass treble sound preset"],["Bass and treble","Tone knobs below the equalizer","eq","tone"],["Parametric equalizer","Free filters, and corrections for your headphones","peq","autoeq headphones correction peq filter eq"],["Limiter","Keeps boosted sound from distorting","eq","limit clip"],["Tempo","Play faster or slower","tone","speed pitch"],["Balance, stereo and mono","Left, right and stereo width","tone","pan expand volume knob"],["Reverb","Room and hall effects","reverb","echo hall room"]];
 function settingsIndex(){
   const out=[],box=document.createElement("template");
@@ -2618,6 +2640,7 @@ function renderSettings(P,sub){
     if(k==="themeAuto"){if(s.themeAuto){const t=THEMES.find(x=>x.id===s.theme)||THEMES[0];s[t.light?"themeLight":"themeDark"]=t.id}saveSettings();applyLook()} // keeps the theme you have for its kind
     if(k==="textSize")applyLook();
     if(k==="tray")desktop.taskbar("tray",s.tray);
+    if(k==="bookSpeed"||k==="resumeLong"){dspChanged();bookMode()}
     if(k==="level"){applyLevel();const d=deck();measureLoudness(d.track,true);measureLoudness(S.queue[nextIndex(true)])}
     renderSettings(P,sub);P.querySelector(`[data-set="${k}"][data-v="${v}"]`)?.focus({preventScroll:true})});
   if($("outSel")){const sel=$("outSel");outputs().then(l=>{if(!sel.isConnected)return;const c=chosenOutput(l);
@@ -2727,7 +2750,7 @@ async function showMediaInfo(t){
     if((S.queue[S.qi]||null)!==t||!b)return;if(mediaArt)URL.revokeObjectURL(mediaArt);mediaArt=URL.createObjectURL(b);set(mediaArt)}catch{}
 }
 function onTrackChange(){
-  const t=S.queue[S.qi]||null;
+  const t=S.queue[S.qi]||null;bookMode();
   if(t){measureLoudness(t,true);measureLoudness(S.queue[nextIndex(true)])} // the next song is measured while this one plays
   const sub=t?`${t.artist} - ${t.album}${t.year!=="Unknown year"?` (${t.year})`:""}`:"Add music to start";
   $("pTitle").textContent=$("mTitle").textContent=t?t.title:"Nothing playing";
@@ -2776,6 +2799,10 @@ $("shuffleBtn").onclick=()=>{S.shuffle=!S.shuffle;store.set("shuffle",S.shuffle)
 $("repeatBtn").onclick=()=>{S.repeat={off:"all",all:"one",one:"off"}[S.repeat];store.set("repeat",S.repeat);updateModes();toast({off:"Repeat off",all:"Repeat all",one:"Repeat this track"}[S.repeat])};
 $("vizBtn").onclick=()=>{S.settings.vizMode={bars:"wave",wave:"off",off:"bars"}[S.settings.vizMode];saveSettings();updateModes();toast({bars:"Spectrum bars",wave:"Waveform",off:"Visualizer off"}[S.settings.vizMode])};
 $("pPlay").onclick=togglePlay;$("nextBtn").onclick=()=>next();$("prevBtn").onclick=prev;
+// Audiobook mode: a long track gets 30-second skips in place of shuffle and repeat.
+function bookMode(){const t=S.queue[S.qi],on=!!(t&&isLong(t));$("bkBtn").hidden=$("fwBtn").hidden=!on;$("shuffleBtn").hidden=$("repeatBtn").hidden=on}
+const skip30=d=>{const el=deck().el;if(!isFinite(el.duration))return;el.currentTime=clamp(el.currentTime+d,0,Math.max(0,el.duration-1))};
+$("bkBtn").onclick=()=>skip30(-30);$("fwBtn").onclick=()=>skip30(30);
 $("mPlay").onclick=e=>{e.stopPropagation();togglePlay()};
 const openMini=()=>{if(S.side==="video")setSide("music");else $("player").classList.add("open")};$("mini").onclick=openMini;$("mini").onkeydown=e=>{if(e.key==="Enter")openMini()};
 $("pClose").onclick=()=>$("player").classList.remove("open");
