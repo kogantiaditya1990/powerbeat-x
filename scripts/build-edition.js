@@ -101,14 +101,19 @@ async function checkRelease() {
   console.log(`Release v${pkg.version} has the installer, its blockmap and latest.yml.`);
 }
 
-// A failed upload can leave electron-builder's promise unsettled: Node then runs out of work and exits with 0, as
-// if all went well. So unless the build got to the end, the script exits with 1 (and puts the files back).
-let finished = false;
+// A failed build must end with exit code 1, and two things get in the way:
+// - a failed upload can leave electron-builder's promise unsettled: Node then runs out of work and exits with 0;
+// - electron-builder's temp-file package (async-exit-hook) calls process.exit(0) when Node runs out of work, which
+//   throws away process.exitCode = 1 set on a failure.
+// So the outcome is set here, in the last thing to run before Node exits.
+let finished = false, failed = false;
 process.on("exit", () => {
-  if (finished) return;
-  unscramble();
-  console.error("The build stopped before it finished.");
-  process.exitCode = 1;
+  if (!finished) {
+    unscramble();
+    console.error("The build stopped before it finished.");
+    failed = true;
+  }
+  if (failed) process.exitCode = 1;
 });
 
 console.log(`Building the ${edition} edition ${pkg.version}…`);
@@ -120,6 +125,8 @@ build({ projectDir: ROOT, targets: Platform.WINDOWS.createTarget(), config: conf
   })
   .catch((err) => {
     console.error(err);
+    console.error(publish ? "The release FAILED: check it on GitHub before trying again." : "The build FAILED.");
+    failed = true;
     process.exitCode = 1;
   })
   .finally(() => {
