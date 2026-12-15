@@ -13,7 +13,7 @@ Each feature is built, tested in the app and shown before the next one starts. E
 | 4 | Library updates itself (folder watching) | done |
 | 5 | Smart playlists | done |
 | 6 | Internet radio directory | done |
-| 7 | Taskbar progress and thumbnail buttons, tray icon | later |
+| 7 | Taskbar progress and thumbnail buttons, tray icon | done |
 | 8 | Duplicate finder | later |
 | 9 | Pitch and speed for music; audiobook mode | later |
 | 10 | Phone remote (QR code, same Wi-Fi) | later |

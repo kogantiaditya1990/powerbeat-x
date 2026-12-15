@@ -26,6 +26,7 @@ const lyrics = require("./lyrics");
 const tags = require("./tags");
 const watch = require("./watch");
 const radio = require("./radio");
+const { createTaskbar } = require("./taskbar");
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
 let win, edge;
@@ -57,6 +58,12 @@ async function openPaths(paths) {
   if (pageReady && win) win.webContents.send("open-files", o); // the page decides where they go, also when the top bar is open
   else for (const k in o) waiting[k].push(...o[k]);
 }
+// The taskbar button's progress and buttons, and the tray icon (taskbar.js).
+let quitting = false;
+app.on("before-quit", () => { quitting = true; });
+const taskbar = createTaskbar({ getWindow: () => win, send: (what) => win && win.webContents.send("media-do", what), toFront, quit: () => { quitting = true; app.quit(); } });
+ipcMain.on("taskbar", (_e, what, data) => { if (what === "state") taskbar.update(data); else if (what === "tray") taskbar.setMode(data); });
+
 function toFront() {
   if (!win || bar.isOpen()) return;
   if (win.isMinimized()) win.restore();
@@ -177,8 +184,9 @@ function createWindow() {
     onChange: () => { state.edge = edge.options(); saveState(); win.webContents.send("edge", edge.info()); }
   });
   if (compact && !state.bar) edge.start();
-  win.on("close", () => { if (state.compact) { state.small = edge.isActive() ? edge.rest() : win.getBounds(); saveState(); } });
-  win.on("closed", () => { bar.destroy(); win = null; });
+  win.on("close", (e) => { if (!quitting && taskbar.keepInTray()) { e.preventDefault(); return; } if (state.compact) { state.small = edge.isActive() ? edge.rest() : win.getBounds(); saveState(); } });
+  win.on("show", () => taskbar.reshow());
+  win.on("closed", () => { bar.destroy(); taskbar.destroy(); win = null; });
   if (state.bar) win.webContents.once("did-finish-load", () => setBar(true));
   else win.webContents.once("did-finish-load", () => setTimeout(() => { if (win && !bar.isOpen()) bar.prepare(); }, 4000)); // ready before it is wanted
   Menu.setApplicationMenu(null);

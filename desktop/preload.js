@@ -19,6 +19,9 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   // Export and import (backup.js). Each answers { ok } or { error }.
   backup: (what, ...args) => (["save", "open", "prepare", "apply"].includes(what) ? ipcRenderer.invoke("backup-" + what, ...args) : null),
   // Import and export of single playlists (playlist-files.js). open(library), save(options, playlists).
+  // The taskbar and the tray (taskbar.js): taskbar("state", {has, playing, cur, dur, title, artist}) or taskbar("tray", "off" | "on" | "close").
+  taskbar: (what, data) => (["state", "tray"].includes(what) ? ipcRenderer.send("taskbar", what, data) : null),
+  onMedia: (cb) => ipcRenderer.on("media-do", (_e, what) => cb(what)),
   // Internet radio (radio.js): find("top" | "country" | "search" | "tags", arg), click(station id).
   radio: (what, ...args) => (["find", "click"].includes(what) ? ipcRenderer.invoke("radio-" + what, ...args) : null),
   // The library updates itself (watch.js): the music folders to watch, and a call when something in them changed.
