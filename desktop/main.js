@@ -28,6 +28,7 @@ const watch = require("./watch");
 const radio = require("./radio");
 const { createTaskbar } = require("./taskbar");
 const { createRemote } = require("./remote");
+const discord = require("./discord").createDiscord();
 
 const AUDIO = /\.(mp3|m4a|aac|flac|ogg|oga|opus|wav|webm|mp4|weba|lrc|m3u8?)$/i; // music, lyrics and playlists
 let win, edge;
@@ -67,7 +68,9 @@ const taskbar = createTaskbar({ getWindow: () => win, send: (what) => win && win
 const remote = createRemote({ file: path.join(app.getPath("userData"), "remote.json"), artRoot: app.getPath("userData"),
   send: (what, value) => win && win.webContents.send("media-do", what, value), page: readFileSync(path.join(__dirname, "remote.html"), "utf8") });
 app.on("before-quit", () => remote.stop());
-ipcMain.on("taskbar", (_e, what, data) => { if (what === "state") { taskbar.update(data); remote.update(data); } else if (what === "tray") taskbar.setMode(data); });
+ipcMain.on("taskbar", (_e, what, data) => { if (what === "state") { taskbar.update(data); remote.update(data); discord.update(data); } else if (what === "tray") taskbar.setMode(data); else if (what === "discord") discord.setOn(data); });
+ipcMain.on("discord-available", (e) => { e.returnValue = discord.available; });
+app.on("before-quit", () => discord.setOn(false));
 ipcMain.handle("remote", (_e, what) => (what === "start" ? remote.start() : what === "stop" ? (remote.stop(), { on: false }) : what === "renew" ? remote.renew() : remote.info()));
 
 function toFront() {

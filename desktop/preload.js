@@ -20,7 +20,8 @@ contextBridge.exposeInMainWorld("pulseDesktop", {
   backup: (what, ...args) => (["save", "open", "prepare", "apply"].includes(what) ? ipcRenderer.invoke("backup-" + what, ...args) : null),
   // Import and export of single playlists (playlist-files.js). open(library), save(options, playlists).
   // The taskbar and the tray (taskbar.js): taskbar("state", {has, playing, cur, dur, title, artist}) or taskbar("tray", "off" | "on" | "close").
-  taskbar: (what, data) => (["state", "tray"].includes(what) ? ipcRenderer.send("taskbar", what, data) : null),
+  taskbar: (what, data) => (["state", "tray", "discord"].includes(what) ? ipcRenderer.send("taskbar", what, data) : null),
+  discordAvailable: ipcRenderer.sendSync("discord-available"), // the build has a Discord application ID (discord.js)
   onMedia: (cb) => ipcRenderer.on("media-do", (_e, what, value) => cb(what, value)),
   // The phone remote (remote.js): "start", "stop", "renew" (a new secret link) or "info".
   remote: (what) => (["start", "stop", "renew", "info"].includes(what) ? ipcRenderer.invoke("remote", what) : null),
