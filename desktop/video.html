@@ -68,6 +68,16 @@ body.pip #castbox{padding:10px 14px}body.pip #castbox svg{width:26px;height:26px
 #endbox button:hover{background:#2a2d36cc}#endbox svg{width:36px;height:36px}
 #menu{position:fixed;top:0;right:0;bottom:0;width:340px;max-width:100%;padding:18px 18px 24px;overflow:auto;background:rgb(14 16 21/88%);backdrop-filter:blur(22px) saturate(1.5);transform:translateX(105%);transition:transform .22s;scrollbar-width:thin}
 #menu.show{transform:none}
+/* The right-click menu: compact, at the pointer, with submenus to the side. */
+.cm{position:fixed;z-index:9;min-width:210px;max-width:320px;max-height:calc(100vh - 16px);overflow:auto;padding:5px;border-radius:10px;background:rgb(26 28 34/97%);backdrop-filter:blur(20px) saturate(1.5);border:1px solid #ffffff1f;box-shadow:0 12px 34px #000a;font-size:13.5px;scrollbar-width:thin}
+.cm button{display:grid;grid-template-columns:18px 1fr auto 12px;align-items:center;gap:8px;width:100%;padding:6px 8px;border-radius:6px;text-align:left;white-space:nowrap;font-weight:500}
+.cm button:is(:hover,:focus-visible,.open){background:#ffffff1c;outline:0}
+.cm button:disabled{opacity:.45;background:none}
+.cm .mk{font-size:13px;text-align:center;color:var(--accent)}
+.cm .hint{opacity:.55;font-size:12.5px;margin-left:14px}
+.cm .arr{opacity:.7;font-size:11px;text-align:right}
+.cm hr{border:0;border-top:1px solid #ffffff1a;margin:4px 6px}
+.cm h4{margin:6px 8px 3px 34px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;opacity:.5}
 #menu{z-index:5;background:rgb(14 16 21/94%)}
 #menu h3{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;opacity:.6;margin:18px 2px 9px}
 #menu h3:first-of-type{margin-top:4px}
@@ -205,7 +215,7 @@ let S={time:0,dur:0,pause:true},left=false,drag=null,hideT=0,full=false;
 /* ---------- Showing and hiding the controls ---------- */
 const menuOpen=()=>$("menu").classList.contains("show");
 function show(){document.body.classList.remove("hide");clearTimeout(hideT);hideT=setTimeout(autoHide,3000)}
-function autoHide(){if(S.pause&&!S.locked||menuOpen()||drag||document.querySelector("#top:hover,#bottom:hover"))return void(hideT=setTimeout(autoHide,1500));document.body.classList.add("hide")}
+function autoHide(){if(S.pause&&!S.locked||menuOpen()||cmOpen()||drag||document.querySelector("#top:hover,#bottom:hover"))return void(hideT=setTimeout(autoHide,1500));document.body.classList.add("hide")}
 function hideNow(){clearTimeout(hideT);if(!menuOpen())document.body.classList.add("hide")}
 // Only a real move shows the controls: a window appearing under a still pointer also sends mousemove.
 let lastXY="";addEventListener("mousemove",e=>{const xy=e.screenX+","+e.screenY+","+e.clientX+","+e.clientY;if(xy!==lastXY){const first=!lastXY;lastXY=xy;if(!first)show()}});
@@ -237,13 +247,13 @@ function apply(s){
     e.classList.toggle("show",busy||!!S.error);const g=$("ytGet");if(g)g.onclick=()=>go("ytdlGet");const u=$("ytUp");if(u)u.onclick=()=>go("ytdlUpdate")}
   if("resume" in s)resumePill();
   if("ended" in s){$("endbox").classList.toggle("show",!!S.ended);$("endNext").style.display=S.next?"":"none";if(S.ended)show()}
-  if("locked" in s){document.body.classList.toggle("locked",!!S.locked);$("kids").classList.remove("show");if(S.locked){$("menu").classList.remove("show");hideNow()}}
+  if("locked" in s){document.body.classList.toggle("locked",!!S.locked);$("kids").classList.remove("show");if(S.locked){cmClose();$("menu").classList.remove("show");hideNow()}}
   if("full" in s)$("full").innerHTML=ic(S.full?"unfull":"full");
   if(["chapters","marks","abA","abB","dur"].some(k=>k in s))drawMarks();
   if("sleepAt" in s||"sleepEnd" in s)sleepChip();
   if("audioOnly" in s)$("aonly").classList.toggle("show",!!S.audioOnly);
   if("cast" in s)castBox();
-  if("pip" in s){document.body.classList.toggle("pip",!!S.pip);if(S.pip){closePanel();$("help").classList.remove("show")}}
+  if("pip" in s){document.body.classList.toggle("pip",!!S.pip);if(S.pip){cmClose();closePanel();$("help").classList.remove("show")}}
   paint();if(menuOpen()&&mKind!=="search"&&!sliding&&Object.keys(s).some(k=>!QUIET.has(k)))menu();
 }
 const QUIET=new Set(["time","buffering","preview","ready","loaded","chapter"]);
@@ -267,7 +277,7 @@ vp.onState(apply);
 vp.onLook(l=>{if(!l)return;const r=document.documentElement.style;if(l.accent)r.setProperty("--accent",l.accent);if(l.ink)r.setProperty("--ink",l.ink)});
 let noteT=0;vp.onNote(t=>{const n=$("note");n.textContent=t;n.classList.add("show");clearTimeout(noteT);noteT=setTimeout(()=>n.classList.remove("show"),900)});
 vp.onHelp(()=>$("help").classList.toggle("show"));
-vp.onClosed(()=>{$("menu").classList.remove("show");mKind="video";S.cast=null;castBox();F={list:null,status:"",bad:false,busy:false};$("help").classList.remove("show");$("endbox").classList.remove("show");S={time:0,dur:0,pause:true};document.body.classList.add("hide")});
+vp.onClosed(()=>{cmClose();$("menu").classList.remove("show");mKind="video";S.cast=null;castBox();F={list:null,status:"",bad:false,busy:false};$("help").classList.remove("show");$("endbox").classList.remove("show");S={time:0,dur:0,pause:true};document.body.classList.add("hide")});
 addEventListener("resize",()=>{full=innerWidth>=screen.width&&innerHeight>=screen.height;$("full").innerHTML=ic(full?"unfull":"full")});
 $("full").innerHTML=ic("full");
 
@@ -395,7 +405,10 @@ function wire(){
   on("mSize",e=>{go("look",{size:+e.target.value});const h=e.target.previousElementSibling;if(h)h.textContent=`Size · ${Math.round(e.target.value*100)} %`});
   on("mPos",e=>go("look",{pos:+e.target.value}));
   m.querySelectorAll("[data-adj]").forEach(r=>r.oninput=()=>{go("adjust",r.dataset.adj,+r.value);r.nextElementSibling.textContent=r.value});
-  m.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>{const k=b.dataset.k,v=b.dataset.v,L=S.subLook||{};
+  m.querySelectorAll("[data-k]").forEach(b=>b.onclick=()=>act(b.dataset.k,b.dataset.v,b.dataset.f));
+}
+// What a panel button (data-k, data-v, data-f) or a right-click menu item does.
+function act(k,v,f){const L=S.subLook||{};
     if(k==="help"){$("help").classList.add("show");return}
     if(k==="hwSet"){if((+v===1)!==!!S.hw)go("hw");return}
     if(k==="lock"){go("lock",v);return}
@@ -412,13 +425,131 @@ function wire(){
     if(k==="pipOn"){go("pip",true);return}
     if(k==="bgSet"){if((+v===1)!==!!S.bgPlay)go("bgPlay");return}
     if(k==="sound"){go("sound",{[v]:!S[v]});return}
-    if(k==="look"){go("look",{[b.dataset.f]:v});return}
+    if(k==="look"){go("look",{[f]:v});return}
     if(k==="lookBorder"){go("look",{border:v});return}
     if(k==="lookFont"){go("look",{font:v});return}
     if(k==="lookFlag"){go("look",{[v]:v==="shadow"?L.shadow===false:!L[v]});return}
     if(k==="openSearch"){openPanel("search");go("searchOpen",true);return}
-    go(k,v===undefined?undefined:k==="speed"?+v:v)});
+  go(k,v===undefined?undefined:k==="speed"?+v:v)}
+
+/* ---------- The right-click menu ---------- */
+// The same settings as the side panel, grouped into submenus so the menu stays short. Sliders (colours, delays,
+// subtitle look) stay in the panel; the menu's "…" items open it there.
+// An item: {t: label, run, on (✓ or •), radio, hint, sub: items or a function giving them, off: disabled}; "-" is a line,
+// {h: text} a small heading.
+const radio=(list,cur,fn)=>list.map(([v,t])=>({t,radio:true,on:String(v)===String(cur),run:()=>fn(v)}));
+const trackItems=(type,cur,fn,off)=>{const L=(S.tracks||[]).filter(t=>t.type===type);
+  return [...(off?[{t:off,radio:true,on:cur==="no"||cur==null||cur===false,run:()=>fn("no")}]:[]),...L.map(t=>({t:t.name+(t.info?` · ${t.info}`:""),radio:true,on:String(t.id)===String(cur),run:()=>fn(t.id)}))]};
+const fmtSpeed=v=>(+v||1).toFixed(2).replace(/\.?0+$/,"")+"×";
+function cmItems(){
+  const subs=(S.tracks||[]).filter(t=>t.type==="sub"),auds=(S.tracks||[]).filter(t=>t.type==="audio");
+  const sleepCur=S.sleepEnd?-1:S.sleepAt?"x":0;
+  return [
+    {t:S.pause||S.ended?"Play":"Pause",hint:"Space",run:()=>go("toggle")},
+    "-",
+    {t:"Speed",hint:fmtSpeed(S.speed),sub:()=>[...radio([[0.5,"0.5×"],[0.75,"0.75×"],[1,"Normal"],[1.25,"1.25×"],[1.5,"1.5×"],[2,"2×"],[3,"3×"]],+S.speed||1,v=>act("speed",v)),"-",{t:"Other speeds…",run:()=>openPanel("video")}]},
+    {t:"Picture",sub:()=>[
+      {h:"Fit"},...radio([["fit","Fit"],["fill","Fill (crop)"],["stretch","Stretch"],["100","100 %"]],S.zoomMode,v=>act("zoomMode",v)),
+      "-",
+      {t:"Shape",hint:S.aspect&&S.aspect!=="-1"?S.aspect:"Original",sub:()=>radio([["-1","Original"],["16:9","16:9"],["4:3","4:3"],["21:9","21:9"],["2.35:1","2.35:1"],["1:1","1:1"]],S.aspect||"-1",v=>act("aspect",v))},
+      {t:"Turn 90°",hint:`${S.rotate||0}°`,run:()=>act("rotate")},
+      {t:"Mirror",on:!!S.mirror,run:()=>act("mirror")},
+      {t:"Reset zoom",run:()=>act("zoomReset")},
+      {t:"360° view",on:!!S.v360,run:()=>act("v360")},
+      ...(S.v360?[{t:"Reset the view",run:()=>act("viewReset")}]:[]),
+      "-",
+      {t:"Deinterlace",sub:()=>radio([["auto","Automatic"],["yes","On"],["no","Off"]],S.deint||"auto",v=>act("deint",v))},
+      {t:"Sharpen",sub:()=>radio([["off","Off"],["light","Light"],["strong","Strong"]],S.sharpen||"off",v=>act("sharpen",v))},
+      {t:"Colours…",run:()=>openPanel("video")}]},
+    {t:"Sound",sub:()=>[
+      {h:"Sound track"},...(auds.length?trackItems("audio",S.aid,v=>act("setAudio",v)):[{t:"None in this video",off:true}]),
+      "-",
+      {t:"Up to 200 %",on:!!S.boost,run:()=>act("sound","boost")},
+      {t:"Volume leveling",on:!!S.level,run:()=>act("sound","level")},
+      {t:"Music side equalizer",on:!!S.eq,run:()=>act("sound","eq")},
+      {t:"Sound only",on:!!S.audioOnly,run:()=>act("audioOnly")},
+      "-",
+      {t:"Sound delay…",hint:S.adelay?secs(S.adelay):"",run:()=>openPanel("audio")}]},
+    {t:"Subtitles",sub:()=>[
+      ...(subs.length?trackItems("sub",S.sid,v=>act("setSub",v),"Off"):[{t:"None in this video",off:true}]),
+      ...(subs.length?[{t:"Show subtitles",on:S.subVis!==false,run:()=>act("subVis")}]:[]),
+      ...(subs.length>1?[{t:"Second subtitle",sub:()=>trackItems("sub",S.sid2,v=>act("setSub2",v),"Off")}]:[]),
+      "-",
+      {t:"Open a file…",run:()=>act("loadSub")},
+      {t:"Search online…",run:()=>act("openSearch")},
+      {t:"Timing and look…",run:()=>openPanel("subs")}]},
+    {t:"Playback",sub:()=>[
+      {h:"Repeat"},...radio([["off","Off"],["all","All"],["one","This video"]],S.loop,v=>act("loop",v)),
+      "-",
+      {t:"Shuffle",on:!!S.shuffle,run:()=>act("shuffle")},
+      {t:S.abA==null?"Repeat a part: mark the start":S.abB==null?"Repeat a part: mark the end":"Stop repeating the part",hint:S.abA!=null?`${fmt(S.abA)} – ${S.abB!=null?fmt(S.abB):"…"}`:"",run:()=>act("ab")},
+      ...(S.abA!=null&&S.abB==null?[{t:"Cancel the part",run:()=>act("abClear")}]:[]),
+      "-",
+      {t:"Sleep timer",hint:S.sleepAt?`${Math.ceil((S.sleepAt-Date.now())/60000)} min`:S.sleepEnd?"End of video":"",sub:()=>radio([[0,"Off"],[15,"15 min"],[30,"30 min"],[45,"45 min"],[60,"1 hour"],[90,"1½ hours"],[-1,"End of video"]],sleepCur,v=>act("sleep",v))},
+      {t:"When minimized",sub:()=>radio([[0,"Pause"],[1,"Keep playing"]],S.bgPlay?1:0,v=>act("bgSet",String(v)))}]},
+    ...((S.chapters||[]).length?[{t:"Chapters",sub:()=>S.chapters.map((c,i)=>({t:c.name||`Chapter ${i+1}`,hint:fmt(c.t),radio:true,on:i===S.chapter,run:()=>act("chapterGo",String(i))}))}]:[]),
+    {t:"Bookmarks",hint:(S.marks||[]).length?String(S.marks.length):"",sub:()=>[
+      ...(S.marks||[]).map((m,i)=>({t:`Go to ${fmt(m.t)}`,run:()=>act("markGo",String(i))})),
+      ...((S.marks||[]).length?["-"]:[]),
+      {t:"Add a bookmark here",hint:"Ctrl+B",run:()=>act("mark")},
+      ...((S.marks||[]).length?[{t:"Remove bookmarks…",run:()=>openPanel("video")}]:[])]},
+    {t:"Tools",sub:()=>[
+      {t:"Snapshot",hint:"Shift+S",run:()=>act("snapshot")},
+      {t:"Snapshots folder",run:()=>act("snapFolder")},
+      "-",
+      {t:"Previous frame",run:()=>act("frame","-1")},
+      {t:"Next frame",run:()=>act("frame","1")},
+      "-",
+      {t:"Picture in picture",hint:"I",run:()=>act("pipOn")},
+      {t:"Play on a TV…",run:()=>{if(!(menuOpen()&&mKind==="cast"))go("castFind");openPanel("cast")}},
+      "-",
+      {t:"Decoding",sub:()=>radio([[1,"Hardware"],[0,"Software"]],S.hw?1:0,v=>act("hwSet",String(v)))}]},
+    "-",
+    {t:"Full screen",on:!!S.full,hint:"F",run:()=>go("full")},
+    {t:"Lock",sub:()=>[{t:"Lock the screen",run:()=>act("lock","on")},{t:"Kids lock",run:()=>act("lock","kids")}]},
+    "-",
+    {t:"All settings…",run:()=>openPanel("video")},
+    {t:"Keyboard and mouse",run:()=>act("help")}];
 }
+let cmLevels=[],cmT=0;
+const cmOpen=()=>cmLevels.length>0;
+// Opens the menu at (x, y). The controls window takes the keyboard meanwhile, for the arrow keys and Esc.
+function cmShow(x,y){cmClose(true);if(menuOpen()&&mKind!=="search")closePanel();go("searchOpen",true);cmLevel(cmItems(),x,y,null);show()}
+function cmClose(keep){clearTimeout(cmT);for(const l of cmLevels)l.el.remove();const was=cmLevels.length;cmLevels=[];if(was&&!keep&&!(menuOpen()&&mKind==="search"))go("searchOpen",false)}
+function cmTrim(depth){while(cmLevels.length>depth){const l=cmLevels.pop();l.el.remove();if(l.from)l.from.classList.remove("open")}}
+// One menu box. from: the item it opened from (a submenu), to place it beside that item.
+function cmLevel(items,x,y,from){
+  const el=document.createElement("div");el.className="cm";el.setAttribute("role","menu");
+  const depth=cmLevels.length,level={el,from,items};cmLevels.push(level);
+  for(const it of items){
+    if(it==="-"){el.appendChild(document.createElement("hr"));continue}
+    if(it.h){const h=document.createElement("h4");h.textContent=it.h;el.appendChild(h);continue}
+    const b=document.createElement("button");b.setAttribute("role",it.sub?"menuitem":it.radio?"menuitemradio":it.on!==undefined?"menuitemcheckbox":"menuitem");
+    if(it.on!==undefined)b.setAttribute("aria-checked",String(!!it.on));if(it.sub)b.setAttribute("aria-haspopup","menu");if(it.off)b.disabled=true;
+    b.innerHTML=`<span class="mk">${it.on?(it.radio?"●":"✓"):""}</span><span>${esc(it.t)}</span><span class="hint">${esc(it.hint||"")}</span><span class="arr">${it.sub?"▶":""}</span>`;
+    b.onmouseenter=()=>{clearTimeout(cmT);if(cmLevels.length>depth+1&&cmLevels[depth+1].from===b)return;cmT=setTimeout(()=>{cmTrim(depth+1);if(it.sub)cmSub(it,b)},it.sub?140:220)};
+    b.onclick=()=>{if(it.off)return;if(it.sub){clearTimeout(cmT);cmTrim(depth+1);cmSub(it,b,true);return}cmClose();it.run()};
+    el.appendChild(b);
+  }
+  document.body.appendChild(el);
+  const w=el.offsetWidth,h=el.offsetHeight;
+  if(from){const r=from.getBoundingClientRect(),pr=from.parentElement.getBoundingClientRect();
+    x=r.right+w+4>innerWidth?pr.left-w+2:pr.right-2;y=r.top-6}
+  el.style.left=Math.max(4,Math.min(x,innerWidth-w-4))+"px";el.style.top=Math.max(4,Math.min(y,innerHeight-h-4))+"px";
+  return el;
+}
+function cmSub(it,b,focus){b.classList.add("open");const el=cmLevel(typeof it.sub==="function"?it.sub():it.sub,0,0,b);if(focus)(el.querySelector("button:not(:disabled)")||el).focus()}
+addEventListener("keydown",e=>{if(!cmOpen())return;e.preventDefault();e.stopPropagation();
+  const l=cmLevels[cmLevels.length-1],bs=[...l.el.querySelectorAll("button:not(:disabled)")],i=bs.indexOf(document.activeElement);
+  if(e.key==="Escape"){if(cmLevels.length>1){const f=l.from;cmTrim(cmLevels.length-1);f&&f.focus()}else cmClose();return}
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){if(!bs.length)return;const d=e.key==="ArrowDown"?1:-1;bs[i<0?(d>0?0:bs.length-1):(i+d+bs.length)%bs.length].focus();return}
+  if(e.key==="ArrowLeft"){if(cmLevels.length>1){const f=l.from;cmTrim(cmLevels.length-1);f&&f.focus()}return}
+  if((e.key==="ArrowRight"||e.key==="Enter"||e.key===" ")&&i>=0){const b=bs[i];if(e.key==="ArrowRight"&&b.getAttribute("aria-haspopup")!=="menu")return;b.click()}
+},true);
+// A press anywhere else closes it, and that press does nothing more (as with the side panel).
+document.addEventListener("mousedown",e=>{if(cmOpen()&&!e.target.closest(".cm")){cmClose();if(e.target.closest("#hit"))e.stopPropagation()}},true);
+addEventListener("blur",()=>{if(cmOpen())cmClose()});
+addEventListener("resize",()=>{if(cmOpen())cmClose()});
 
 /* ---------- Finding subtitles online ---------- */
 let F={list:null,status:"",bad:false,busy:false};
@@ -505,7 +636,7 @@ addEventListener("mouseup",e=>{
   lastClick=now;
   clickT=setTimeout(()=>{if(document.body.classList.contains("hide"))show();else hideNow()},300);
 });
-hit.addEventListener("contextmenu",e=>{e.preventDefault();if(!S.locked&&!S.pip&&!(menuOpen()&&mKind==="video"))openPanel("video")});
+hit.addEventListener("contextmenu",e=>{e.preventDefault();if(!S.locked&&!S.pip)cmShow(e.clientX,e.clientY)});
 addEventListener("wheel",e=>{if(S.locked||e.target.closest("#menu"))return;e.preventDefault();show();
   if(e.ctrlKey)S.v360?go("viewZoom",e.deltaY<0?-1:1):go("zoom",e.deltaY<0?0.1:-0.1);else go("volume",e.deltaY<0?5:-5)},{passive:false});
 // Turning the 360° view: moves are gathered and sent once a frame.
