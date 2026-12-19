@@ -382,6 +382,8 @@ ipcMain.handle("licence-copy-pc", () => clipboard.writeText(licence.licenseStatu
 ipcMain.handle("licence-update-install", () => installUpdate());
 ipcMain.handle("licence-update-check", () => checkForUpdates());
 
+// The video controls are a transparent window over mpv's; left idle, Chromium decided it was covered and stopped taking input.
+app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
 app.whenReady().then(async () => {
   if (!first) return;
   await licence.initLicense(refreshLicence);

@@ -1,7 +1,7 @@
 // The video player. mpv draws into a child window that covers the app's window (mpv.js); the controls (video.html)
 // are a transparent window lying over it. Keys reach the player through the app's page, which stays focused.
 // Where each video stopped and the player's settings are kept by videos.js.
-const { BrowserWindow, ipcMain, screen, utilityProcess, powerSaveBlocker, app, dialog, shell } = require("electron");
+const { BrowserWindow, ipcMain, screen, utilityProcess, powerSaveBlocker, app, dialog, shell, powerMonitor } = require("electron");
 const path = require("path");
 const fs = require("fs");
 const { pathToFileURL } = require("url");
@@ -60,6 +60,14 @@ function makeUi() {
   ui.webContents.on("will-navigate", (e) => e.preventDefault());
   uiReady = ui.loadFile(path.join(__dirname, "video.html")).catch(() => {});
   for (const e of FOLLOW) win.on(e, fit);
+  // Safety net: left idle, the controls could stop answering the mouse until a fullscreen toggle re-laid the windows.
+  // Re-assert their place and stacking now and then, and when the PC wakes or unlocks.
+  const refresh = () => {
+    if (!open || !ui || ui.isDestroyed() || !win || win.isDestroyed() || win.isMinimized() || pip) return;
+    try { fit(); ui.moveTop(); } catch {}
+  };
+  setInterval(refresh, 20000).unref();
+  for (const e of ["resume", "unlock-screen"]) powerMonitor.on(e, () => setTimeout(refresh, 500));
   return uiReady;
 }
 const send = (s) => { Object.assign(st, s); if (ui && !ui.isDestroyed()) ui.webContents.send("vp-state", s); };
